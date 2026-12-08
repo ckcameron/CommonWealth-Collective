@@ -48,6 +48,30 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=moderate
 
+  release-package:
+    runs-on: ubuntu-latest
+    env:
+      VITE_COGNITO_USER_POOL_ID: us-west-2_example
+      VITE_COGNITO_CLIENT_ID: exampleclientid
+      SOURCE_DATE_EPOCH: "0"
+    steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package admin host release bundle
+        run: |
+          bash scripts/package-admin-release.sh "$RUNNER_TEMP/release"
+          ARCHIVE="$(find "$RUNNER_TEMP/release" -maxdepth 1 -name '*.tar.gz' -print -quit)"
+          test -n "$ARCHIVE"
+          tar -tzf "$ARCHIVE" | grep -qx 'admin/index.html'
+          tar -tzf "$ARCHIVE" | grep -qx 'api/dist/server.js'
+          tar -tzf "$ARCHIVE" | grep -qx 'release-manifest.json'
+
   nginx-config:
     runs-on: ubuntu-latest
     steps:
