@@ -19,9 +19,9 @@ This is an affirmation about the organization's records, not a guarantee that a 
 Signer block:
 - CK Cameron
 - Founder and Executive Director
-- Actual signature image (private object-storage asset; not configured yet)
+- CK Cameron's user-authorized actual signature image, to be stored as a private encrypted object-storage asset
 
-The signature image must be supplied by CK Cameron and uploaded through a manager-only, audited configuration workflow to encrypted private storage. Store its object key and SHA-256 digest in the certification snapshot. Never generate, trace, or simulate a handwritten signature. Do not issue a signed certificate while the asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, and immutable activity snapshot.
+CK Cameron has explicitly authorized use of the signature image supplied as signature(2).pdf. The PDF was discussed in the prior conversation, but its binary attachment is not currently available to the repository integration in this session. The asset must be extracted from the supplied PDF, uploaded through a manager-only, audited workflow to encrypted private object storage, and its object key and SHA-256 digest stored in the certification snapshot. Never generate, trace, or simulate the handwritten signature. Do not issue a signed certificate while the actual asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, and immutable activity snapshot.
 
 ## Admin reporting
 
