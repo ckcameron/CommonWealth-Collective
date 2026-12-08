@@ -1,47 +1,45 @@
-# CommonWealth Collective website
+# CommonWealth Collective
 
-Initial responsive public-facing website for CommonWealth Collective.
+Responsive public-facing website and the initial data foundation for CommonWealth Collective.
 
-## Stack
+## Front end
 
-- React 18
-- TypeScript
-- Vite
-- Lucide icons
-- Responsive CSS
+- React 18, TypeScript, Vite, and Lucide icons
+- Responsive Home, About, Get Involved, Membership, and Calendar views
+- Punk/zine-inspired visual system
+- Local development: `npm install && npm run dev`
+- Production build: `npm run build`
 
-## Local development
+## Database foundation
 
-```sh
-npm install
-npm run dev
-```
+PostgreSQL migrations are in `database/migrations/`:
 
-Production build:
+1. `001_initial_schema.sql` — profiles, organizations, participant activity, media metadata, independent verification records, monthly attestations, versioned membership policies, membership applications, events, and activity audit records.
+2. `002_append_only_integrity.sql` — timestamp maintenance and append-only protections for attestations, verification history, and audit records.
 
-```sh
-npm run build
-npm run preview
-```
+See [docs/data-model.md](docs/data-model.md) for record semantics, reporting rules, authorization requirements, and deployment boundaries.
 
-## Current scope
+These migrations have been committed but have **not** been applied to a database. There is no deployed API, authentication integration, object-storage integration, or production data service yet.
 
-The initial release is a front-end site with Home, About, Get Involved, Membership, and Calendar views. It establishes the visual identity, core messaging, navigation, and public information architecture.
+## Contribution-record semantics
 
-The following are intentionally not represented as functional yet: account creation, member authentication, activity logging, evidence/media uploads, volunteer opportunity submissions, event registration, meeting video links, member voting, and PDF contribution certificates. These require backend services, governance decisions, privacy/security design, and operational policies before they can be safely enabled.
+- Participants report and attest to their own activities.
+- Organizational verification is a separate, attributable record.
+- `collective_building` is a subset of overall contribution time and must not be double-counted.
+- Membership thresholds are not hard-coded; they must come from a formally adopted, versioned policy.
+- A contribution summary is not a promise that DPSS, DHCS, or any other third party will accept an activity or hour.
+
+## Security and launch gates
+
+Before collecting member data, implement and review authentication, server-side authorization, row-level security or equivalent controls, private media delivery, upload validation, audit transactions, retention and deletion policies, consent, incident response, and accessible account/data-export workflows. The schema is a starting point, not a production security claim.
 
 ## Decisions still required
 
-- Confirm legal entity name and jurisdictional filings before public launch.
-- Confirm approved board and manager names/bios.
-- Adopt membership eligibility and contribution thresholds through the organization's governance process.
-- Confirm dues policy, meeting cadence and virtual meeting URL.
-- Confirm public contact address and domain/email.
-- Define retention, consent, privacy, media release, safeguarding, and record-correction policies before collecting personal data or volunteer evidence.
-
-## Important recordkeeping boundary
-
-Participant activity records should distinguish participant attestations from organizational verification. The website must not promise that an activity or hour will be accepted by DPSS, DHCS, or another third party. External eligibility decisions belong to the relevant agency or program.
+- Confirm legal entity name and jurisdictional filings.
+- Confirm board and manager names/bios and approved governance documents.
+- Adopt membership eligibility, contribution thresholds, dues policy, and meeting cadence.
+- Confirm public contact details, domain, and virtual meeting URL.
+- Approve privacy, retention, media release, safeguarding, and record-correction policies.
 
 ## Brand and affiliation
 
