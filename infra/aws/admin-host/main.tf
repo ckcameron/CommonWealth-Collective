@@ -63,7 +63,7 @@ resource "aws_security_group_rule" "database_admin_primary" {
   protocol          = "tcp"
   from_port         = 5432
   to_port           = 5432
-  cidr_blocks       = [var.private_admin_subnet_cidr]
+  source_security_group_id = aws_security_group.admin_host.id
 }
 
 resource "aws_security_group_rule" "database_admin_secondary" {
