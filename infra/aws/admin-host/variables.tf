@@ -26,12 +26,16 @@ variable "private_admin_subnet_id" {
 }
 variable "private_admin_subnet_cidr" {
   type = string
+  validation {
+    condition     = can(cidrnetmask(var.private_admin_subnet_cidr))
+    error_message = "The private admin subnet CIDR must be a valid IPv4 CIDR."
+  }
 }
 variable "vpn_client_cidrs" {
   description = "Only VPN/client CIDRs may reach the private admin host on TLS."
   type        = list(string)
   validation {
-    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrhost(cidr, 0)) && cidr != "0.0.0.0/0" && cidr != "::/0"])
+    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrnetmask(cidr)) && cidr != "0.0.0.0/0"])
     error_message = "At least one valid VPN client CIDR is required; public ingress is not permitted."
   }
 }
