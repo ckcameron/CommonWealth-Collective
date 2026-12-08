@@ -18,7 +18,9 @@ The `network` Terraform root provisions:
 - Hub-and-spoke cross-region VPC peering from the primary region to each secondary region.
 - Private route-table entries across each peering connection; no east-to-east transitive route.
 - Regional API/admin/database security groups, with no direct API or admin ingress and PostgreSQL ingress restricted to the three regional app subnet ranges.
-- Interface VPC endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, and RDS control-plane APIs, plus S3 gateway endpoints.
+- Interface VPC endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, RDS control-plane APIs, and Systems Manager, plus S3 gateway endpoints.
+
+The `admin-host` Terraform root provisions a dedicated, private EC2 administration server in the primary region. Nginx serves the admin SPA and proxies the local Cognito-authenticated API, which uses IAM database authentication to connect to Aurora. The instance has no public IP or SSH ingress; TCP/443 is limited to configured VPN CIDRs, IMDSv2 is mandatory, the root EBS volume is KMS-encrypted, and the host is managed through Systems Manager. It is a single-instance design and therefore remains a single point of failure.
 
 The `compute` Terraform root provisions:
 - Regional ECS clusters with Container Insights and API CloudWatch log groups.
@@ -28,7 +30,7 @@ The `compute` Terraform root provisions:
 ## Remaining infrastructure
 
 - ECS/Fargate task definitions and services, public ALBs/WAF, Route 53, certificates, and service autoscaling.
-- Private admin VPN/client access, internal-only admin ALB, private DNS, and a separate admin service deployment.
+- Hardened AMI and versioned private S3 release bundle for the admin host; private DNS and VPN client CIDRs; certificate provisioning/rotation.
 - Media buckets, isolated backup account/vault, twice-daily independent backup workflow, archive export, 30-day Glacier transition, and five-year retention.
 - Remote Terraform state backend with encryption, locking, and restricted access.
 - Narrowed egress rules and endpoint policies, based on the final service dependency matrix.
