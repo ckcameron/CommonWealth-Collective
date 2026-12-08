@@ -1,6 +1,6 @@
 primary_region   = "us-west-2"
 secondary_region = "us-east-1"
-tertiary_region  = "eu-west-1"
+tertiary_region  = "us-east-2"
 engine_version   = "16.6"
 instance_class   = "db.r6g.large"
 
@@ -17,10 +17,10 @@ vpc_security_group_ids_by_region = {
 kms_key_arns_by_region = {
   primary   = "arn:aws:kms:us-west-2:ACCOUNT:key/REPLACE"
   secondary = "arn:aws:kms:us-east-1:ACCOUNT:key/REPLACE"
-  tertiary  = "arn:aws:kms:eu-west-1:ACCOUNT:key/REPLACE"
+  tertiary  = "arn:aws:kms:us-east-2:ACCOUNT:key/REPLACE"
 }
 availability_zones_by_region = {
   primary   = ["us-west-2a", "us-west-2b"]
   secondary = ["us-east-1a", "us-east-1b"]
-  tertiary  = ["eu-west-1a", "eu-west-1b"]
+  tertiary  = ["us-east-2a", "us-east-2b"]
 }
