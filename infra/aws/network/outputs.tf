@@ -25,3 +25,11 @@ output "vpc_peering_connection_ids" {
     tertiary  = aws_vpc_peering_connection.tertiary.id
   }
 }
+
+output "subnet_cidrs_by_region_and_tier" {
+  value = {
+    primary   = module.primary.subnet_cidrs_by_tier
+    secondary = module.secondary.subnet_cidrs_by_tier
+    tertiary  = module.tertiary.subnet_cidrs_by_tier
+  }
+}
