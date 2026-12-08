@@ -3,7 +3,7 @@ output "global_cluster_identifier" {
 }
 output "global_writer_endpoint" {
   description = "Use this endpoint for all writes; it follows the primary cluster after managed switchover/failover."
-  value       = aws_rds_cluster.primary.endpoint
+  value       = aws_rds_global_cluster.this.endpoint
 }
 output "primary_reader_endpoint" {
   value = aws_rds_cluster.primary.reader_endpoint
