@@ -114,7 +114,7 @@ CREATE POLICY ticket_comments_manager_update ON public.site_ticket_comments
 
 -- Admin-only reporting view. It intentionally excludes contact data and raw narratives.
 CREATE VIEW public.admin_volunteer_monthly_stats
-WITH (security_barrier=true) AS
+WITH (security_barrier=true, security_invoker=true) AS
 SELECT a.participant_id AS user_id, u.display_name,
        date_trunc('month',a.started_at)::date AS reporting_month,
        count(*)::integer AS activity_count,
