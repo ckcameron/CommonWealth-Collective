@@ -18,7 +18,7 @@ export function EventArchive(){
  useEffect(()=>{
   if(!supabase)return
   supabase.from('events').select('id,title,description,starts_at,ends_at,location_label,status').eq('status','published').order('starts_at').then(({data})=>{if(data)setUpcoming(data)})
-  supabase.from('events').select('id,title,description,starts_at,ends_at,location_label').eq('status','completed').eq('visibility','public').order('starts_at',{ascending:false}).then(({data})=>{if(data)setPast(data)})
+  supabase.from('events').select('id,title,description,starts_at,ends_at,location_label,status').eq('status','completed').eq('visibility','public').order('starts_at',{ascending:false}).then(({data})=>{if(data)setPast(data)})
  },[])
  const list=(items:EventItem[],empty:string)=><>{items.length?items.map(e=><article className="event-row" key={e.id}><span>{new Date(e.starts_at).toLocaleString()}</span><div><h3>{e.title}</h3><p>{e.description}</p><small>{e.location_label??'Location not announced'}</small>{e.status==='completed'&&<div className="event-media-note">Consent-cleared event photographs and media will appear here when published.</div>}</div></article>):<p className="empty-archive">{empty}</p>}</>
  return <><section className="event-archive"><div className="section-label">UPCOMING EVENTS</div>{upcoming.length?list(upcoming,'No upcoming public events have been announced yet.'):<div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><h2>GOOD THINGS<br/>ARE IN THE WORKS.</h2><p>Confirmed public events will appear here.</p></div>}</section><section className="event-archive past-events"><div className="section-label">PAST EVENTS / THE ARCHIVE</div>{list(past,'Past events will appear here after they are completed and published.')}</section></>
