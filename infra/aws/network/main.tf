@@ -3,31 +3,31 @@
 # private administration subnets. No database subnet receives an internet route.
 
 module "primary" {
-  source = "./vpc"
-  providers = { aws = aws }
-  name = "${local.name}-west"
-  cidr = var.vpc_cidrs.primary
-  availability_zones = var.availability_zones_by_region.primary
+  source              = "./vpc"
+  providers           = { aws = aws }
+  name                = "${local.name}-west"
+  cidr                = var.vpc_cidrs.primary
+  availability_zones  = var.availability_zones_by_region.primary
   enable_nat_gateways = var.enable_nat_gateways
-  tags = local.tags
+  tags                = local.tags
 }
 module "secondary" {
-  source = "./vpc"
-  providers = { aws = aws.secondary }
-  name = "${local.name}-east"
-  cidr = var.vpc_cidrs.secondary
-  availability_zones = var.availability_zones_by_region.secondary
+  source              = "./vpc"
+  providers           = { aws = aws.secondary }
+  name                = "${local.name}-east"
+  cidr                = var.vpc_cidrs.secondary
+  availability_zones  = var.availability_zones_by_region.secondary
   enable_nat_gateways = var.enable_nat_gateways
-  tags = local.tags
+  tags                = local.tags
 }
 module "tertiary" {
-  source = "./vpc"
-  providers = { aws = aws.tertiary }
-  name = "${local.name}-east2"
-  cidr = var.vpc_cidrs.tertiary
-  availability_zones = var.availability_zones_by_region.tertiary
+  source              = "./vpc"
+  providers           = { aws = aws.tertiary }
+  name                = "${local.name}-east2"
+  cidr                = var.vpc_cidrs.tertiary
+  availability_zones  = var.availability_zones_by_region.tertiary
   enable_nat_gateways = var.enable_nat_gateways
-  tags = local.tags
+  tags                = local.tags
 }
 
 # Hub-and-spoke peering gives every application region private reachability to
