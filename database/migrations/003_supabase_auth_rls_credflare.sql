@@ -183,7 +183,11 @@ CREATE POLICY activity_verifications_insert_reviewer
   ON public.activity_verifications FOR INSERT TO authenticated
   WITH CHECK (
     verifier_id = (SELECT auth.uid())
-    AND public.has_collective_role('reviewer')
+    AND (
+      public.has_collective_role('reviewer')
+      OR public.has_collective_role('manager')
+      OR public.has_collective_role('admin')
+    )
     AND NOT EXISTS (
       SELECT 1 FROM public.activities a
       WHERE a.id = activity_id AND a.participant_id = (SELECT auth.uid())
@@ -216,6 +220,11 @@ CREATE POLICY membership_applications_select_owner_or_reviewer
 CREATE POLICY membership_applications_insert_owner
   ON public.membership_applications FOR INSERT TO authenticated
   WITH CHECK (applicant_id = (SELECT auth.uid()) AND status IN ('draft', 'submitted'));
+CREATE POLICY membership_applications_update_own_draft
+  ON public.membership_applications FOR UPDATE TO authenticated
+  USING (applicant_id = (SELECT auth.uid()) AND status = 'draft')
+  WITH CHECK (applicant_id = (SELECT auth.uid()) AND status = 'draft');
+
 CREATE POLICY membership_applications_review
   ON public.membership_applications FOR UPDATE TO authenticated
   USING (
