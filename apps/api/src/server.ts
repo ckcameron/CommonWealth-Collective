@@ -176,6 +176,56 @@ app.get('/api/admin/dashboard', async (request, reply) => {
   })
 })
 
+
+app.post('/api/tickets', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({error:'unauthorized'})
+  const body = request.body as {category?:string;title?:string;description?:string;priority?:string;reporterEmail?:string}
+  const categories = ['bug','task','content','security','accessibility']
+  const priorities = ['low','normal','high','urgent']
+  if (!categories.includes(body.category ?? '') || !priorities.includes(body.priority ?? 'normal')
+      || (body.title?.trim().length ?? 0)<5 || (body.description?.trim().length ?? 0)<10) {
+    return reply.code(400).send({error:'category, title, description or priority is invalid'})
+  }
+  return withUserContext(user.cognitoSub,user.displayName,async (client,userId) => {
+    const result = await client.query(`
+      INSERT INTO public.site_tickets(reporter_id,reporter_email,category,title,description,priority)
+      VALUES($1,$2,$3,$4,$5,$6)
+      RETURNING id,ticket_key,category,title,status,priority,created_at
+    `,[userId,body.reporterEmail?.slice(0,320) ?? null,body.category,body.title!.trim(),body.description!.trim(),body.priority ?? 'normal'])
+    return reply.code(201).send({ticket:result.rows[0]})
+  })
+})
+
+app.patch('/api/admin/tickets/:ticketId', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({error:'unauthorized'})
+  const params = request.params as {ticketId:string}
+  const body = request.body as {status?:string;priority?:string;assignedTo?:string|null}
+  if (!/^\\d+$/.test(params.ticketId)) return reply.code(400).send({error:'invalid ticket id'})
+  const statuses = ['open','triaged','in_progress','blocked','resolved','closed']
+  const priorities = ['low','normal','high','urgent']
+  if ((body.status && !statuses.includes(body.status)) || (body.priority && !priorities.includes(body.priority))) {
+    return reply.code(400).send({error:'invalid ticket status or priority'})
+  }
+  return withUserContext(user.cognitoSub,user.displayName,async (client) => {
+    const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
+    if (!access.rows.some(row => ['manager','admin'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
+    const result = await client.query(`
+      UPDATE public.site_tickets SET
+        status=COALESCE($2,status), priority=COALESCE($3,priority),
+        assigned_to=CASE WHEN $4::boolean THEN $5::uuid ELSE assigned_to END,
+        resolved_at=CASE WHEN $2 IN ('resolved','closed') THEN now()
+                         WHEN $2 IN ('open','triaged','in_progress','blocked') THEN NULL ELSE resolved_at END,
+        updated_at=now()
+      WHERE id=$1 RETURNING id,ticket_key,status,priority,assigned_to,updated_at,resolved_at
+    `,[Number(params.ticketId),body.status ?? null,body.priority ?? null,
+      Object.hasOwn(body,'assignedTo'),body.assignedTo ?? null])
+    if (!result.rows[0]) return reply.code(404).send({error:'ticket not found'})
+    return {ticket:result.rows[0]}
+  })
+})
+
 app.get('/api/admin/tickets', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
