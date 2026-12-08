@@ -1,9 +1,9 @@
-output "global_cluster_identifier" {
+data "aws_rds_global_cluster" "this" {\n  identifier = aws_rds_global_cluster.this.id\n  depends_on = [aws_rds_cluster_instance.primary_writer]\n}\n\noutput "global_cluster_identifier" {
   value = aws_rds_global_cluster.this.id
 }
 output "global_writer_endpoint" {
   description = "Use this endpoint for all writes; it follows the primary cluster after managed switchover/failover."
-  value       = aws_rds_global_cluster.this.endpoint
+  value       = data.aws_rds_global_cluster.this.endpoint
 }
 output "primary_reader_endpoint" {
   value = aws_rds_cluster.primary.reader_endpoint
