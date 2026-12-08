@@ -9,7 +9,7 @@ output "subnet_ids_by_tier" {
   }
 }
 output "private_route_table_ids" {
-  value = { for tier in ["app", "db", "admin"] : tier => aws_route_table.private[tier].id }
+  value = { for key, table in aws_route_table.private : key => table.id }
 }
 output "public_route_table_id" { value = aws_route_table.public.id }
 output "nat_gateway_ids" { value = [for gateway in aws_nat_gateway.this : gateway.id] }
