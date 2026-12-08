@@ -33,11 +33,11 @@ module "tertiary" {
 # Hub-and-spoke peering gives every application region private reachability to
 # the primary region. VPC peering is non-transitive; no east-to-east path exists.
 resource "aws_vpc_peering_connection" "secondary" {
-  vpc_id        = module.primary.vpc_id
-  peer_vpc_id   = module.secondary.vpc_id
-  peer_region   = var.secondary_region
-  auto_accept   = false
-  tags          = merge(local.tags, { Name = "${local.name}-west-east" })
+  vpc_id      = module.primary.vpc_id
+  peer_vpc_id = module.secondary.vpc_id
+  peer_region = var.secondary_region
+  auto_accept = false
+  tags        = merge(local.tags, { Name = "${local.name}-west-east" })
 }
 resource "aws_vpc_peering_connection_accepter" "secondary" {
   provider                  = aws.secondary
@@ -46,11 +46,11 @@ resource "aws_vpc_peering_connection_accepter" "secondary" {
   tags                      = local.tags
 }
 resource "aws_vpc_peering_connection" "tertiary" {
-  vpc_id        = module.primary.vpc_id
-  peer_vpc_id   = module.tertiary.vpc_id
-  peer_region   = var.tertiary_region
-  auto_accept   = false
-  tags          = merge(local.tags, { Name = "${local.name}-west-east2" })
+  vpc_id      = module.primary.vpc_id
+  peer_vpc_id = module.tertiary.vpc_id
+  peer_region = var.tertiary_region
+  auto_accept = false
+  tags        = merge(local.tags, { Name = "${local.name}-west-east2" })
 }
 resource "aws_vpc_peering_connection_accepter" "tertiary" {
   provider                  = aws.tertiary
