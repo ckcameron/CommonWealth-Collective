@@ -48,6 +48,42 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=moderate
 
+  nginx-config:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Create ephemeral test certificate
+        run: |
+          mkdir -p /tmp/nginx-tls /tmp/nginx-admin/conf.d /tmp/nginx-public/conf.d
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -keyout /tmp/nginx-tls/private.key \
+            -out /tmp/nginx-tls/fullchain.pem \
+            -subj "/CN=localhost"
+          cp /tmp/nginx-tls/fullchain.pem /tmp/nginx-tls/admin-fullchain.pem
+          cp /tmp/nginx-tls/private.key /tmp/nginx-tls/admin-private.key
+          cp infra/nginx/nginx.conf /tmp/nginx-admin/nginx.conf
+          cp infra/nginx/nginx.conf /tmp/nginx-public/nginx.conf
+          cp infra/nginx/conf.d/admin.conf /tmp/nginx-admin/conf.d/default.conf
+          cp infra/nginx/conf.d/public.conf /tmp/nginx-public/conf.d/default.conf
+      - name: Validate private admin Nginx configuration
+        run: |
+          docker run --rm \
+            -v /tmp/nginx-admin/nginx.conf:/etc/nginx/nginx.conf:ro \
+            -v /tmp/nginx-admin/conf.d:/etc/nginx/conf.d:ro \
+            -v /tmp/nginx-tls:/etc/nginx/tls:ro \
+            nginx:stable-alpine nginx -t
+      - name: Validate public Nginx configuration
+        run: |
+          docker run --rm \
+            -v /tmp/nginx-public/nginx.conf:/etc/nginx/nginx.conf:ro \
+            -v /tmp/nginx-public/conf.d:/etc/nginx/conf.d:ro \
+            -v /tmp/nginx-tls:/etc/nginx/tls:ro \
+            nginx:stable-alpine nginx -t
+
   api:
     runs-on: ubuntu-latest
     defaults:
