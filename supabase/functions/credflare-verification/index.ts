@@ -42,7 +42,6 @@ async function credflareRequest(path: string, init: RequestInit = {}) {
       "X-Client-Secret": credflareClientSecret,
       "Accept": "application/json",
       ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
     },
   });
   const payload = await result.json().catch(() => ({}));
@@ -95,6 +94,23 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (body.action === "start") {
+      const { data: activeCase, error: activeCaseError } = await admin
+        .from("identity_verifications")
+        .select("id, status")
+        .eq("user_id", user.id)
+        .in("status", ["pending", "in_progress"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (activeCaseError) return response({ error: "Could not check existing verification cases" }, 500, origin);
+      if (activeCase) {
+        return response({
+          error: "An identity verification case is already open. Refresh its status or complete the existing Credflare request before starting another.",
+          verification_id: activeCase.id,
+          status: activeCase.status,
+        }, 409, origin);
+      }
+
       const created = await credflareRequest("/client/verifications", {
         method: "POST",
         body: JSON.stringify({
