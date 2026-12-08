@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X, ShieldCheck, LogOut } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
+import { AnnouncementFeed, EventArchive } from './PublicUpdates'
 
 type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum'
 
@@ -54,7 +55,7 @@ function Home({ go }: { go: (p: Page) => void }) {
       <div className="hero-side">LOS ANGELES · EVERYWHERE<br />EST. BY THE PEOPLE</div>
       <div className="hero-index">01 / 05</div>
     </section>
-    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
+    <AnnouncementFeed />\n    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
     <section className="intro section-pad">
       <div className="section-label">01 — THE BIG IDEA</div>
       <div className="intro-copy"><Eyebrow>NOT A CHARITY. A COLLECTIVE.</Eyebrow><h2>WE ALL HAVE<br />SOMETHING TO<br /><span>BRING TO THE TABLE.</span></h2><p className="lead">CommonWealth Collective cultivates the shared wealth of our communities: knowledge, experience, relationships, skills, culture, and collective capacity.</p><p>Through storytelling, public education, civic participation, mutual aid, and organized community service, we create ways for people to contribute their abilities and experiences toward a more equitable and resilient society.</p><button className="text-link" onClick={() => go('about')}>GET TO KNOW US <ArrowUpRight size={17} /></button></div>
@@ -111,7 +112,7 @@ function Membership() {
 function Calendar() {
   return <PageShell number="04" title={<>MAKE TIME<br /><em>TOGETHER.</em></>} kicker="CALENDAR & GATHERINGS">
     <div className="prose-grid"><div><h2>COMMUNITY DOESN'T HAPPEN BY ACCIDENT.</h2></div><div><p>Gatherings are where ideas become relationships and relationships become action. This calendar will list public events, workshops, volunteer days, performances, and community meetings.</p><p>Events shown here will be published once dates, locations, and hosts are confirmed. No placeholder event listings are presented as scheduled activities.</p></div></div>
-    <div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><Eyebrow>THE NEXT CHAPTER IS BEING SCHEDULED</Eyebrow><h2>GOOD THINGS<br />ARE IN THE WORKS.</h2><p>Confirmed public events will appear here. Check back for workshops, skill shares, mutual-aid projects, and community gatherings.</p><span className="event-contact-note">EVENT ENQUIRIES · CONTACT DETAILS TO BE ADDED</span></div>
+    <EventArchive />
   </PageShell>
 }
 
