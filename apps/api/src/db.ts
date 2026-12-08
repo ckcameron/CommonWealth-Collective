@@ -1,22 +1,45 @@
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { Signer } from '@aws-sdk/rds-signer'
+import { RDSClient, DescribeGlobalClustersCommand } from '@aws-sdk/client-rds'
 
 const { Pool } = pg
-
 const host = required('DATABASE_HOST')
 const port = Number(process.env.DATABASE_PORT ?? '5432')
 const database = process.env.DATABASE_NAME ?? 'commonwealth'
 const user = process.env.DATABASE_USER ?? 'cw_api'
-const region = required('DATABASE_REGION')
+const globalClusterId = required('AURORA_GLOBAL_CLUSTER_ID')
+const controlRegions = (process.env.RDS_CONTROL_REGIONS ?? 'us-west-2,us-east-1,us-east-2')
+  .split(',').map(value => value.trim()).filter(Boolean)
 const useIam = (process.env.DATABASE_AUTH_MODE ?? 'iam') === 'iam'
 const caPath = process.env.DATABASE_SSL_CA
-
 if (!caPath) throw new Error('DATABASE_SSL_CA must point to the trusted Amazon RDS CA bundle')
 
-const signer = useIam ? new Signer({ hostname: host, port, username: user, region }) : undefined
+const rdsClients = controlRegions.map(region => ({ region, client: new RDSClient({ region }) }))
+let cachedWriterRegion: { region: string; expiresAt: number } | undefined
 
-export const pool = new Pool({
+async function discoverWriterRegion(): Promise<string> {
+  if (cachedWriterRegion && cachedWriterRegion.expiresAt > Date.now()) return cachedWriterRegion.region
+  let lastError: unknown
+  for (const entry of rdsClients) {
+    try {
+      const result = await entry.client.send(new DescribeGlobalClustersCommand({
+        GlobalClusterIdentifier: globalClusterId,
+      }))
+      const global = result.GlobalClusters?.find(item => item.GlobalClusterIdentifier === globalClusterId)
+      const writerArn = global?.GlobalClusterMembers?.find(member => member.IsWriter)?.DBClusterArn
+      const writerRegion = writerArn?.split(':')[3]
+      if (!writerRegion) throw new Error('Aurora Global Database did not report a primary writer cluster')
+      cachedWriterRegion = { region: writerRegion, expiresAt: Date.now() + 15_000 }
+      return writerRegion
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw new Error(`Unable to discover Aurora Global Database writer region: ${String(lastError)}`)
+}
+
+const pool = new Pool({
   host,
   port,
   database,
@@ -26,9 +49,14 @@ export const pool = new Pool({
   connectionTimeoutMillis: 5_000,
   ssl: { ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true },
   password: useIam
-    ? async () => signer!.getAuthToken()
+    ? async () => {
+        const region = await discoverWriterRegion()
+        return new Signer({ hostname: host, port, username: user, region }).getAuthToken()
+      }
     : required('DATABASE_PASSWORD'),
 })
+
+export { pool, discoverWriterRegion }
 
 function required(name: string): string {
   const value = process.env[name]
