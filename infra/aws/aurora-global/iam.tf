@@ -6,9 +6,9 @@ resource "aws_iam_role" "api_task" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "ecs-tasks.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = local.tags
@@ -21,9 +21,9 @@ resource "aws_iam_role_policy" "api_aurora_iam_auth" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "ConnectToAnyPromotableRegionalCluster"
-        Effect   = "Allow"
-        Action   = ["rds-db:connect"]
+        Sid    = "ConnectToAnyPromotableRegionalCluster"
+        Effect = "Allow"
+        Action = ["rds-db:connect"]
         Resource = [
           "arn:${data.aws_partition.current.partition}:rds-db:${var.primary_region}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_rds_cluster.primary.cluster_resource_id}/cw_api",
           "arn:${data.aws_partition.current.partition}:rds-db:${var.secondary_region}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_rds_cluster.secondary.cluster_resource_id}/cw_api",
