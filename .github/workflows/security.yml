@@ -20,6 +20,8 @@ jobs:
     name: CodeQL JavaScript and TypeScript
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - uses: github/codeql-action/init@v4
         with:
@@ -33,7 +35,6 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
@@ -43,6 +44,8 @@ jobs:
     name: Gitleaks repository scan
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
