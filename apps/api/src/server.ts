@@ -204,10 +204,10 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
   return withUserContext(user.cognitoSub, user.displayName, async (client) => {
     const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
     if (!access.rows.some(row => ['manager','admin'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
-    const setting = await client.query<{setting_value: {name:string;title:string;signature_object_key:string|null}}>(
+    const setting = await client.query<{setting_value: {name:string;title:string;signature_object_key:string|null;signature_sha256:string|null}}>(
       "SELECT setting_value FROM public.organization_settings WHERE setting_key='monthly_certification_signer'")
     const signer = setting.rows[0]?.setting_value
-    if (!signer?.signature_object_key) return reply.code(409).send({error:'founder signature asset has not been configured; certificate issuance is disabled'})
+    if (!signer?.signature_object_key || !signer.signature_sha256) return reply.code(409).send({error:'founder signature asset and SHA-256 digest have not been configured; certificate issuance is disabled'})
     const monthStart = params.month + '-01'
     const aggregate = await client.query(`
       SELECT u.display_name,count(a.id)::integer AS activity_count,
@@ -232,11 +232,11 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
         (participant_id,reporting_month,total_minutes,activity_count,certification_statement,
          participant_declaration,participant_attested_at,signer_name,signer_title,signature_object_key,
          signature_sha256,issued_by)
-      VALUES($1,$2::date,$3,$4,$5,$6,now(),$7,$8,$9,NULL,app.current_user_id())
+      VALUES($1,$2::date,$3,$4,$5,$6,now(),$7,$8,$9,$10,app.current_user_id())
       ON CONFLICT(participant_id,reporting_month) DO NOTHING
       RETURNING id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
-      signer.name,signer.title,signer.signature_object_key])
+      signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
     return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
   })
