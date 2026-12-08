@@ -36,6 +36,7 @@ CREATE TABLE public.monthly_volunteer_certifications (
   activity_count integer NOT NULL CHECK(activity_count>=0),
   certification_statement text NOT NULL,
   participant_declaration text NOT NULL,
+  activity_snapshot jsonb NOT NULL,
   participant_attested_at timestamptz NOT NULL,
   signer_name text NOT NULL,
   signer_title text NOT NULL,
