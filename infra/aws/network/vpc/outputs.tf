@@ -8,6 +8,12 @@ output "subnet_ids_by_tier" {
     ]
   }
 }
+output "app_subnet_cidrs" {
+  value = [
+    for key, subnet in aws_subnet.this : subnet.cidr_block
+    if local.subnet_specs[key].tier == "app"
+  ]
+}
 output "private_route_table_ids" {
   value = { for key, table in aws_route_table.private : key => table.id }
 }
