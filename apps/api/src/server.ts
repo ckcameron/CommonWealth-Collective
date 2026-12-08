@@ -33,13 +33,13 @@ app.addHook('preHandler', async (request, reply) => {
   if (request.url.startsWith('/health/')) return
   try {
     const claims = await verifyAccessToken(request.headers.authorization)
-    request.user = { cognitoSub: claims.sub, username: claims.username ?? claims.sub }
+    request.user = { cognitoSub: claims.sub, displayName: 'New member' }
   } catch {
     return reply.code(401).send({ error: 'unauthorized' })
   }
 })
 
-async function withUserContext<T>(cognitoSub: string, username: string, work: (client: PoolClient, userId: string, roles: string[]) => Promise<T>): Promise<T> {
+async function withUserContext<T>(cognitoSub: string, displayName: string, work: (client: PoolClient, userId: string, roles: string[]) => Promise<T>): Promise<T> {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -51,7 +51,7 @@ async function withUserContext<T>(cognitoSub: string, username: string, work: (c
     if (user.rowCount === 0) {
       await client.query(
         'INSERT INTO public.app_users(cognito_sub,display_name) VALUES($1,$2) ON CONFLICT(cognito_sub) DO NOTHING',
-        [cognitoSub, username.slice(0, 120)],
+        [cognitoSub, displayName.slice(0, 120)],
       )
       user = await client.query<{id:string}>(
         'SELECT id FROM public.app_users WHERE cognito_sub = $1',
@@ -81,7 +81,7 @@ async function withUserContext<T>(cognitoSub: string, username: string, work: (c
 app.get('/api/me', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
-  return withUserContext(user.cognitoSub, user.username, async (client, userId, roles) => {
+  return withUserContext(user.cognitoSub, user.displayName, async (client, userId, roles) => {
     const result = await client.query(
       'SELECT id,display_name,email,created_at FROM public.app_users WHERE id=$1',
       [userId],
@@ -92,7 +92,7 @@ app.get('/api/me', async (request, reply) => {
 
 declare module 'fastify' {
   interface FastifyRequest {
-    user?: { cognitoSub: string; username: string }
+    user?: { cognitoSub: string; displayName: string }
   }
 }
 
