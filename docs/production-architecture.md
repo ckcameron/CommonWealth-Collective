@@ -21,9 +21,9 @@ Aurora Global Database has one primary writer region and up to ten read-only sec
 - Passkeys/WebAuthn are a follow-on enhancement; do not claim they are active in this build.
 - Credflare remains the identity-proofing workflow only. It is not the login provider, MFA factor, or role-grant mechanism.
 - Browser code must not connect directly to Aurora. A private application API validates Cognito JWT issuer, signature, audience, expiry, MFA context, and role before database access.
-- The API maps Cognito subject to an internal app_users UUID and sets transaction-local database context. Aurora RLS is defense in depth; the cw_api database role is not a table owner and must not have BYPASSRLS.
+- The API foundation maps Cognito subject to an internal app_users UUID and sets transaction-local database context. It discovers the current Aurora writer Region dynamically, signs IAM database tokens for that Region, and connects through the stable global writer endpoint. The ECS task role policy covers rds-db:connect for all three regional cluster resource IDs and rds:DescribeGlobalClusters. Aurora RLS is defense in depth; the cw_api database role is not a table owner and must not have BYPASSRLS.
 - Role assignment is privileged and audited. Members cannot grant roles to themselves. Directors are read-only; the manager receives operational administration.
-- The current React frontend still calls the Supabase client. The Cognito SDK/API migration is not complete and must precede production cutover.
+- The current React frontend still calls the Supabase client. The Cognito-backed Fastify API currently exposes health/readiness and /api/me only; the Cognito frontend migration and all feature API routes must precede production cutover.
 
 ## Application deployment topology
 
@@ -59,12 +59,13 @@ Use a crypto-agility design rather than claiming that all current AWS services a
 Committed:
 - Terraform for an encrypted Aurora PostgreSQL Global Database across us-west-2, us-east-1, and us-east-2, including a second-AZ warm standby in each region.
 - Cognito user pool with mandatory authenticator-app MFA.
-- Aurora-native schema baseline, Cognito subject mapping, application DB role using IAM authentication, and initial RLS policies.
+- Aurora-native schema baseline, Cognito subject mapping, application DB role using IAM authentication, initial RLS policies, and an ECS task role scoped to all regional database clusters.
+- Fastify API foundation with Cognito JWT verification, IAM database authentication, dynamic global-writer region discovery, transaction-local RLS context, and /api/me.
 
 Not yet implemented or deployed:
 - No AWS account resources have been provisioned. Terraform consumes pre-existing VPC subnets, security groups, and KMS keys; it does not create them.
-- No ECS application/API, public ALB/WAF, private admin service/VPN, S3 media buckets, backup vault, twice-daily backup orchestration, or five-year Glacier archive lifecycle has been deployed.
-- The React app still depends on Supabase Auth and direct Supabase data access. Cognito frontend integration and a server-side API must be completed before Supabase can be removed.
+- No ECS services, public ALB/WAF, private admin service/VPN, S3 media buckets, backup vault, twice-daily backup orchestration, or five-year Glacier archive lifecycle has been deployed.
+- The API is only a foundation; feature endpoints, ECS task deployment, Cognito frontend integration, and replacement of direct Supabase data access remain incomplete.
 - SQL migrations and RLS policies have not been applied or tested against Aurora.
 - Credflare Sandbox has not been tested end-to-end.
 - No post-quantum end-to-end path is currently deployed.
