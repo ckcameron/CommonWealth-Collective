@@ -18,3 +18,12 @@ output "master_secret_arn" {
   value     = aws_rds_cluster.primary.master_user_secret[0].secret_arn
   sensitive = true
 }
+
+output "cluster_resource_ids_by_region" {
+  description = "Use these resource IDs to scope IAM rds-db:connect policies across Global Database failover targets."
+  value = {
+    primary   = aws_rds_cluster.primary.cluster_resource_id
+    secondary = aws_rds_cluster.secondary.cluster_resource_id
+    tertiary  = aws_rds_cluster.tertiary.cluster_resource_id
+  }
+}
