@@ -1,7 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? secretKeys.default;
 const credflareClientId = Deno.env.get("CREDFLARE_CLIENT_ID")!;
 const credflareClientSecret = Deno.env.get("CREDFLARE_CLIENT_SECRET")!;
 const credflareProfileId = Number(Deno.env.get("CREDFLARE_PROFILE_ID"));
