@@ -77,6 +77,7 @@ locals {
     "kms",
     "monitoring",
     "rds",
+    "cognito-idp",
     "ssm",
     "ssmmessages",
     "ec2messages"
