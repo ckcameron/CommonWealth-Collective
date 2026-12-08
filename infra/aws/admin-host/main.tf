@@ -136,10 +136,15 @@ resource "aws_iam_role_policy" "admin_runtime" {
       { Effect = "Allow", Action = ["s3:GetObject"], Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.deployment_bundle_bucket}/${var.deployment_bundle_key}" },
       { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.tls_certificate_secret_arn, var.tls_private_key_secret_arn] },
       { Effect = "Allow", Action = ["rds:DescribeGlobalClusters"], Resource = "*" },
-      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"], Resource = [
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = [
         "${aws_cloudwatch_log_group.admin_access.arn}:*",
         "${aws_cloudwatch_log_group.admin_error.arn}:*",
         "${aws_cloudwatch_log_group.admin_api.arn}:*"
+      ] },
+      { Effect = "Allow", Action = ["logs:DescribeLogStreams"], Resource = [
+        aws_cloudwatch_log_group.admin_access.arn,
+        aws_cloudwatch_log_group.admin_error.arn,
+        aws_cloudwatch_log_group.admin_api.arn
       ] },
       {
         Effect = "Allow"
