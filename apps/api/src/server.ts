@@ -198,7 +198,7 @@ app.patch('/api/admin/tickets/:ticketId', async (request, reply) => {
   if (!user) return reply.code(401).send({error:'unauthorized'})
   const params = request.params as {ticketId:string}
   const body = request.body as {status?:string;priority?:string;assignedTo?:string|null}
-  if (!/^\\d+$/.test(params.ticketId)) return reply.code(400).send({error:'invalid ticket id'})
+  if (!/^\d+$/.test(params.ticketId)) return reply.code(400).send({error:'invalid ticket id'})
   const statuses = ['open','triaged','in_progress','blocked','resolved','closed']
   const priorities = ['low','normal','high','urgent']
   if ((body.status && !statuses.includes(body.status)) || (body.priority && !priorities.includes(body.priority))) {
