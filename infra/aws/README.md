@@ -20,9 +20,14 @@ The `network` Terraform root provisions:
 - Regional API/admin/database security groups, with no direct API or admin ingress and PostgreSQL ingress restricted to the three regional app subnet ranges.
 - Interface VPC endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, and RDS control-plane APIs, plus S3 gateway endpoints.
 
+The `compute` Terraform root provisions:
+- Regional ECS clusters with Container Insights and API CloudWatch log groups.
+- An immutable, scan-on-push, KMS-encrypted ECR repository in the primary region with replication to both secondary regions.
+- A distinct ECS task execution role and wiring for the API runtime task role from the Aurora stack.
+
 ## Remaining infrastructure
 
-- ECS/Fargate clusters and services, ECR image lifecycle, public ALBs/WAF, Route 53, certificates, and service autoscaling.
+- ECS/Fargate task definitions and services, public ALBs/WAF, Route 53, certificates, and service autoscaling.
 - Private admin VPN/client access, internal-only admin ALB, private DNS, and a separate admin service deployment.
 - Media buckets, isolated backup account/vault, twice-daily independent backup workflow, archive export, 30-day Glacier transition, and five-year retention.
 - Remote Terraform state backend with encryption, locking, and restricted access.
