@@ -4,6 +4,10 @@ tertiary_region  = "us-east-2"
 engine_version   = "16.6"
 instance_class   = "db.r6g.large"
 
+# Use network-stack outputs:
+#   subnet_ids_by_region_and_tier.*.db
+#   database_security_group_ids_by_region
+# Do not use app/admin/public subnet IDs for Aurora.
 subnet_ids_by_region = {
   primary   = ["subnet-REPLACE1", "subnet-REPLACE2"]
   secondary = ["subnet-REPLACE3", "subnet-REPLACE4"]
