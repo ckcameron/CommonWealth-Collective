@@ -197,7 +197,7 @@ app.patch('/api/admin/tickets/:ticketId', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({error:'unauthorized'})
   const params = request.params as {ticketId:string}
-  const body = request.body as {status?:string;priority?:string;assignedTo?:string|null}
+  const body = request.body as {status?:string;priority?:string}
   if (!/^\d+$/.test(params.ticketId)) return reply.code(400).send({error:'invalid ticket id'})
   const statuses = ['open','triaged','in_progress','blocked','resolved','closed']
   const priorities = ['low','normal','high','urgent']
@@ -210,13 +210,11 @@ app.patch('/api/admin/tickets/:ticketId', async (request, reply) => {
     const result = await client.query(`
       UPDATE public.site_tickets SET
         status=COALESCE($2,status), priority=COALESCE($3,priority),
-        assigned_to=CASE WHEN $4::boolean THEN $5::uuid ELSE assigned_to END,
         resolved_at=CASE WHEN $2 IN ('resolved','closed') THEN now()
                          WHEN $2 IN ('open','triaged','in_progress','blocked') THEN NULL ELSE resolved_at END,
         updated_at=now()
       WHERE id=$1 RETURNING id,ticket_key,status,priority,assigned_to,updated_at,resolved_at
-    `,[Number(params.ticketId),body.status ?? null,body.priority ?? null,
-      Object.hasOwn(body,'assignedTo'),body.assignedTo ?? null])
+    `,[Number(params.ticketId),body.status ?? null,body.priority ?? null])
     if (!result.rows[0]) return reply.code(404).send({error:'ticket not found'})
     return {ticket:result.rows[0]}
   })
@@ -230,7 +228,7 @@ app.get('/api/admin/tickets', async (request, reply) => {
     if (!canReadAdminPortal(access.rows.map(row => row.role))) return reply.code(403).send({error:'forbidden'})
     const tickets = await client.query(`
       SELECT t.id,t.ticket_key,t.category,t.title,t.description,t.status,t.priority,
-             t.reporter_email,t.created_at,t.updated_at,t.resolved_at,
+             t.created_at,t.updated_at,t.resolved_at,
              u.display_name AS assignee
       FROM public.site_tickets t LEFT JOIN public.app_users u ON u.id=t.assigned_to
       ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
