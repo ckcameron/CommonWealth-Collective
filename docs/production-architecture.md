@@ -1,41 +1,47 @@
 # Production architecture and operational security
 
-## Deployment topology
+## Approved database direction: Amazon Aurora PostgreSQL
 
-The intended production topology is an AWS-hosted, containerized public application with a separately deployed private administration application. Public and private applications are distinct deployments, not merely routes hidden by frontend navigation.
+The database decision is made: **Aurora PostgreSQL is the system of record; Supabase Postgres is being retired.** The migration is staged. The Terraform database tier and an Aurora-native schema/authz baseline are committed, but the frontend still uses the former Supabase client until the Cognito/API cutover is completed. Do not deploy this branch as production or collect member data during the transition.
 
-- Public frontend/API: container images in ECR, ECS on Fargate (or EKS if Kubernetes operations are justified), behind an internet-facing Application Load Balancer and AWS WAF.
-- Regional footprint: three AWS regions, each with at least two Availability Zones. Route 53 latency/health routing directs users to healthy regional public stacks. Images and immutable release artifacts are replicated to each region.
-- Private administration: a separate internal ALB and separate admin service in private subnets. No public listener, public DNS record, or public route. Access only through AWS Client VPN / approved VPN or Systems Manager administrative access paths, with security groups restricting ingress to VPN address pools. Admin console is not bundled into or discoverable from the public application.
-- Network: VPC private subnets for application tasks and data services; public subnets contain only ALBs/NAT as required. No direct internet route to database or internal service subnets. VPC endpoints for S3, ECR, Secrets Manager, CloudWatch, and Systems Manager where supported.
-- Containers: immutable, signed images; non-root user, read-only root filesystem, dropped Linux capabilities, seccomp profile, resource requests/limits, health checks, vulnerability scanning, SBOM, and rolling/blue-green deployments. Autoscaling uses CPU, memory, request count, and queue depth with minimum regional capacity.
+### Database topology
+
+- Primary writer: Aurora PostgreSQL Global Database in **us-west-2**.
+- In-region warm standby: Aurora Replica in a different Availability Zone in us-west-2, with promotion priority configured.
+- Regional disaster-recovery/read replicas: secondary Aurora Global Database clusters in **us-east-1** and **us-east-2**, each with two DB instances across AZs.
+- All clusters are encrypted with region-local customer-managed KMS keys, use private DB subnet groups, disable public accessibility, enable IAM database authentication, deletion protection, and PostgreSQL log exports.
+- Writes go only to the Aurora Global Database writer endpoint. Secondary clusters are read-only unless deliberately promoted during an authorized failover. Global write forwarding is not enabled in the baseline.
+- Region choices keep member records in US AWS regions as an initial data-residency posture. Governance must approve the final region and data-transfer policy before deployment.
+
+Aurora Global Database has one primary writer region and up to ten read-only secondary regions. Replication to secondary regions is asynchronous; regional failover can therefore have a non-zero RPO. A planned switchover synchronizes secondary clusters before promotion. Applications must reconnect after endpoint changes and tolerate dropped database connections. See the [AWS Aurora Global Database guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html) and [failover documentation](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-disaster-recovery.html).
+
+### Identity and API boundary
+
+- Amazon Cognito replaces Supabase Auth. The Terraform stack provisions a Cognito user pool with mandatory software-token MFA (authenticator app), verified email, and a public web app client.
+- Passkeys/WebAuthn are a follow-on enhancement; do not claim they are active in this build.
+- Credflare remains the identity-proofing workflow only. It is not the login provider, MFA factor, or role-grant mechanism.
+- Browser code must not connect directly to Aurora. A private application API validates Cognito JWT issuer, signature, audience, expiry, MFA context, and role before database access.
+- The API maps Cognito subject to an internal app_users UUID and sets transaction-local database context. Aurora RLS is defense in depth; the cw_api database role is not a table owner and must not have BYPASSRLS.
+- Role assignment is privileged and audited. Members cannot grant roles to themselves. Directors are read-only; the manager receives operational administration.
+- The current React frontend still calls the Supabase client. The Cognito SDK/API migration is not complete and must precede production cutover.
+
+## Application deployment topology
+
+- Public frontend/API: signed container images in ECR, ECS on Fargate behind an internet-facing Application Load Balancer and AWS WAF.
+- Regional footprint: three AWS regions, each with at least two Availability Zones. Route 53 health/latency routing directs users to healthy regional stacks. Images and immutable release artifacts are replicated to each region.
+- Private administration: a separate deployment and internal ALB, in private subnets, with no public listener, public DNS record, or public route. Access only through AWS Client VPN or approved VPN connectivity. Admin application is not bundled into the public frontend.
+- Network: VPC private subnets for application tasks and data services; public subnets contain only load balancers and required egress. No direct internet route to database or internal service subnets. Use VPC endpoints for S3, ECR, Secrets Manager, CloudWatch, and Systems Manager where supported.
+- Containers: non-root user, read-only root filesystem, dropped Linux capabilities, health checks, resource limits, image scanning, SBOM, and rolling/blue-green deployments. Autoscaling uses CPU, memory, request count, and queue depth with minimum regional capacity.
 - Edge and transport: TLS 1.3 preferred, TLS 1.2 minimum where compatibility requires it, HSTS, modern cipher suites, and managed certificate rotation. ALB terminates public TLS; service-to-service traffic uses authenticated TLS/mTLS where supported.
-
-## Database decision that must be resolved before production
-
-The current application uses Supabase Auth and Supabase Postgres. A normal Supabase project is a managed service with its own region and replication/backup controls; it is not an Aurora cluster that this repository can place in three AWS regions or configure with an application-managed warm standby in a second AZ. The requested database topology therefore cannot honestly be claimed while retaining Supabase Postgres as the system of record.
-
-Two valid paths exist:
-1. Keep Supabase Auth/Postgres. Select a supported Supabase region, configure its available HA/PITR/backup features, and accept that multi-region database failover and standby topology are provider-managed and constrained by the selected plan.
-2. Move the system of record to Amazon Aurora PostgreSQL with an Aurora Replica in a second AZ and Aurora Global Database secondary clusters in two additional regions. Replace or federate Supabase Auth with an AWS-compatible identity service, and migrate storage, RLS, migrations, and Edge Functions accordingly.
-
-Do not run split-brain writes across independent regional databases. Use one writer, explicit failover promotion, tested RPO/RTO, and read-only regional replicas. This repository remains on path 1 until an explicit migration decision is approved.
-
-## Identity, MFA, and authorization
-
-- Supabase Auth remains the current identity provider.
-- Require phishing-resistant WebAuthn/passkeys where supported; require TOTP authenticator MFA as the deployable baseline. AAL2 must be required by server-side policy for every volunteer session and all privileged actions. Enrollment must be enforced before access to volunteer data; do not treat a UI prompt as enforcement.
-- Admin users must use hardware-backed passkeys or TOTP plus VPN and device controls. The private admin service must independently validate role and MFA assurance on every request.
-- Credflare is the identity-proofing workflow only. It is not the login provider, MFA factor, or role-grant mechanism. Verification results are fetched server-to-server. A completed case does not automatically grant membership or administrative roles.
-- Directors have read-only access to administrative records. The manager may perform operational changes. Role assignment is a separate audited process; never allow users to grant themselves roles.
 
 ## Data, encryption, retention, and backups
 
-- Encrypt all EBS, RDS/Aurora, S3, EFS, and backup storage with customer-managed KMS keys where practical. Use TLS in transit. S3 Block Public Access, bucket-owner-enforced object ownership, versioning, and restrictive bucket policies are mandatory.
-- Separate production, backup, evidence/media, and archive buckets/accounts. Backups must not share the same administrative blast radius as primary data. Use cross-account replication and Object Lock where legal and operationally appropriate.
-- Run application-consistent backups at 00:00 and 12:00 UTC (twice daily), verify completion, and test restores. After 30 days, transition eligible backup objects to S3 Glacier storage classes; retain archive copies for five years, then expire only after legal-hold and records-policy checks. Lifecycle transitions do not replace backup integrity testing.
-- Apply retention labels by data class. Five-year retention is a proposed default for backup archives, not blanket retention for identity documents, biometrics, volunteer contact data, or forum content. Do not store Credflare source documents or biometrics in this application. Adopt a data minimization, deletion, legal-hold, and consent policy before launch.
-- Keep KMS keys, credentials, and signing material out of images, source control, and frontend bundles. Use Secrets Manager/Parameter Store and workload identity.
+- Encrypt all EBS, Aurora, S3, EFS, and backup storage with customer-managed KMS keys where practical. Use TLS in transit. S3 Block Public Access, bucket-owner-enforced object ownership, versioning, and restrictive bucket policies are mandatory.
+- Separate production, backup, evidence/media, and archive buckets/accounts. Backups must not share the primary account's administrative blast radius. Use cross-account replication and Object Lock where legal and operationally appropriate.
+- Required backup objective: two recovery points per day, verified, with restore testing. Retain operational recovery points for at least 30 days; export eligible backup artifacts to a separate S3 archive and transition those objects to S3 Glacier after 30 days. Retain archive copies for five years, then expire only after legal-hold and records-policy checks.
+- Aurora automated backups currently have 35-day point-in-time retention in Terraform. The twice-daily independent backup-vault schedule and S3 export/archive lifecycle are not yet implemented. An exported object in Glacier is not directly restorable as an Aurora snapshot; test the full export, rehydration, and restore procedure.
+- Five-year retention is a proposed default for backup archives, not blanket retention for identity documents, biometrics, volunteer contact data, or forum content. Do not store Credflare source documents or biometrics in this application. Adopt data minimization, deletion, legal-hold, and consent policies before launch.
+- Keep KMS keys, credentials, and signing material out of images, source control, and frontend bundles. Use Secrets Manager and workload identity.
 
 ## Post-quantum cryptography
 
@@ -48,6 +54,19 @@ Use a crypto-agility design rather than claiming that all current AWS services a
 - Require infrastructure-as-code review, least-privilege deployment roles, signed artifacts, dependency scanning, secret scanning, and staged rollouts.
 - Conference links are private data. Store provider credentials in Secrets Manager; issue time-limited participant links where the provider supports them. Do not expose host credentials in calendar records.
 
-## Explicitly not deployed by this repository change
+## Current implementation status
 
-This document is a target architecture, not proof of infrastructure. No AWS accounts, VPCs, ALBs, ECS clusters, VPNs, databases, KMS keys, S3 buckets, backup plans, lifecycle rules, or regional deployments have been provisioned. The existing Supabase project is not linked or deployed. A production launch requires the database-path decision, security design review, Terraform implementation, deployment, load/failover tests, and restore drills.
+Committed:
+- Terraform for an encrypted Aurora PostgreSQL Global Database across us-west-2, us-east-1, and us-east-2, including a second-AZ warm standby in each region.
+- Cognito user pool with mandatory authenticator-app MFA.
+- Aurora-native schema baseline, Cognito subject mapping, application DB role using IAM authentication, and initial RLS policies.
+
+Not yet implemented or deployed:
+- No AWS account resources have been provisioned. Terraform consumes pre-existing VPC subnets, security groups, and KMS keys; it does not create them.
+- No ECS application/API, public ALB/WAF, private admin service/VPN, S3 media buckets, backup vault, twice-daily backup orchestration, or five-year Glacier archive lifecycle has been deployed.
+- The React app still depends on Supabase Auth and direct Supabase data access. Cognito frontend integration and a server-side API must be completed before Supabase can be removed.
+- SQL migrations and RLS policies have not been applied or tested against Aurora.
+- Credflare Sandbox has not been tested end-to-end.
+- No post-quantum end-to-end path is currently deployed.
+
+Do not apply the Terraform until account access, network resources, KMS keys, regional engine-version availability, costs, and the operational recovery plan are reviewed. Do not cut over production data until API authorization, RLS, Cognito MFA, Credflare, failover, and backup restore tests pass.
