@@ -8,6 +8,13 @@ locals {
       index = index(var.availability_zones, pair[0]) * length(local.tiers) + index(local.tiers, pair[1])
     }
   }
+  private_subnet_specs = {
+    for k, v in local.subnet_specs : k => v if v.tier != "public"
+  }
+  egress_subnet_specs = {
+    for k, v in local.subnet_specs : k => v
+    if var.enable_nat_gateways && (v.tier == "app" || v.tier == "admin")
+  }
 }
 
 resource "aws_vpc" "this" {
@@ -16,12 +23,10 @@ resource "aws_vpc" "this" {
   enable_dns_hostnames = true
   tags = merge(var.tags, { Name = var.name })
 }
-
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
   tags   = merge(var.tags, { Name = "${var.name}-igw" })
 }
-
 resource "aws_subnet" "this" {
   for_each                = local.subnet_specs
   vpc_id                  = aws_vpc.this.id
@@ -64,22 +69,21 @@ resource "aws_nat_gateway" "this" {
   tags          = merge(var.tags, { Name = "${var.name}-nat-${each.key}" })
 }
 
+# One route table per private subnet/AZ prevents duplicate default routes and
+# keeps each AZ's egress path local to its own NAT Gateway.
 resource "aws_route_table" "private" {
-  for_each = toset(["app", "db", "admin"])
+  for_each = local.private_subnet_specs
   vpc_id   = aws_vpc.this.id
   tags     = merge(var.tags, { Name = "${var.name}-${each.key}" })
 }
 resource "aws_route" "private_nat" {
-  for_each = {
-    for k, v in local.subnet_specs : k => v
-    if v.tier == "app" || v.tier == "admin"
-  }
-  route_table_id         = aws_route_table.private[each.value.tier].id
+  for_each               = local.egress_subnet_specs
+  route_table_id         = aws_route_table.private[each.key].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = var.enable_nat_gateways ? aws_nat_gateway.this["${each.value.az}-public"].id : null
+  nat_gateway_id         = aws_nat_gateway.this["${each.value.az}-public"].id
 }
 resource "aws_route_table_association" "private" {
-  for_each       = { for k, v in local.subnet_specs : k => v if v.tier != "public" }
+  for_each       = local.private_subnet_specs
   subnet_id      = aws_subnet.this[each.key].id
-  route_table_id = aws_route_table.private[each.value.tier].id
+  route_table_id = aws_route_table.private[each.key].id
 }
