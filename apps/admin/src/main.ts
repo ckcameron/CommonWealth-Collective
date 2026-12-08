@@ -8,6 +8,15 @@ const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID
 const root = document.querySelector<HTMLDivElement>('#app')!
 let cognitoUser: CognitoUser | undefined
 let accessToken = ''
+const tokenMemory = new Map<string,string>()
+const memoryStorage = {
+  setItem: (key:string,value:string) => { tokenMemory.set(key,value); return value },
+  getItem: (key:string) => tokenMemory.get(key) ?? null,
+  removeItem: (key:string) => { tokenMemory.delete(key) },
+  clear: () => { tokenMemory.clear() },
+  getAllKeys: () => [...tokenMemory.keys()],
+  sync: (callback:()=>void) => callback(),
+}
 let roles: string[] = []
 
 function shell(content: string) { root.innerHTML = `<div class="topbar"><div class="brand">CW<span>✳</span> / ADMIN</div><div class="topnote">PRIVATE OPERATIONS CONSOLE</div></div><main class="container">${content}</main><footer>COMMONWEALTH COLLECTIVE · BE EXCELLENT TO EACH OTHER · PRIVATE SYSTEM</footer>` }
@@ -17,7 +26,7 @@ function loginView(error = '') {
 }
 function authenticate(username: string, password: string) {
   if (!poolId || !clientId) return loginView('Cognito configuration is missing. Contact the site administrator.')
-  const pool = new CognitoUserPool({UserPoolId:poolId,ClientId:clientId})
+  const pool = new CognitoUserPool({UserPoolId:poolId,ClientId:clientId,Storage:memoryStorage as any})
   cognitoUser = new CognitoUser({Username:username,Pool:pool})
   const details = new AuthenticationDetails({Username:username,Password:password})
   cognitoUser.authenticateUser(details,{
@@ -56,7 +65,7 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   <section class="panel"><p class="eyebrow">MEMBERSHIP / ELIGIBLE TO APPLY</p><p class="muted">Eligibility is based on the currently approved policy threshold (${data.membershipThresholdMinutes===null?'not configured':formatHours(data.membershipThresholdMinutes)}). Eligibility does not confer membership.</p><table><thead><tr><th>MEMBER</th><th>QUALIFYING TIME</th></tr></thead><tbody>${(data.membershipEligibleToApply??[]).map((r:any)=>`<tr><td>${escapeHtml(r.display_name)}</td><td>${formatHours(r.qualifying_minutes)}</td></tr>`).join('')||'<tr><td colspan="2">No eligible applicants</td></tr>'}</tbody></table></section>
   <section class="panel"><div class="panel-head"><div><p class="eyebrow">SITE WORK QUEUE</p><h2>BUGS &amp; TODOS</h2></div><button id="refresh" class="quiet">REFRESH</button></div><div class="ticket-list">${tickets.map((t:any)=>`<article class="ticket"><div><b>${escapeHtml(t.ticket_key)} · ${escapeHtml(t.title)}</b><p>${escapeHtml(t.category)} / ${escapeHtml(t.priority)} / ${escapeHtml(t.status)}</p><small>${escapeHtml(t.description)}</small></div>${writable?`<label class="status">STATUS<select data-ticket="${escapeHtml(t.id)}"><option ${t.status==='open'?'selected':''}>open</option><option ${t.status==='triaged'?'selected':''}>triaged</option><option ${t.status==='in_progress'?'selected':''}>in_progress</option><option ${t.status==='blocked'?'selected':''}>blocked</option><option ${t.status==='resolved'?'selected':''}>resolved</option><option ${t.status==='closed'?'selected':''}>closed</option></select></label>`:''}</article>`).join('')||'<p class="muted">No tickets have been filed.</p>'}</div><p class="tiny">${writable?'Managers and administrators can triage tickets.':'Director access is read-only.'}</p></section>
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.la">admin@commonwealthcollective.la</a></section>`)
-  root.querySelector('#signout')!.addEventListener('click',()=>{accessToken='';cognitoUser?.signOut();loginView()})
+  root.querySelector('#signout')!.addEventListener('click',()=>{accessToken='';tokenMemory.clear();cognitoUser?.signOut();loginView()})
   root.querySelector('#refresh')!.addEventListener('click',()=>void loadDashboard())
   root.querySelectorAll<HTMLSelectElement>('select[data-ticket]').forEach(select=>select.addEventListener('change',async()=>{try{await api(`/api/admin/tickets/${encodeURIComponent(select.dataset.ticket!) }`,{method:'PATCH',body:JSON.stringify({status:select.value})})}catch(error){alert((error as Error).message);void loadDashboard()}}))
 }
