@@ -24,6 +24,7 @@ jobs:
           - infra/aws/aurora-global
           - infra/aws/network
           - infra/aws/compute
+          - infra/aws/admin-host
     defaults:
       run:
         working-directory: ${{ matrix.working_directory }}
