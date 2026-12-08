@@ -3,7 +3,7 @@
 This Terraform stack defines:
 - One writable Aurora PostgreSQL primary in us-west-2.
 - An in-Region Aurora Replica in a second AZ as the warm standby.
-- Two encrypted Aurora Global Database secondary clusters in us-east-1 and eu-west-1.
+- Two encrypted Aurora Global Database secondary clusters in us-east-1 and us-east-2.
 - Two instances per secondary cluster for local AZ resilience.
 - Region-local customer-managed KMS keys, private DB subnet groups, non-public instances, IAM database authentication, deletion protection, PostgreSQL logs, and 35-day automated backup retention.
 - One global writer endpoint. Secondary clusters are read-only until an authorized managed regional failover promotes one.
