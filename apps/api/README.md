@@ -17,7 +17,8 @@ This is the server-side boundary between Cognito, the React application, and Aur
 - COGNITO_USER_POOL_ID
 - COGNITO_APP_CLIENT_ID
 - DATABASE_HOST (Aurora Global Database writer endpoint)
-- DATABASE_REGION (region used to sign the IAM DB token; update through the controlled failover procedure after promotion to another region)
+- AURORA_GLOBAL_CLUSTER_ID
+- RDS_CONTROL_REGIONS (comma-separated Regions queried for the current writer; defaults to the three configured Regions)
 - DATABASE_NAME (default commonwealth)
 - DATABASE_USER (default cw_api)
 - DATABASE_SSL_CA (path to the current AWS RDS CA bundle)
@@ -38,4 +39,4 @@ Do not accept user IDs or roles from request bodies, query strings, or headers. 
 
 This is not yet a complete feature API. Profile editing, activity logging and verification, qualifying-hour ledger operations, forums, event/announcement management, media upload authorization, Credflare workflows, private admin endpoints, and audit views remain to be implemented. The React app still uses the Supabase client and must be migrated before Aurora cutover.
 
-The database region used by IAM token signing must track the current Aurora writer region after a global failover. The operational failover controller must update the API configuration and force connection-pool refresh; this behavior has not yet been automated or tested.
+The API discovers the current writer Region from the Aurora Global Database control plane before generating each IAM token, while using the stable global writer endpoint as the token hostname. The ECS task role must have rds:DescribeGlobalClusters and rds-db:connect permissions for every regional cluster resource ID. This follows the current AWS-recommended pattern; discovery caching, cross-region network reachability, and a real failover still require integration testing.
