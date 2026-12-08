@@ -82,7 +82,9 @@ Deno.serve(async (req: Request) => {
   const { data: userResult, error: userError } = await admin.auth.getUser(token);
   const user = userResult?.user;
   if (userError || !user) return response({ error: "Invalid or expired session" }, 401, origin);
-  if (!user.email) return response({ error: "A verified email address is required" }, 400, origin);
+  if (!user.email || !user.email_confirmed_at) {
+    return response({ error: "Confirm your Supabase account email before starting identity verification" }, 400, origin);
+  }
 
   let body: { action?: string; verification_id?: string };
   try {
