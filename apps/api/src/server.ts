@@ -280,13 +280,13 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
     const result = await client.query(`
       INSERT INTO public.monthly_volunteer_certifications
         (participant_id,reporting_month,total_minutes,activity_count,certification_statement,
-         participant_declaration,participant_attested_at,signer_name,signer_title,signature_object_key,
+         participant_declaration,activity_snapshot,participant_attested_at,signer_name,signer_title,signature_object_key,
          signature_sha256,issued_by)
-      VALUES($1,$2::date,$3,$4,$5,$6,now(),$7,$8,$9,$10,app.current_user_id())
+      VALUES($1,$2::date,$3,$4,$5,$6,$7::jsonb,now(),$8,$9,$10,$11,app.current_user_id())
       ON CONFLICT(participant_id,reporting_month) DO NOTHING
       RETURNING id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
-      signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
+      JSON.stringify(row.activity_snapshot ?? []),signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
     return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
   })
