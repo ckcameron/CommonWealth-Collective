@@ -31,7 +31,7 @@ variable "vpn_client_cidrs" {
   description = "Only VPN/client CIDRs may reach the private admin host on TLS."
   type        = list(string)
   validation {
-    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrhost(cidr, 0))])
+    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrhost(cidr, 0)) && cidr != "0.0.0.0/0" && cidr != "::/0"])
     error_message = "At least one valid VPN client CIDR is required; public ingress is not permitted."
   }
 }
