@@ -57,7 +57,16 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   if (req.method === "OPTIONS") {
     if (origin && !allowedOrigins.includes(origin)) return new Response(null, { status: 403 });
-    return response({}, 204, origin);
+    const headers = new Headers({
+      "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Max-Age": "86400",
+    });
+    if (origin) {
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Vary", "Origin");
+    }
+    return new Response(null, { status: 204, headers });
   }
   if (req.method !== "POST") return response({ error: "Method not allowed" }, 405, origin);
   if (origin && !allowedOrigins.includes(origin)) return response({ error: "Origin not allowed" }, 403);
