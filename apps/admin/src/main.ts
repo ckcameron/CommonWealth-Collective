@@ -1,4 +1,4 @@
-import { AuthenticationDetails, CognitoUser, CognitoUserPool, type CognitoUserSession } from 'amazon-cognito-identity-js'
+import { AuthenticationDetails, CognitoUser, CognitoUserPool } from 'amazon-cognito-identity-js'
 import { escapeHtml, formatHours, isAdminWriter } from './security'
 import './style.css'
 
@@ -7,7 +7,6 @@ const poolId = import.meta.env.VITE_COGNITO_USER_POOL_ID
 const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID
 const root = document.querySelector<HTMLDivElement>('#app')!
 let cognitoUser: CognitoUser | undefined
-let session: CognitoUserSession | undefined
 let accessToken = ''
 let roles: string[] = []
 
@@ -22,7 +21,7 @@ function authenticate(username: string, password: string) {
   cognitoUser = new CognitoUser({Username:username,Pool:pool})
   const details = new AuthenticationDetails({Username:username,Password:password})
   cognitoUser.authenticateUser(details,{
-    onSuccess: result => { session=result; accessToken=result.getAccessToken().getJwtToken(); void loadDashboard() },
+    onSuccess: result => { accessToken=result.getAccessToken().getJwtToken(); void loadDashboard() },
     onFailure: err => loginView(err.message ?? 'Authentication failed.'),
     totpRequired: () => totpView(),
     mfaSetup: () => loginView('Authenticator enrollment is required. Complete enrollment through the approved account setup process, then sign in again.'),
