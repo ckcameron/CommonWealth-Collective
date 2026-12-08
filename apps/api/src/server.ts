@@ -180,15 +180,15 @@ app.get('/api/admin/dashboard', async (request, reply) => {
 app.post('/api/tickets', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({error:'unauthorized'})
-  const body = request.body as {category?:string;title?:string;description?:string;priority?:string;reporterEmail?:string}
+  const body = request.body as {category?:string;title?:string;description?:string;priority?:string}
   const invalid = validateTicketInput(body)
   if (invalid) return reply.code(400).send({error:invalid})
   return withUserContext(user.cognitoSub,user.displayName,async (client,userId) => {
     const result = await client.query(`
-      INSERT INTO public.site_tickets(reporter_id,reporter_email,category,title,description,priority)
-      VALUES($1,$2,$3,$4,$5,$6)
+      INSERT INTO public.site_tickets(reporter_id,category,title,description,priority)
+      VALUES($1,$2,$3,$4,$5)
       RETURNING id,ticket_key,category,title,status,priority,created_at
-    `,[userId,body.reporterEmail?.slice(0,320) ?? null,body.category,body.title!.trim(),body.description!.trim(),body.priority ?? 'normal'])
+    `,[userId,body.category,body.title!.trim(),body.description!.trim(),body.priority ?? 'normal'])
     return reply.code(201).send({ticket:result.rows[0]})
   })
 })
