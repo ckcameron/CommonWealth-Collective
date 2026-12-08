@@ -12,7 +12,7 @@ type Profile = {
 }
 type Activity = { id: string; title: string; category: string; started_at: string; duration_minutes: number; record_status: string }
 
-export function VolunteerProfile({ session }: { session: Session | null }) {
+export function VolunteerProfile({session}:{session:Session|null}){return <MfaGate session={session}><VolunteerProfileContent session={session}/></MfaGate>}\n\nfunction VolunteerProfileContent({ session }: { session: Session | null }) {
   const [profile,setProfile]=useState<Profile>({biography:'',interests:[],skills_offered:[],profile_image_key:null,profile_visibility:'members'})
   const [contact,setContact]=useState({contact_email:'',contact_phone:'',contact_website:''})
   const [activities,setActivities]=useState<Activity[]>([])
@@ -121,7 +121,7 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
   </WorkspaceShell>
 }
 
-export function CommunityForum({session}:{session:Session|null}){
+export function CommunityForum({session}:{session:Session|null}){return <MfaGate session={session}><CommunityForumContent session={session}/></MfaGate>}\n\nfunction CommunityForumContent({session}:{session:Session|null}){
  const [categories,setCategories]=useState<{id:string;name:string;description:string}[]>([])
  const [posts,setPosts]=useState<{id:string;title:string;body:string;created_at:string;category_id:string}[]>([])
  const [category,setCategory]=useState('')
