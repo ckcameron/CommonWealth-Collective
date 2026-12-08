@@ -21,3 +21,37 @@
 .account-actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .verification-link{color:#a91f1a;font:700 11px 'DM Mono';letter-spacing:.5px;text-underline-offset:4px;display:inline-flex;gap:8px;align-items:center}
 @media(max-width:800px){.account-panel{padding:60px 7vw 80px}.account-actions{align-items:flex-start;flex-direction:column;gap:10px}}
+
+/* Volunteer workspace and member forum */
+.workspace-page{background:#eeeae0;color:#11110f;min-height:70vh;padding:70px 8vw 100px}
+.workspace-title{border-bottom:2px solid #111;padding-bottom:28px;margin-bottom:38px}
+.workspace-title>span{font:10px 'DM Mono';letter-spacing:1.2px;color:#a52b22}
+.workspace-title h1{font:900 clamp(55px,9vw,105px)/.9 'Barlow Condensed';margin:20px 0 0}
+.workspace-title h1 i{color:#f04432;font-style:normal}
+.workspace-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:25px;align-items:start}
+.workspace-stack{display:grid;gap:22px}
+.workspace-card{background:#fffdf7;border:1px solid #d5d0c5;padding:25px;margin-bottom:20px}
+.workspace-card h2{font:800 25px 'Barlow Condensed';margin:12px 0}
+.workspace-card p,.workspace-intro{font-size:14px;line-height:1.7;color:#57534c}
+.profile-card{position:relative}
+.avatar-placeholder{height:190px;background:#e9e4d8;border:1px dashed #aaa294;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#8c8578}
+.avatar-placeholder span{font:9px 'DM Mono';letter-spacing:1px}
+.muted,.workspace-card small{font-size:11px;color:#77736c;line-height:1.6}
+.workspace-form{display:grid;gap:16px;margin-top:20px}
+.workspace-form label,.workspace-inline label{display:grid;gap:7px;font:10px 'DM Mono';letter-spacing:.8px;color:#57534c}
+.workspace-form input,.workspace-form textarea,.workspace-form select,.workspace-inline select{width:100%;padding:12px;border:1px solid #c8c2b6;background:#fff;color:#171715;font:14px 'DM Sans';border-radius:0}
+.workspace-form textarea{min-height:90px;resize:vertical}
+.workspace-form h3{font:700 17px 'Barlow Condensed';margin:12px 0 0}
+.workspace-inline{display:grid;gap:12px;margin-top:25px}
+.workspace-heading{display:flex;align-items:center;gap:12px;color:#bd2e24}
+.workspace-heading h2{margin:0;color:#111}
+.workspace-heading span{font:10px 'DM Mono';letter-spacing:.7px}
+.progress-track{height:13px;background:#ddd7ca;margin:20px 0 10px}
+.progress-track span{display:block;height:100%;background:#f04432;max-width:100%}
+.activity-summary{padding:14px 0;border-top:1px solid #ded9cf;display:grid;gap:6px}
+.activity-summary b{font:700 17px 'Barlow Condensed'}
+.activity-summary span{font:10px 'DM Mono';color:#77736c}
+.forum-list{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:35px}
+.forum-list .workspace-card{margin:0}
+.forum-list .workspace-card h2{font-size:27px}
+@media(max-width:850px){.workspace-grid{grid-template-columns:1fr}.forum-list{grid-template-columns:1fr}.workspace-page{padding:55px 6vw 75px}}
