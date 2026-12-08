@@ -16,7 +16,6 @@ module "regional_primary" {
   vpc_id = module.primary.vpc_id
   vpc_cidr = module.primary.vpc_cidr
   app_subnet_ids = module.primary.subnet_ids_by_tier["app"]
-  admin_subnet_ids = module.primary.subnet_ids_by_tier["admin"]
   app_subnet_cidrs_all_regions = local.all_api_subnet_cidrs
   app_route_table_ids = [for key, id in module.primary.private_route_table_ids : id if can(regex("-app$", key))]
   admin_route_table_ids = [for key, id in module.primary.private_route_table_ids : id if can(regex("-admin$", key))]
@@ -30,7 +29,6 @@ module "regional_secondary" {
   vpc_id = module.secondary.vpc_id
   vpc_cidr = module.secondary.vpc_cidr
   app_subnet_ids = module.secondary.subnet_ids_by_tier["app"]
-  admin_subnet_ids = module.secondary.subnet_ids_by_tier["admin"]
   app_subnet_cidrs_all_regions = local.all_api_subnet_cidrs
   app_route_table_ids = [for key, id in module.secondary.private_route_table_ids : id if can(regex("-app$", key))]
   admin_route_table_ids = [for key, id in module.secondary.private_route_table_ids : id if can(regex("-admin$", key))]
@@ -44,7 +42,6 @@ module "regional_tertiary" {
   vpc_id = module.tertiary.vpc_id
   vpc_cidr = module.tertiary.vpc_cidr
   app_subnet_ids = module.tertiary.subnet_ids_by_tier["app"]
-  admin_subnet_ids = module.tertiary.subnet_ids_by_tier["admin"]
   app_subnet_cidrs_all_regions = local.all_api_subnet_cidrs
   app_route_table_ids = [for key, id in module.tertiary.private_route_table_ids : id if can(regex("-app$", key))]
   admin_route_table_ids = [for key, id in module.tertiary.private_route_table_ids : id if can(regex("-admin$", key))]
