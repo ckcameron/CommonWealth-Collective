@@ -22,6 +22,8 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
   const [busy,setBusy]=useState(false)
   const [activity,setActivity]=useState({title:'',description:'',category:'community_action',started_at:'',ended_at:'',location_label:''})
   const [orgs,setOrgs]=useState<{id:string;name:string}[]>([])
+  const [linkedOrgs,setLinkedOrgs]=useState<{id:string;name:string}[]>([])
+  const [attested,setAttested]=useState(false)
   const [organizationId,setOrganizationId]=useState('')
 
   async function load(){
@@ -41,7 +43,7 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
     if(l.data)setQualifyingMinutes(l.data.reduce((sum,row)=>sum+row.minutes,0))
     if(policy.data?.minimum_collective_minutes!==null&&policy.data?.minimum_collective_minutes!==undefined)setThreshold(policy.data.minimum_collective_minutes)
     if(o.data)setOrgs(o.data)
-    if(links.data?.length)setOrganizationId(links.data[0].organization_id)
+    if(links.data?.length){setOrganizationId(links.data[0].organization_id);setLinkedOrgs((o.data??[]).filter(org=>links.data.some(link=>link.organization_id===org.id)))}
   }
   useEffect(()=>{void load()},[session?.user.id])
 
@@ -66,14 +68,14 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
       participant_id:session.user.id,title:activity.title,description:activity.description,
       category:activity.category,started_at:new Date(activity.started_at).toISOString(),
       ended_at:new Date(activity.ended_at).toISOString(),location_label:activity.location_label||null,
-      record_status:'submitted',visibility:'private',
+      record_status:'submitted',participant_attested_at:attested?new Date().toISOString():null,visibility:'private',
     })
-    setBusy(false);if(error)setMessage(error.message);else{setMessage('Activity submitted for your attestation/review workflow.');setActivity({title:'',description:'',category:'community_action',started_at:'',ended_at:'',location_label:''});void load()}
+    setBusy(false);if(error)setMessage(error.message);else{setMessage('Activity submitted for your attestation/review workflow.');setActivity({title:'',description:'',category:'community_action',started_at:'',ended_at:'',location_label:''});setAttested(false);void load()}
   }
   async function addOrganization(e:FormEvent){
     e.preventDefault();if(!supabase||!session||!organizationId)return
     const {error}=await supabase.from('volunteer_organizations').upsert({user_id:session.user.id,organization_id:organizationId,relationship:'volunteer',public_listing:true})
-    setMessage(error?.message??'Organization added to your profile.')
+    setMessage(error?.message??'Organization added to your profile.');if(!error)void load()
   }
   if(!session)return <WorkspaceShell title="YOUR PROFILE"><p>Sign in to view your volunteer profile.</p></WorkspaceShell>
   const progress=threshold&&threshold>0?Math.min(100,qualifyingMinutes/threshold*100):0
@@ -94,7 +96,7 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
           <label>WEBSITE<input type="url" value={contact.contact_website} onChange={e=>setContact({...contact,contact_website:e.target.value})}/></label>
           <button className="account-submit" disabled={busy}>SAVE PROFILE <ArrowUpRight size={15}/></button>
         </form>
-        <form className="workspace-inline" onSubmit={addOrganization}><label>ORGANIZATION YOU VOLUNTEER WITH<select value={organizationId} onChange={e=>setOrganizationId(e.target.value)}><option value="">Select an organization</option>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button className="account-submit" disabled={!organizationId}>ADD</button></form>
+        <div className="linked-orgs"><h3>ORGANIZATIONS</h3>{linkedOrgs.length?linkedOrgs.map(o=><span key={o.id}>{o.name}</span>):<p>No organizations listed yet.</p>}</div>\n        <form className="workspace-inline" onSubmit={addOrganization}><label>ORGANIZATION YOU VOLUNTEER WITH<select value={organizationId} onChange={e=>setOrganizationId(e.target.value)}><option value="">Select an organization</option>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button className="account-submit" disabled={!organizationId}>ADD</button></form>
       </section>
       <div className="workspace-stack">
         <section className="workspace-card"><div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>
