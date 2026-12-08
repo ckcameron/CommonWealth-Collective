@@ -4,11 +4,13 @@ import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X, Shie
 import { supabase } from './lib/supabase'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
 import { AnnouncementFeed, EventArchive } from './PublicUpdates'
+import { TermsPrivacy } from './TermsPrivacy'
 
-type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum'
+type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum' | 'terms'
 
 const nav: { id: Page; label: string }[] = [
   { id: 'about', label: 'ABOUT' },
+  { id: 'terms', label: 'TERMS & PRIVACY' },
   { id: 'volunteer', label: 'GET INVOLVED' },
   { id: 'membership', label: 'MEMBERSHIP' },
   { id: 'calendar', label: 'CALENDAR' },
@@ -35,7 +37,7 @@ function Header({ page, go }: { page: Page; go: (p: Page) => void }) {
 function Footer({ go }: { go: (p: Page) => void }) {
   return <footer className="footer">
     <div className="footer-top"><div><div className="footer-brand">COMMONWEALTH<br /><span>COLLECTIVE.</span></div><p>Shared power. Common future.</p></div>
-      <div className="footer-links"><button onClick={() => go('about')}>About</button><button onClick={() => go('volunteer')}>Get involved</button><button onClick={() => go('membership')}>Membership</button><button onClick={() => go('calendar')}>Calendar</button></div>
+      <div className="footer-links"><button onClick={() => go('about')}>About</button><button onClick={() => go('volunteer')}>Get involved</button><button onClick={() => go('membership')}>Membership</button><button onClick={() => go('calendar')}>Calendar</button><button onClick={() => go('terms')}>Terms & privacy</button><a href="mailto:admin@commonwealthcollective.la">Contact / abuse</a></div>
       <div className="footer-note">A community is something<br />we make together.</div></div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} COMMONWEALTH COLLECTIVE</span><span>BE EXCELLENT TO EACH OTHER.</span><span>INDEPENDENTLY ORGANIZED · LOS ANGELES</span></div>
   </footer>
@@ -278,5 +280,5 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
   const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
+  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'terms' ? <TermsPrivacy/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
 }
