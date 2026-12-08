@@ -12,7 +12,7 @@ ALTER TABLE public.app_users DROP COLUMN auth_subject;
 
 CREATE TABLE public.member_roles (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  role text NOT NULL CHECK (role IN ('reviewer', 'manager', 'director', 'admin')),
+  role text NOT NULL CHECK (role IN ('member', 'reviewer', 'manager', 'director', 'admin')),
   assigned_at timestamptz NOT NULL DEFAULT now(),
   assigned_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   PRIMARY KEY (user_id, role)
@@ -34,7 +34,7 @@ AS $$
   );
 $$;
 REVOKE ALL ON FUNCTION public.has_collective_role(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_collective_role(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_collective_role(text) TO anon, authenticated;
 
 -- Create a minimal application profile after Supabase Auth signup.
 CREATE FUNCTION public.handle_new_auth_user()
@@ -235,7 +235,7 @@ CREATE POLICY events_read_published ON public.events
   FOR SELECT TO anon, authenticated
   USING (
     status = 'published'
-    AND (visibility = 'public' OR (auth.uid() IS NOT NULL AND auth.uid() = (SELECT auth.uid())))
+    AND (visibility = 'public' OR (auth.uid() IS NOT NULL AND public.has_collective_role('member')))
   );
 CREATE POLICY events_manage ON public.events
   FOR ALL TO authenticated
