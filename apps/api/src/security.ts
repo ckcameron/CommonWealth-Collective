@@ -42,3 +42,7 @@ export function validateParticipantDeclaration(value: string): boolean {
   const required = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
   return value === required
 }
+
+export function sanitizeLogUrl(url: string): string {
+  return url.split('?')[0].split('#')[0]
+}
