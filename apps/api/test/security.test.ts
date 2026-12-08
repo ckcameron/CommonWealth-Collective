@@ -1,3 +1,4 @@
+import { sanitizeLogUrl } from '../src/security.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -41,7 +42,6 @@ test('ticket validation handles omitted optional fields without accepting them',
   assert.match(validateTicketInput({category:'bug',title:'valid title'}) ?? '', /description/)
 })
 
-import { sanitizeLogUrl } from '../src/security.js'
 test('request log URL omits query and fragment data',()=>{
   assert.equal(sanitizeLogUrl('/api/profile?email=private@example.com&token=secret#fragment'),'/api/profile')
   assert.equal(sanitizeLogUrl('/health/live'),'/health/live')
