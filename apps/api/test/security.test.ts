@@ -1,8 +1,7 @@
-import { sanitizeLogUrl } from '../src/security.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  normalizeRoles, canReadAdminPortal, canManageAdmin,
+  normalizeRoles, canReadAdminPortal, canManageAdmin, sanitizeLogUrl,
   validateTicketInput, validateMonth, validateParticipantDeclaration,
 } from '../src/security.js'
 
