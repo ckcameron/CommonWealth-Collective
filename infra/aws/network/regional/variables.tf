@@ -2,7 +2,6 @@ variable "name" { type = string }
 variable "vpc_id" { type = string }
 variable "vpc_cidr" { type = string }
 variable "app_subnet_ids" { type = list(string) }
-variable "admin_subnet_ids" { type = list(string) }
 variable "app_subnet_cidrs_all_regions" { type = list(string) }
 variable "app_route_table_ids" { type = list(string) }
 variable "admin_route_table_ids" { type = list(string) }
