@@ -117,7 +117,7 @@ resource "aws_rds_cluster_instance" "secondary_az_standby" {
   tags                = local.tags
 }
 resource "aws_rds_cluster" "tertiary" {
-  depends_on = [aws_rds_cluster_instance.primary_writer]
+  depends_on                          = [aws_rds_cluster_instance.primary_writer]
   provider                            = aws.tertiary
   cluster_identifier                  = "${local.name}-tertiary"
   global_cluster_identifier           = aws_rds_global_cluster.this.id
