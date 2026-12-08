@@ -5,6 +5,7 @@ import rateLimit from '@fastify/rate-limit'
 import type { PoolClient } from 'pg'
 import { pool } from './db.js'
 import { verifyAccessToken } from './auth.js'
+import { canManageAdmin, canReadAdminPortal, validateMonth, validateParticipantDeclaration, validateTicketInput } from './security.js'
 
 const app = Fastify({ logger: true, trustProxy: false, bodyLimit: 1_048_576 })
 const allowedOrigins = (process.env.APP_ORIGINS ?? '').split(',').map(v => v.trim()).filter(Boolean)
@@ -101,8 +102,7 @@ app.post('/api/activities/:activityId/attest', async (request, reply) => {
   if (!/^[0-9a-f-]{36}$/i.test(params.activityId) || declaration.length < 40 || declaration.length > 2000) {
     return reply.code(400).send({error:'activity id or declaration is invalid'})
   }
-  const requiredDeclaration = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
-  if (declaration !== requiredDeclaration) return reply.code(400).send({error:'the complete participant declaration must be affirmed'})
+  if (!validateParticipantDeclaration(declaration)) return reply.code(400).send({error:'the complete participant declaration must be affirmed'})
   return withUserContext(user.cognitoSub, user.displayName, async (client,userId) => {
     const result = await client.query(`
       UPDATE public.activities
@@ -121,7 +121,7 @@ app.get('/api/admin/dashboard', async (request, reply) => {
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
   return withUserContext(user.cognitoSub, user.displayName, async (client) => {
     const roles = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
-    if (!roles.rows.some(row => ['manager','admin','director'].includes(row.role))) {
+    if (!canReadAdminPortal(roles.rows.map(row => row.role))) {
       return reply.code(403).send({ error: 'forbidden' })
     }
     const summary = await client.query(`
@@ -181,12 +181,8 @@ app.post('/api/tickets', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({error:'unauthorized'})
   const body = request.body as {category?:string;title?:string;description?:string;priority?:string;reporterEmail?:string}
-  const categories = ['bug','task','content','security','accessibility']
-  const priorities = ['low','normal','high','urgent']
-  if (!categories.includes(body.category ?? '') || !priorities.includes(body.priority ?? 'normal')
-      || (body.title?.trim().length ?? 0)<5 || (body.description?.trim().length ?? 0)<10) {
-    return reply.code(400).send({error:'category, title, description or priority is invalid'})
-  }
+  const invalid = validateTicketInput(body)
+  if (invalid) return reply.code(400).send({error:invalid})
   return withUserContext(user.cognitoSub,user.displayName,async (client,userId) => {
     const result = await client.query(`
       INSERT INTO public.site_tickets(reporter_id,reporter_email,category,title,description,priority)
@@ -210,7 +206,7 @@ app.patch('/api/admin/tickets/:ticketId', async (request, reply) => {
   }
   return withUserContext(user.cognitoSub,user.displayName,async (client) => {
     const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
-    if (!access.rows.some(row => ['manager','admin'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
+    if (!canManageAdmin(access.rows.map(row => row.role))) return reply.code(403).send({error:'forbidden'})
     const result = await client.query(`
       UPDATE public.site_tickets SET
         status=COALESCE($2,status), priority=COALESCE($3,priority),
@@ -231,7 +227,7 @@ app.get('/api/admin/tickets', async (request, reply) => {
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
   return withUserContext(user.cognitoSub, user.displayName, async (client) => {
     const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
-    if (!access.rows.some(row => ['manager','admin','director'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
+    if (!canReadAdminPortal(access.rows.map(row => row.role))) return reply.code(403).send({error:'forbidden'})
     const tickets = await client.query(`
       SELECT t.id,t.ticket_key,t.category,t.title,t.description,t.status,t.priority,
              t.reporter_email,t.created_at,t.updated_at,t.resolved_at,
@@ -248,7 +244,7 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
   const params = request.params as { month: string; participantId: string }
-  if (!/^\\d{4}-\\d{2}$/.test(params.month) || !/^[0-9a-f-]{36}$/i.test(params.participantId)) {
+  if (!validateMonth(params.month) || !/^[0-9a-f-]{36}$/i.test(params.participantId)) {
     return reply.code(400).send({ error: 'invalid month or participant id' })
   }
   return withUserContext(user.cognitoSub, user.displayName, async (client) => {
