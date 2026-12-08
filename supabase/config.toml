@@ -1,4 +1,16 @@
 project_id = "commonwealth-collective"
 
+[auth]
+# Reject sessions below AAL2. The production Auth project must be configured
+# equivalently; this local CLI config alone does not change a hosted project.
+minimum_aal = "aal2"
+
+[auth.mfa]
+max_enrolled_factors = 5
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
 [functions.credflare-verification]
 verify_jwt = true
