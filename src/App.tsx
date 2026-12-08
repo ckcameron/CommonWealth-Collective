@@ -2,14 +2,17 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X, ShieldCheck, LogOut } from 'lucide-react'
 import { supabase } from './lib/supabase'
+import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
 
-type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account'
+type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum'
 
 const nav: { id: Page; label: string }[] = [
   { id: 'about', label: 'ABOUT' },
   { id: 'volunteer', label: 'GET INVOLVED' },
   { id: 'membership', label: 'MEMBERSHIP' },
   { id: 'calendar', label: 'CALENDAR' },
+  { id: 'forum', label: 'FORUM' },
+  { id: 'profile', label: 'MY PROFILE' },
   { id: 'account', label: 'ACCOUNT' },
 ]
 
@@ -274,5 +277,5 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
   const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
+  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
 }
