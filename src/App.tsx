@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Clock3, HeartHandshake, Menu, Plus, X } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
 
 type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar'
 
