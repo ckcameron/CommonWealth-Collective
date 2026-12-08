@@ -1,0 +1,17 @@
+availability_zones_by_region = {
+  primary   = ["us-west-2a", "us-west-2b"]
+  secondary = ["us-east-1a", "us-east-1b"]
+  tertiary  = ["us-east-2a", "us-east-2b"]
+}
+
+# Review these against all VPN, office, and connected-network ranges before apply.
+vpc_cidrs = {
+  primary   = "10.20.0.0/16"
+  secondary = "10.21.0.0/16"
+  tertiary  = "10.22.0.0/16"
+}
+
+# Two NAT gateways per region improve AZ isolation but have material hourly and
+# data-processing costs. Set false only if all private workload egress is
+# supplied by reviewed VPC endpoints or an approved egress proxy.
+enable_nat_gateways = true
