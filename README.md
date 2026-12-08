@@ -13,6 +13,13 @@ Responsive public-facing community site and volunteer/community data foundation.
 
 Amazon Cognito replaces Supabase Auth. Credflare remains identity proofing only. See [identity transition and Credflare verification](docs/supabase-and-identity.md).
 
+## Private administration
+- Separate Cognito-authenticated admin SPA under `apps/admin`, served by Nginx on a dedicated private EC2 host.
+- The same host runs the API process on loopback only; Nginx proxies `/api/` to it. The API uses IAM database authentication and the Aurora Global Database writer endpoint.
+- Admin host has no public IP, no SSH ingress, IMDSv2 required, KMS-encrypted EBS, Systems Manager management, TLS-only ingress from configured VPN CIDRs, and scoped IAM permissions.
+- Directors are read-only; managers/admins can triage tickets. The dashboard reports monthly/all-time volunteer leaders, totals, collective-building subset, and members eligible to apply under the current approved membership policy.
+- The single-instance admin host is not AZ-resilient. A warm standby is required for high availability.
+
 ## Security and architecture
 - Browser clients must never connect directly to Aurora. A private API validates Cognito tokens and sets transaction-local database identity context.
 - Contact details are stored separately from discoverable profile data. Profile and contact visibility are independently controlled.
