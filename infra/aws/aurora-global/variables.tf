@@ -16,7 +16,7 @@ variable "secondary_region" {
 }
 variable "tertiary_region" {
   type    = string
-  default = "eu-west-1"
+  default = "us-east-2"
 }
 variable "engine_version" {
   description = "Pin to an Aurora PostgreSQL engine version supported in all three selected Regions."
