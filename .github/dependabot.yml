@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: npm
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: npm
+    directory: /apps/admin
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/aws/aurora-global
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/aws/network
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directory: /infra/aws/compute
+    schedule:
+      interval: weekly
