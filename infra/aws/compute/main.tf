@@ -54,7 +54,7 @@ resource "aws_ecr_repository" "api" {
   }
   encryption_configuration {
     encryption_type = "KMS"
-    kms_key          = var.primary_ecr_kms_key_arn
+    kms_key         = var.primary_ecr_kms_key_arn
   }
   tags = local.tags
 }
@@ -64,7 +64,7 @@ resource "aws_ecr_lifecycle_policy" "api" {
     rules = [
       {
         rulePriority = 1
-        description = "Expire untagged images after fourteen days"
+        description  = "Expire untagged images after fourteen days"
         selection = {
           tagStatus   = "untagged"
           countType   = "sinceImagePushed"
@@ -75,7 +75,7 @@ resource "aws_ecr_lifecycle_policy" "api" {
       },
       {
         rulePriority = 2
-        description = "Retain the thirty most recent release-tagged images"
+        description  = "Retain the thirty most recent release-tagged images"
         selection = {
           tagStatus     = "tagged"
           tagPrefixList = ["release-"]
