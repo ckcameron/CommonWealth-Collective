@@ -23,12 +23,12 @@ Credflare is the identity-proofing provider, not the login provider. See [Supaba
 - Feature boundaries are documented in [volunteer and admin features](docs/volunteer-and-admin-features.md).
 
 ## Important deployment status
-This repository is not deployed. No Supabase project is linked, migrations have not been applied or RLS-tested, Credflare credentials/profile are not configured, and no AWS resources have been provisioned. The migration and architecture documents are implementation artifacts, not evidence of a production control.
+This repository is not deployed. No Supabase project is linked, migrations have not been applied or RLS-tested, Credflare credentials/profile are not configured, and no AWS resources have been provisioned. The volunteer workspace includes a TOTP enrollment/challenge gate and AAL2-restrictive RLS migration, but these controls become active only after the migrations and hosted Auth configuration are applied. The migration and architecture documents are implementation artifacts, not evidence of a production control.
 
 The requested AWS multi-region database topology conflicts with the current choice of Supabase Postgres as the system of record. The architecture document describes the two viable paths; choose one before infrastructure implementation. Do not claim three-region database HA while retaining a single-region managed Supabase project.
 
 ## Launch gates
-Before real member data is collected: decide Supabase versus Aurora, configure and test MFA/AAL2, apply migrations in staging, test every RLS path, complete Credflare Sandbox end-to-end testing and recovery, build private media upload/delivery, deploy the isolated admin portal, implement auditable admin workflows, provision infrastructure as code, test regional failover and twice-daily backup restores, and complete privacy/security review.
+Before real member data is collected: decide Supabase versus Aurora, enable hosted TOTP, apply migrations in staging and test AAL2, test every RLS path, complete Credflare Sandbox end-to-end testing and recovery, build private media upload/delivery, deploy the isolated admin portal, implement auditable admin workflows, provision infrastructure as code, test regional failover and twice-daily backup restores, and complete privacy/security review.
 
 ## Governance decisions still required
 Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.
