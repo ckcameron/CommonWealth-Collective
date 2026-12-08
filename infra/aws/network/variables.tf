@@ -63,6 +63,11 @@ variable "enable_nat_gateways" {
   type        = bool
   default     = true
 }
+variable "enable_vpc_endpoints" {
+  description = "Creates regional interface endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, RDS APIs, and an S3 gateway endpoint."
+  type        = bool
+  default     = true
+}
 locals {
   name = "${var.project_name}-${var.environment}"
   tags = {
