@@ -3,7 +3,7 @@ import { CalendarDays } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
 type Notice={id:string;title:string;body:string;publish_at:string|null}
-type EventItem={id:string;title:string;description:string;starts_at:string;ends_at:string;location_label:string|null}
+type EventItem={id:string;title:string;description:string;starts_at:string;ends_at:string;location_label:string|null;status:string}
 
 export function AnnouncementFeed(){
  const [items,setItems]=useState<Notice[]>([])
@@ -17,7 +17,7 @@ export function EventArchive(){
  const [past,setPast]=useState<EventItem[]>([])
  useEffect(()=>{
   if(!supabase)return
-  supabase.from('events').select('id,title,description,starts_at,ends_at,location_label').eq('status','published').order('starts_at').then(({data})=>{if(data)setUpcoming(data)})
+  supabase.from('events').select('id,title,description,starts_at,ends_at,location_label,status').eq('status','published').order('starts_at').then(({data})=>{if(data)setUpcoming(data)})
   supabase.from('events').select('id,title,description,starts_at,ends_at,location_label').eq('status','completed').eq('visibility','public').order('starts_at',{ascending:false}).then(({data})=>{if(data)setPast(data)})
  },[])
  const list=(items:EventItem[],empty:string)=><>{items.length?items.map(e=><article className="event-row" key={e.id}><span>{new Date(e.starts_at).toLocaleString()}</span><div><h3>{e.title}</h3><p>{e.description}</p><small>{e.location_label??'Location not announced'}</small>{e.status==='completed'&&<div className="event-media-note">Consent-cleared event photographs and media will appear here when published.</div>}</div></article>):<p className="empty-archive">{empty}</p>}</>
