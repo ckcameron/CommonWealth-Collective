@@ -18,7 +18,9 @@ This root provisions one dedicated EC2 instance in the primary region's private 
 
 Supply a hardened AL2023 AMI with Nginx, Node.js 22, AWS CLI v2, SSM Agent, auditd, CloudWatch Agent, and the Amazon RDS global CA bundle at the configured path. The image must have SELinux enforcing, current security patches, no interactive SSH access, and a minimal package set.
 
-The private S3 release bundle must be a gzip tar archive with admin/index.html and Vite production assets, plus api/dist/server.js and production node_modules. It must contain no credentials, .env files, developer source maps, or build secrets.
+Build the bundle with `VITE_COGNITO_USER_POOL_ID=<pool-id> VITE_COGNITO_CLIENT_ID=<client-id> bash scripts/package-admin-release.sh ./dist/releases`. The script builds the admin SPA and API in a temporary workspace, prunes API dev dependencies, excludes source maps and environment/private-key files, and writes a SHA-256 checksum. CI validates this package layout. The resulting gzip tar archive contains admin/index.html and Vite production assets, plus api/dist/server.js and production node_modules. It must contain no credentials, .env files, developer source maps, or private keys.
+
+The package script does not upload to AWS. After reviewing the archive and checksum, an operator must upload it to the versioned private S3 deployment bucket using a controlled AWS deployment role. No upload or deployment is performed by CI.
 
 Build the admin SPA with VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID matching the target user pool. These are public identifiers, not secrets. Upload the bundle to a versioned, private S3 bucket with SSE-KMS, Block Public Access, and a narrowly scoped bucket policy.
 
