@@ -4,7 +4,7 @@
 
 Supabase Auth and Supabase Postgres are legacy components being retired. Amazon Cognito is the target login provider, and Amazon Aurora PostgreSQL Global Database is the target system of record. The new database baseline lives in database/aurora/. The old Supabase migrations and Edge Function remain as migration references only; do not apply them to Aurora.
 
-The Terraform stack provisions a Cognito user pool with verified email and mandatory authenticator-app TOTP MFA. Passkey/WebAuthn support is not implemented yet. The frontend has not yet been migrated: it still imports the Supabase client, and the Cognito-backed API is a required next phase. Do not deploy the current frontend against Aurora directly.
+The Terraform stack provisions a Cognito user pool with verified email and mandatory authenticator-app TOTP MFA. Passkey/WebAuthn support is not implemented yet. A Fastify API foundation now verifies Cognito access tokens, authenticates to Aurora using IAM, maps Cognito subjects, establishes transaction-local RLS context, and exposes health/readiness plus /api/me. The frontend has not yet been migrated: it still imports the Supabase client, and feature API routes remain to be built. Do not deploy the current frontend against Aurora directly.
 
 ## Cognito-to-database trust boundary
 
