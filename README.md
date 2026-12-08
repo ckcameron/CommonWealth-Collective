@@ -5,7 +5,7 @@ Responsive public-facing website and the initial data foundation for CommonWealt
 ## Front end
 
 - React 18, TypeScript, Vite, and Lucide icons
-- Responsive Home, About, Get Involved, Membership, and Calendar views
+- Responsive Home, About, Get Involved, Membership, Calendar, and Account views
 - Punk/zine-inspired visual system
 - Local development: `npm install && npm run dev`
 - Production build: `npm run build`
