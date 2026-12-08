@@ -1,6 +1,6 @@
 # Application data model
 
-This repository uses PostgreSQL as the intended system of record. The first migration is deliberately provider-neutral: identity is represented by an external `auth_subject`, while media is represented by opaque storage keys. No authentication vendor, cloud bucket, or public file URL is assumed.
+This repository uses Supabase Auth and Supabase PostgreSQL as the intended identity and data services. Application profiles use the Supabase Auth UUID as their primary key; Credflare case identifiers are stored separately from profile data. Media is represented by opaque storage keys.
 
 ## Core records
 
@@ -29,12 +29,12 @@ This repository uses PostgreSQL as the intended system of record. The first migr
 
 The migration is a schema foundation, not a production-ready security configuration. Before deploying an API:
 
-1. Require authenticated identity for all member-specific routes; map the trusted identity-provider subject to `app_users.auth_subject`.
+1. Require a valid Supabase Auth session for all member-specific routes; `app_users.id` references the trusted `auth.users.id`.
 2. Enforce participant ownership on activity reads, edits, submissions, and media access. Never rely on client-side filtering.
 3. Restrict verification creation to specifically authorized reviewers; prevent participants from verifying their own records.
 4. Restrict public/member media access through short-lived signed URLs issued only after authorization.
 5. Make monthly attestations and verification history append-only. Corrections should be represented by new records or a documented amendment, not silent overwrites.
-6. Add database row-level security or equivalent transaction-scoped authorization. The app database role must not bypass those controls.
+6. Enable and test Supabase Row Level Security on every exposed application table. Browser clients must use only the publishable key; never expose a Supabase secret/service-role key.
 7. Validate uploads by content signature, MIME type, size, and malware scanning; strip image metadata where appropriate.
 8. Define retention, deletion, legal hold, consent, accessibility, incident response, and data-export policies before collecting real member data.
 9. Avoid collecting precise home addresses, government identifiers, benefits case numbers, or unrelated sensitive details.
@@ -47,4 +47,4 @@ A certificate should identify its issuer, reporting period, itemized activities,
 
 ## Current implementation state
 
-This migration is not yet wired to a running database or API. No member data is collected or stored by this schema until a database is provisioned and a reviewed backend is deployed. The public website remains a static front end.
+Supabase Auth, RLS policies, and the Credflare Edge Function integration are defined in the Supabase migrations and function source. They are not yet deployed to a Supabase project. No member data is collected by this repository until the project is provisioned, migrations are applied, secrets are configured, and the reviewed services are deployed.
