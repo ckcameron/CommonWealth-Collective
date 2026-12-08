@@ -71,9 +71,11 @@ variable "availability_zones_by_region" {
     tertiary  = list(string)
   })
   validation {
-    condition = length(var.availability_zones_by_region.primary) >= 2 &&
-      length(var.availability_zones_by_region.secondary) >= 2 &&
+    condition = alltrue([
+      length(var.availability_zones_by_region.primary) >= 2,
+      length(var.availability_zones_by_region.secondary) >= 2,
       length(var.availability_zones_by_region.tertiary) >= 2
+    ])
     error_message = "Aurora requires at least two Availability Zones per regional cluster."
   }
 }
