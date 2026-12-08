@@ -1,49 +1,34 @@
 # CommonWealth Collective
 
-Responsive public-facing website and the initial data foundation for CommonWealth Collective.
+Responsive public-facing community site and initial volunteer/community data foundation.
 
 ## Front end
+- React 18, TypeScript, Vite, Lucide icons.
+- Public Home, About, Get Involved, Membership, Calendar, and Account views.
+- Punk/zine-inspired visual system.
+- Local development: `npm install && npm run dev`; production build: `npm run build`.
 
-- React 18, TypeScript, Vite, and Lucide icons
-- Responsive Home, About, Get Involved, Membership, Calendar, and Account views
-- Punk/zine-inspired visual system
-- Local development: `npm install && npm run dev`
-- Production build: `npm run build`
+## Backend
+Supabase Auth and PostgreSQL remain the current application identity/data foundation. Ordered migrations in `supabase/migrations/` create participant activity records, attestations, membership policy versions, Credflare verification metadata, volunteer profile fields, private contact records, qualifying-hours ledger, announcements, member forums, event media metadata, meeting notes, web-conference metadata, and audit records.
 
-## Database foundation
+Credflare is the identity-proofing provider, not the login provider. See [Supabase and identity setup](docs/supabase-and-identity.md).
 
-Supabase CLI migrations are in `supabase/migrations/`:
+## Security and architecture
+- Contact details are stored separately from discoverable profile data. Profile and contact visibility are independently controlled.
+- Directors are read-only for private contacts and qualifying-hours records. Manager/admin actions are privileged and must be audited.
+- Qualifying membership time is a separate append-only positive/negative ledger with an actor and reason; it is not a participant-editable total and must not be inferred from unreviewed activity.
+- Forum access is member-only; moderator controls are manager/admin.
+- Admin must be a separately deployed private-network application behind VPN/internal ALB. It must not be a hidden public route or bundled into the public frontend.
+- Target AWS topology, encryption, retention, backup, regional failover, and post-quantum crypto-agility requirements are documented in [production architecture](docs/production-architecture.md).
+- Feature boundaries are documented in [volunteer and admin features](docs/volunteer-and-admin-features.md).
 
-1. Initial application schema for profiles, organizations, participant activity, media metadata, attestations, membership policy, applications, events, and audit records.
-2. Timestamp maintenance and append-only protections.
-3. Supabase Auth UUID integration, profile-on-signup trigger, Row Level Security policies, role assignments, and Credflare case metadata.
+## Important deployment status
+This repository is not deployed. No Supabase project is linked, migrations have not been applied or RLS-tested, Credflare credentials/profile are not configured, and no AWS resources have been provisioned. The migration and architecture documents are implementation artifacts, not evidence of a production control.
 
-The browser client is in `src/lib/supabase.ts`. Account registration, sign-in, and the initial Credflare verification UI are in the Account page. The authenticated Edge Function is `supabase/functions/credflare-verification/`.
+The requested AWS multi-region database topology conflicts with the current choice of Supabase Postgres as the system of record. The architecture document describes the two viable paths; choose one before infrastructure implementation. Do not claim three-region database HA while retaining a single-region managed Supabase project.
 
-See [docs/data-model.md](docs/data-model.md) and [docs/supabase-and-identity.md](docs/supabase-and-identity.md) for architecture, setup, security boundaries, and deployment instructions.
+## Launch gates
+Before real member data is collected: decide Supabase versus Aurora, configure and test MFA/AAL2, apply migrations in staging, test every RLS path, complete Credflare Sandbox end-to-end testing and recovery, build private media upload/delivery, deploy the isolated admin portal, implement auditable admin workflows, provision infrastructure as code, test regional failover and twice-daily backup restores, and complete privacy/security review.
 
-The code is committed but has **not** been deployed: no Supabase project has been linked, migrations have not been applied, and Credflare Sandbox credentials/profile have not been configured. The function and browser integration have not yet been exercised end-to-end.
-
-## Contribution-record semantics
-
-- Participants report and attest to their own activities.
-- Organizational verification is a separate, attributable record.
-- `collective_building` is a subset of overall contribution time and must not be double-counted.
-- Membership thresholds are not hard-coded; they must come from a formally adopted, versioned policy.
-- A contribution summary is not a promise that DPSS, DHCS, or any other third party will accept an activity or hour.
-
-## Security and launch gates
-
-Before collecting real member data, configure the Supabase project, apply and test migrations/RLS, deploy and test the Edge Function against Credflare Sandbox, and complete private media delivery, upload validation, audit transactions, retention/deletion, consent, incident response, password recovery, MFA policy, and accessible data-export workflows. The current code is an integration foundation, not a production security certification.
-
-## Decisions still required
-
-- Confirm legal entity name and jurisdictional filings.
-- Confirm board and manager names/bios and approved governance documents.
-- Adopt membership eligibility, contribution thresholds, dues policy, and meeting cadence.
-- Confirm public contact details, domain, and virtual meeting URL.
-- Approve privacy, retention, media release, safeguarding, and record-correction policies.
-
-## Brand and affiliation
-
-CommonWealth Collective is independently organized. The About page credits the founder's time at Noisebridge as an inspiration and expressly states that the organizations are not affiliated.
+## Governance decisions still required
+Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.
