@@ -33,15 +33,15 @@ resource "aws_cognito_user_pool" "members" {
 }
 
 resource "aws_cognito_user_pool_client" "public_app" {
-  name                                 = "${local.name}-public-web"
-  user_pool_id                         = aws_cognito_user_pool.members.id
-  generate_secret                      = false
-  enable_token_revocation              = true
-  prevent_user_existence_errors        = "ENABLED"
-  explicit_auth_flows                  = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
-  access_token_validity                = 60
-  id_token_validity                    = 60
-  refresh_token_validity               = 30
+  name                          = "${local.name}-public-web"
+  user_pool_id                  = aws_cognito_user_pool.members.id
+  generate_secret               = false
+  enable_token_revocation       = true
+  prevent_user_existence_errors = "ENABLED"
+  explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+  access_token_validity         = 60
+  id_token_validity             = 60
+  refresh_token_validity        = 30
   token_validity_units {
     access_token  = "minutes"
     id_token      = "minutes"
