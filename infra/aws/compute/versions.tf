@@ -8,16 +8,16 @@ terraform {
   }
 }
 provider "aws" {
-  region       = var.primary_region
+  region = var.primary_region
   default_tags { tags = local.tags }
 }
 provider "aws" {
-  alias        = "secondary"
-  region       = var.secondary_region
+  alias  = "secondary"
+  region = var.secondary_region
   default_tags { tags = local.tags }
 }
 provider "aws" {
-  alias        = "tertiary"
-  region       = var.tertiary_region
+  alias  = "tertiary"
+  region = var.tertiary_region
   default_tags { tags = local.tags }
 }
