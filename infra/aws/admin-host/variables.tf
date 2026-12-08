@@ -117,3 +117,12 @@ variable "rds_ca_bundle_path" {
   type    = string
   default = "/etc/pki/tls/certs/global-bundle.pem"
 }
+
+variable "log_retention_days" {
+  type    = number
+  default = 90
+}
+variable "logs_kms_key_arn" {
+  type    = string
+  default = null
+}
