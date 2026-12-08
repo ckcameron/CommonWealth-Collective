@@ -13,12 +13,13 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install
       - run: npm run build
