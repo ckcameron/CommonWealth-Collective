@@ -176,6 +176,10 @@ function Account({ session, authReady }: { session: Session | null; authReady: b
       body: { action: 'start' },
     })
     setBusy(false)
+    if (data?.verification_id && !data?.verification_url) {
+      setVerificationId(data.verification_id)
+      setVerificationStatus(data.status ?? null)
+    }
     if (error || !data?.verification_id || !data?.verification_url) {
       setMessage(data?.error ?? error?.message ?? 'Could not start identity verification.')
       return
