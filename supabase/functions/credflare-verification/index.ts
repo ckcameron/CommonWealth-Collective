@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     if (origin && !allowedOrigins.includes(origin)) return new Response(null, { status: 403 });
     const headers = new Headers({
-      "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+      "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Max-Age": "86400",
     });
