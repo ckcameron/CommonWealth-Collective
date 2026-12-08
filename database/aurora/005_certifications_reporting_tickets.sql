@@ -83,6 +83,11 @@ ALTER TABLE public.site_ticket_comments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY certifications_owner_or_governance ON public.monthly_volunteer_certifications
  FOR SELECT USING(participant_id=app.current_user_id() OR app.has_role('director')
    OR app.has_role('manager') OR app.has_role('admin'));
+CREATE POLICY certifications_manager_issue ON public.monthly_volunteer_certifications
+ FOR INSERT WITH CHECK(app.has_role('manager') OR app.has_role('admin'));
+CREATE POLICY certifications_manager_void ON public.monthly_volunteer_certifications
+ FOR UPDATE USING(app.has_role('manager') OR app.has_role('admin'))
+ WITH CHECK(app.has_role('manager') OR app.has_role('admin'));
 CREATE POLICY organization_settings_governance_read ON public.organization_settings
  FOR SELECT USING(app.has_role('director') OR app.has_role('manager') OR app.has_role('admin'));
 CREATE POLICY organization_settings_manager_write ON public.organization_settings
