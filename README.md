@@ -22,6 +22,8 @@ Amazon Cognito replaces Supabase Auth. Credflare remains identity proofing only.
 - Admin must be a separately deployed private-network application behind VPN/internal ALB. It must not be a hidden public route or bundled into the public frontend.
 - Target AWS topology, encryption, retention, backup, regional failover, and post-quantum crypto-agility are documented in [production architecture](docs/production-architecture.md).
 - Feature boundaries are documented in [volunteer and admin features](docs/volunteer-and-admin-features.md).
+- Public-facing [website terms and privacy policy](docs/website-terms-and-privacy.md) are a draft and require formal organizational adoption and California counsel review before launch.
+- Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
 
 ## Deployment status
 Not deployed. The React frontend still uses Supabase Auth and direct Supabase queries. A Cognito-authenticated Fastify API foundation is present, but feature endpoints and frontend migration are incomplete. The Aurora Terraform stack consumes pre-existing VPC subnets, security groups, and KMS keys and has not been planned/applied against an AWS account. Aurora SQL has not been applied or tested. No ECS services, ALBs, VPN, S3 buckets, backup vault, Glacier archive, or regional app deployments exist. Credflare Sandbox is untested. No production data should be collected.
