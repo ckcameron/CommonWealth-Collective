@@ -30,11 +30,11 @@ function authenticate(username: string, password: string) {
 }
 function totpView(error='') {
   shell(`<section class="login"><p class="eyebrow">MULTI-FACTOR AUTHENTICATION</p><h1>VERIFY<br><em>SESSION.</em></h1><p class="muted">Enter the current six-digit code from your registered authenticator app.</p>${error?`<p class="error">${escapeHtml(error)}</p>`:''}<form id="totp"><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required></label><button class="primary">VERIFY ↗</button></form></section>`)
-  root.querySelector<HTMLFormElement>('#totp')!.addEventListener('submit',e=>{e.preventDefault();const code=String(new FormData(e.currentTarget as HTMLFormElement).get('code'));cognitoUser?.sendMFACode(code,{onSuccess:result=>{session=result;accessToken=result.getAccessToken().getJwtToken();void loadDashboard()},onFailure:err=>totpView(err.message??'Invalid code.')},'SOFTWARE_TOKEN_MFA')})
+  root.querySelector<HTMLFormElement>('#totp')!.addEventListener('submit',e=>{e.preventDefault();const code=String(new FormData(e.currentTarget as HTMLFormElement).get('code'));cognitoUser?.sendMFACode(code,{onSuccess:result=>{accessToken=result.getAccessToken().getJwtToken();void loadDashboard()},onFailure:err=>totpView(err.message??'Invalid code.')},'SOFTWARE_TOKEN_MFA')})
 }
 async function api(path:string, init:RequestInit={}) {
   const response=await fetch(path,{...init,headers:{'Authorization':`Bearer ${accessToken}`,'Content-Type':'application/json',...(init.headers??{})},credentials:'same-origin',cache:'no-store'})
-  if(response.status===401){session=undefined;accessToken='';loginView('Your session expired. Sign in again.');throw new Error('Session expired')}
+  if(response.status===401){accessToken='';loginView('Your session expired. Sign in again.');throw new Error('Session expired')}
   if(!response.ok) throw new Error(`Request failed (${response.status})`)
   return response.json()
 }
@@ -42,7 +42,7 @@ async function loadDashboard() {
   try {
     const [me,dashboard,ticketData]=await Promise.all([api('/api/me'),api('/api/admin/dashboard'),api('/api/admin/tickets')])
     roles=me.roles??[]
-    if(!roles.some((r:string)=>['manager','director','admin'].includes(r))){session=undefined;accessToken='';loginView('This account is not authorized for the administration portal.');return}
+    if(!roles.some((r:string)=>['manager','director','admin'].includes(r))){accessToken='';loginView('This account is not authorized for the administration portal.');return}
     renderDashboard(me.profile,dashboard,ticketData.tickets??[])
   } catch(error) { if(accessToken) shell(`<p class="error">${escapeHtml((error as Error).message)}</p><button id="retry" class="primary">RETRY</button>`);root.querySelector('#retry')?.addEventListener('click',()=>void loadDashboard()) }
 }
@@ -56,7 +56,7 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   <section class="panel"><p class="eyebrow">MEMBERSHIP / ELIGIBLE TO APPLY</p><p class="muted">Eligibility is based on the currently approved policy threshold (${data.membershipThresholdMinutes===null?'not configured':formatHours(data.membershipThresholdMinutes)}). Eligibility does not confer membership.</p><table><thead><tr><th>MEMBER</th><th>QUALIFYING TIME</th></tr></thead><tbody>${(data.membershipEligibleToApply??[]).map((r:any)=>`<tr><td>${escapeHtml(r.display_name)}</td><td>${formatHours(r.qualifying_minutes)}</td></tr>`).join('')||'<tr><td colspan="2">No eligible applicants</td></tr>'}</tbody></table></section>
   <section class="panel"><div class="panel-head"><div><p class="eyebrow">SITE WORK QUEUE</p><h2>BUGS &amp; TODOS</h2></div><button id="refresh" class="quiet">REFRESH</button></div><div class="ticket-list">${tickets.map((t:any)=>`<article class="ticket"><div><b>${escapeHtml(t.ticket_key)} · ${escapeHtml(t.title)}</b><p>${escapeHtml(t.category)} / ${escapeHtml(t.priority)} / ${escapeHtml(t.status)}</p><small>${escapeHtml(t.description)}</small></div>${writable?`<label class="status">STATUS<select data-ticket="${escapeHtml(t.id)}"><option ${t.status==='open'?'selected':''}>open</option><option ${t.status==='triaged'?'selected':''}>triaged</option><option ${t.status==='in_progress'?'selected':''}>in_progress</option><option ${t.status==='blocked'?'selected':''}>blocked</option><option ${t.status==='resolved'?'selected':''}>resolved</option><option ${t.status==='closed'?'selected':''}>closed</option></select></label>`:''}</article>`).join('')||'<p class="muted">No tickets have been filed.</p>'}</div><p class="tiny">${writable?'Managers and administrators can triage tickets.':'Director access is read-only.'}</p></section>
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.la">admin@commonwealthcollective.la</a></section>`)
-  root.querySelector('#signout')!.addEventListener('click',()=>{session=undefined;accessToken='';cognitoUser?.signOut();loginView()})
+  root.querySelector('#signout')!.addEventListener('click',()=>{accessToken='';cognitoUser?.signOut();loginView()})
   root.querySelector('#refresh')!.addEventListener('click',()=>void loadDashboard())
   root.querySelectorAll<HTMLSelectElement>('select[data-ticket]').forEach(select=>select.addEventListener('change',async()=>{try{await api(`/api/admin/tickets/${encodeURIComponent(select.dataset.ticket!) }`,{method:'PATCH',body:JSON.stringify({status:select.value})})}catch(error){alert((error as Error).message);void loadDashboard()}}))
 }
