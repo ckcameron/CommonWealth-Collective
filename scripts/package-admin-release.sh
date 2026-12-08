@@ -26,18 +26,20 @@ cp -a "$WORK/api-src/node_modules" "$WORK/release/api/"
 cp -a "$WORK/api-src/package.json" "$WORK/release/api/"
 
 find "$WORK/release" -type f \( -name '*.map' -o -name '.env' -o -name '.env.*' \) -delete
-if find "$WORK/release" -type f \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' \) | grep -q .; then
+if find "$WORK/release" -type f \( -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \) | grep -q .; then
   echo "Refusing to package environment or private-key material." >&2
   exit 1
 fi
 
 COMMIT="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
+BUILD_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
+BUILT_AT_UTC="$(date -u -d "@$BUILD_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
 cat > "$WORK/release/release-manifest.json" <<EOF
 {
   "application": "CommonWealth Collective private admin",
   "commit": "$COMMIT",
   "admin_user_pool_id": "$VITE_COGNITO_USER_POOL_ID",
-  "built_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "built_at_utc": "$BUILT_AT_UTC",
   "contents": ["admin static SPA", "API dist and production node_modules"]
 }
 EOF
@@ -47,8 +49,8 @@ test -s "$WORK/release/api/dist/server.js"
 test -d "$WORK/release/api/node_modules/aws-jwt-verify"
 
 NAME="commonwealth-admin-${COMMIT:0:12}.tar.gz"
-tar --sort=name --mtime="@${SOURCE_DATE_EPOCH:-0}" --owner=0 --group=0 --numeric-owner \
-  -czf "$OUT_DIR/$NAME" -C "$WORK/release" admin api release-manifest.json
+tar --sort=name --mtime="@$BUILD_EPOCH" --owner=0 --group=0 --numeric-owner -I 'gzip -n' \
+  -cf "$OUT_DIR/$NAME" -C "$WORK/release" admin api release-manifest.json
 (
   cd "$OUT_DIR"
   sha256sum "$NAME" > "$NAME.sha256"
