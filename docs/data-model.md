@@ -6,7 +6,7 @@ This repository uses Supabase Auth and Supabase PostgreSQL as the intended ident
 
 | Record | Purpose | Important boundary |
 | --- | --- | --- |
-| `app_users` | Local profile linked to an external identity | Store only the minimum profile data needed by the service. |
+| `app_users` | Local profile keyed by a Supabase Auth UUID | Store only the minimum profile data needed by the service. |
 | `activities` | Participant-reported contribution | The participant is the source of the attestation; a submitted record is not automatically verified. |
 | `activity_media` | Metadata for supporting files | Files are private by default; `storage_key` is never a public URL. |
 | `activity_verifications` | Separate organizational review | A verification is a separate record, not an edit to the participant's statement. |
@@ -25,9 +25,9 @@ This repository uses Supabase Auth and Supabase PostgreSQL as the intended ident
 - `unable_to_verify` is not equivalent to false or fraudulent; it means the organization cannot confirm the report from available information.
 - Do not infer government-program eligibility or promise acceptance by DPSS, DHCS, an employer, or another third party.
 
-## Authorization requirements before connecting a database
+## Authorization requirements and production controls
 
-The migration is a schema foundation, not a production-ready security configuration. Before deploying an API:
+RLS policies are included in the Supabase migration, but they still require policy tests in the target project. Before production use:
 
 1. Require a valid Supabase Auth session for all member-specific routes; `app_users.id` references the trusted `auth.users.id`.
 2. Enforce participant ownership on activity reads, edits, submissions, and media access. Never rely on client-side filtering.
