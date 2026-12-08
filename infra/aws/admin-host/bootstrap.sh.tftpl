@@ -15,7 +15,7 @@ test -f '${rds_ca_bundle_path}'
 cp -a /opt/commonwealth/admin/. /srv/commonwealth/admin/
 chown -R root:root /srv/commonwealth/admin
 find /srv/commonwealth/admin -type d -exec chmod 0755 {} \;
-find /srv/commonwealth/admin -type f -exec chmod 0644 {} \
+find /srv/commonwealth/admin -type f -exec chmod 0644 {} \\;
 echo '${nginx_main_b64}' | base64 -d > /etc/nginx/nginx.conf
 echo '${nginx_admin_b64}' | base64 -d > /etc/nginx/conf.d/admin.conf
 rm -f /etc/nginx/conf.d/default.conf
