@@ -1,25 +1,32 @@
 # AWS infrastructure
 
-The approved topology is an Aurora PostgreSQL Global Database with a primary in us-west-2 and read-only secondary clusters in us-east-1 and us-east-2. See [production architecture](../../docs/production-architecture.md) and the [Aurora Terraform stack](aurora-global/README.md).
+The approved database topology is an Aurora PostgreSQL Global Database with a primary in us-west-2 and read-only secondary clusters in us-east-1 and us-east-2. See [production architecture](../../docs/production-architecture.md), the [Aurora Terraform stack](aurora-global/README.md), and the [three-region network stack](network/README.md).
 
 ## Implemented infrastructure code
 
-The aurora-global Terraform root provisions:
+The `aurora-global` Terraform root provisions:
 - Encrypted Aurora PostgreSQL Global Database.
 - Primary writer and second-AZ warm standby.
 - Two secondary regional clusters, each with two instances across AZs.
 - Cognito user pool with mandatory TOTP MFA.
 - IAM database authentication and a generated master-user secret.
 
-## Prerequisites not yet provisioned
+The `network` Terraform root provisions:
+- One VPC in each of the three database regions.
+- Public, private application, isolated database, and private administration subnets in at least two AZs per region.
+- AZ-local NAT gateways for application and administration subnets (enabled by default).
+- Hub-and-spoke cross-region VPC peering from the primary region to each secondary region.
+- Private route-table entries across each peering connection; no east-to-east transitive route.
 
-Terraform deliberately consumes network and key resources instead of guessing account-specific IDs. Create and review:
-- AWS accounts/roles and state backend with encryption, locking, and restricted access.
-- VPCs and at least two private DB subnets in each region.
-- Database security groups allowing TCP/5432 only from private API task security groups.
-- Region-local customer-managed KMS keys and key policies.
-- AZ selections and a supported Aurora PostgreSQL engine version available in all regions.
-- Backup account/vault, S3 archive bucket, and legal-hold/retention controls.
-- Domain, certificates, VPN identity provider, and application deployment configuration.
+## Remaining infrastructure
 
-No infrastructure has been applied. The Terraform files are code artifacts, not live AWS resources.
+- VPC interface/gateway endpoints and endpoint security groups.
+- Private admin VPN/client access, internal-only admin ALB and separate admin service.
+- ECS/Fargate clusters, ECR, public ALBs/WAF, Route 53, certificates, service autoscaling.
+- Application and database security groups, including narrowly scoped cross-region DB access.
+- Media buckets, isolated backup account/vault, twice-daily backup workflow, archive export and five-year retention.
+- Remote Terraform state backend with encryption, locking, and restricted access.
+
+## Deployment status
+
+No AWS resources have been applied. The Terraform is an infrastructure definition only. Review CIDR overlap, AZ mappings, NAT cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
