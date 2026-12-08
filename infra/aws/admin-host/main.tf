@@ -57,12 +57,12 @@ resource "aws_security_group" "admin_host" {
 }
 
 resource "aws_security_group_rule" "database_admin_primary" {
-  type              = "ingress"
-  security_group_id = var.database_security_group_ids_by_region.primary
-  description       = "Private admin host PostgreSQL access"
-  protocol          = "tcp"
-  from_port         = 5432
-  to_port           = 5432
+  type                     = "ingress"
+  security_group_id        = var.database_security_group_ids_by_region.primary
+  description              = "Private admin host PostgreSQL access"
+  protocol                 = "tcp"
+  from_port                = 5432
+  to_port                  = 5432
   source_security_group_id = aws_security_group.admin_host.id
 }
 
