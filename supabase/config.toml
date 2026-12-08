@@ -1,0 +1,4 @@
+project_id = "commonwealth-collective"
+
+[functions.credflare-verification]
+verify_jwt = true
