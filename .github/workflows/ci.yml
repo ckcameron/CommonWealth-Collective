@@ -46,7 +46,7 @@ jobs:
       - run: npm install
       - run: npm run test:coverage
       - run: npm run build
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
 
   api:
     runs-on: ubuntu-latest
@@ -66,4 +66,4 @@ jobs:
       - run: npm install
       - run: npm run test:coverage
       - run: npm run build
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
