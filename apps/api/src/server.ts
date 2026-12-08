@@ -90,6 +90,133 @@ app.get('/api/me', async (request, reply) => {
   })
 })
 
+
+app.get('/api/admin/dashboard', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({ error: 'unauthorized' })
+  return withUserContext(user.cognitoSub, user.displayName, async (client) => {
+    const roles = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
+    if (!roles.rows.some(row => ['manager','admin','director'].includes(row.role))) {
+      return reply.code(403).send({ error: 'forbidden' })
+    }
+    const summary = await client.query(`
+      SELECT count(DISTINCT participant_id)::integer AS volunteers,
+             COALESCE(sum(duration_minutes),0)::integer AS submitted_minutes,
+             count(*)::integer AS submitted_activities,
+             COALESCE(sum(duration_minutes) FILTER (WHERE category='collective_building'),0)::integer AS collective_building_minutes
+      FROM public.activities WHERE record_status='submitted' AND participant_attested_at IS NOT NULL
+    `)
+    const monthly = await client.query(`
+      SELECT display_name, sum(total_minutes)::integer AS minutes
+      FROM public.admin_volunteer_monthly_stats
+      WHERE reporting_month=date_trunc('month',now())::date
+      GROUP BY user_id,display_name ORDER BY minutes DESC LIMIT 10
+    `)
+    const leaders = await client.query(`
+      SELECT display_name, sum(total_minutes)::integer AS minutes
+      FROM public.admin_volunteer_monthly_stats
+      GROUP BY user_id,display_name ORDER BY minutes DESC LIMIT 10
+    `)
+    const policy = await client.query(`
+      SELECT minimum_collective_minutes FROM public.membership_policy_versions
+      WHERE approved_at IS NOT NULL AND effective_from<=current_date
+      ORDER BY effective_from DESC,version DESC LIMIT 1
+    `)
+    let eligible: {display_name:string; qualifying_minutes:number}[] = []
+    if (policy.rows[0]?.minimum_collective_minutes !== null && policy.rows[0]?.minimum_collective_minutes !== undefined) {
+      const result = await client.query(`
+        SELECT u.display_name, sum(l.minutes)::integer AS qualifying_minutes
+        FROM public.membership_qualifying_ledger l JOIN public.app_users u ON u.id=l.user_id
+        GROUP BY l.user_id,u.display_name
+        HAVING sum(l.minutes) >= $1 ORDER BY qualifying_minutes DESC
+      `, [policy.rows[0].minimum_collective_minutes])
+      eligible = result.rows
+    }
+    const verification = await client.query(`
+      SELECT count(DISTINCT a.id)::integer AS submitted,
+        count(DISTINCT a.id) FILTER (WHERE v.outcome='confirmed')::integer AS confirmed,
+        count(DISTINCT a.id) FILTER (WHERE v.outcome='partially_confirmed')::integer AS partial,
+        count(DISTINCT a.id) FILTER (WHERE v.outcome='disputed')::integer AS disputed
+      FROM public.activities a LEFT JOIN public.activity_verifications v ON v.activity_id=a.id
+      WHERE a.record_status='submitted'
+    `)
+    const ticketCounts = await client.query(`
+      SELECT status,count(*)::integer AS count FROM public.site_tickets GROUP BY status
+    `)
+    const adminEmail = process.env.SITE_ADMIN_EMAIL ?? null
+    return { summary: summary.rows[0], monthlyLeaders: monthly.rows, allTimeLeaders: leaders.rows,
+      membershipEligibleToApply: eligible, membershipThresholdMinutes: policy.rows[0]?.minimum_collective_minutes ?? null,
+      verification: verification.rows[0], ticketCounts: ticketCounts.rows, siteAdminEmail: adminEmail,
+      currentMonth: new Date().toISOString().slice(0,7) }
+  })
+})
+
+app.get('/api/admin/tickets', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({ error: 'unauthorized' })
+  return withUserContext(user.cognitoSub, user.displayName, async (client) => {
+    const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
+    if (!access.rows.some(row => ['manager','admin','director'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
+    const tickets = await client.query(`
+      SELECT t.id,t.ticket_key,t.category,t.title,t.description,t.status,t.priority,
+             t.reporter_email,t.created_at,t.updated_at,t.resolved_at,
+             u.display_name AS assignee
+      FROM public.site_tickets t LEFT JOIN public.app_users u ON u.id=t.assigned_to
+      ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+               t.created_at DESC LIMIT 250
+    `)
+    return { tickets: tickets.rows }
+  })
+})
+
+app.post('/api/admin/certifications/:month/:participantId', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({ error: 'unauthorized' })
+  const params = request.params as { month: string; participantId: string }
+  if (!/^\\d{4}-\\d{2}$/.test(params.month) || !/^[0-9a-f-]{36}$/i.test(params.participantId)) {
+    return reply.code(400).send({ error: 'invalid month or participant id' })
+  }
+  return withUserContext(user.cognitoSub, user.displayName, async (client) => {
+    const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
+    if (!access.rows.some(row => ['manager','admin'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
+    const setting = await client.query<{setting_value: {name:string;title:string;signature_object_key:string|null}}>(
+      "SELECT setting_value FROM public.organization_settings WHERE setting_key='monthly_certification_signer'")
+    const signer = setting.rows[0]?.setting_value
+    if (!signer?.signature_object_key) return reply.code(409).send({error:'founder signature asset has not been configured; certificate issuance is disabled'})
+    const monthStart = params.month + '-01'
+    const aggregate = await client.query(`
+      SELECT u.display_name,count(a.id)::integer AS activity_count,
+             COALESCE(sum(a.duration_minutes),0)::integer AS total_minutes,
+             jsonb_agg(jsonb_build_object('activity_id',a.id,'title',a.title,'started_at',a.started_at,
+               'ended_at',a.ended_at,'duration_minutes',a.duration_minutes,'category',a.category,
+               'participant_attested_at',a.participant_attested_at) ORDER BY a.started_at)
+               FILTER (WHERE a.id IS NOT NULL) AS activity_snapshot
+      FROM public.app_users u LEFT JOIN public.activities a
+        ON a.participant_id=u.id AND a.record_status='submitted'
+        AND a.participant_attested_at IS NOT NULL
+        AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
+      WHERE u.id=$1 GROUP BY u.id,u.display_name
+    `, [params.participantId,monthStart])
+    const row = aggregate.rows[0]
+    if (!row) return reply.code(404).send({error:'participant not found'})
+    const hours = Math.floor(row.total_minutes/60), minutes = row.total_minutes%60
+    const statement = `CommonWealth Collective affirms that ${row.display_name} volunteered with the organization for ${hours} hours and ${minutes} minutes during ${params.month}, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. Participant attestations and any separate third-party verifications are maintained as distinct records.`
+    const declaration = 'The participant legally affirmed that the submitted activity descriptions, dates, periods, and durations represent volunteer work personally performed and are true and complete to the best of their knowledge.'
+    const result = await client.query(`
+      INSERT INTO public.monthly_volunteer_certifications
+        (participant_id,reporting_month,total_minutes,activity_count,certification_statement,
+         participant_declaration,participant_attested_at,signer_name,signer_title,signature_object_key,
+         signature_sha256,issued_by)
+      VALUES($1,$2::date,$3,$4,$5,$6,now(),$7,$8,$9,NULL,app.current_user_id())
+      ON CONFLICT(participant_id,reporting_month) DO NOTHING
+      RETURNING id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
+    `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
+      signer.name,signer.title,signer.signature_object_key])
+    if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
+    return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
+  })
+})
+
 declare module 'fastify' {
   interface FastifyRequest {
     user?: { cognitoSub: string; displayName: string }
