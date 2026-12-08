@@ -18,7 +18,7 @@ Defaults are 10.20.0.0/16, 10.21.0.0/16, and 10.22.0.0/16. These are examples, n
 
 By default, one NAT Gateway and EIP are created per AZ in all three regions. This allows private application/admin subnets to reach external HTTPS services while avoiding cross-AZ NAT dependencies. NAT Gateways have hourly and data-processing charges. Database subnets have no NAT route. Set `enable_nat_gateways=false` only after every private workload dependency is reachable through VPC endpoints or an approved egress proxy; Credflare and other external integrations otherwise will fail.
 
-When `enable_vpc_endpoints=true` (default), each region receives interface endpoints for ECR API, ECR Docker, CloudWatch Logs, Secrets Manager, STS, KMS, CloudWatch Monitoring, and the RDS control-plane API. An S3 gateway endpoint is associated with app and admin route tables. Interface endpoints are placed in app subnets, one subnet per AZ; private admin workloads use the VPC's private DNS and local routing to those endpoint ENIs. Endpoint security groups accept TCP/443 only from the local VPC CIDR. Endpoint policies are not yet narrowed to specific repositories, buckets, or secrets; IAM policies remain the authorization boundary.
+When `enable_vpc_endpoints=true` (default), each region receives interface endpoints for ECR API, ECR Docker, CloudWatch Logs, Secrets Manager, STS, KMS, CloudWatch Monitoring, and the RDS control-plane API, and Systems Manager (ssm, ssmmessages, ec2messages) for private instance management. An S3 gateway endpoint is associated with app and admin route tables. Interface endpoints are placed in app subnets, one subnet per AZ; private admin workloads use the VPC's private DNS and local routing to those endpoint ENIs. Endpoint security groups accept TCP/443 only from the local VPC CIDR. Endpoint policies are not yet narrowed to specific repositories, buckets, or secrets; IAM policies remain the authorization boundary.
 
 The endpoint set incurs per-AZ hourly and data-processing charges. NAT and endpoint costs multiply across three regions. Use a cost estimate before deployment.
 
@@ -41,4 +41,4 @@ The API/admin security groups currently retain broad outbound rules to support A
 5. Deploy API services into app subnets and attach the matching regional API task security group. Do not place databases, API tasks, or admin services in public subnets.
 6. Add the private ALB, VPN/client access, and admin ingress rules as separate reviewed changes.
 
-No AWS resources are created by committing these files. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account boundaries, and database ingress before any plan/apply.
+The Systems Manager endpoints are required for private EC2 administration hosts; no inbound SSH or public IP should be introduced as a workaround. No AWS resources are created by committing these files. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account boundaries, and database ingress before any plan/apply.
