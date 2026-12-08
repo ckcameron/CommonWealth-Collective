@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -11,6 +11,64 @@ type Profile = {
   profile_visibility: 'private' | 'members' | 'public'
 }
 type Activity = { id: string; title: string; category: string; started_at: string; duration_minutes: number; record_status: string }
+
+function MfaGate({session,children}:{session:Session|null;children:ReactNode}){
+ const [ready,setReady]=useState(false)
+ const [unlocked,setUnlocked]=useState(false)
+ const [factorId,setFactorId]=useState('')
+ const [qr,setQr]=useState('')
+ const [code,setCode]=useState('')
+ const [mode,setMode]=useState<'enroll'|'challenge'>('enroll')
+ const [busy,setBusy]=useState(false)
+ const [message,setMessage]=useState('')
+ useEffect(()=>{
+  let active=true
+  async function prepare(){
+   if(!supabase||!session){setReady(true);return}
+   const assurance=await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+   if(!active)return
+   if(assurance.data?.currentLevel==='aal2'){setUnlocked(true);setReady(true);return}
+   const factors=await supabase.auth.mfa.listFactors()
+   if(!active)return
+   const verified=factors.data?.all?.find(f=>f.factor_type==='totp'&&f.status==='verified')
+   if(verified){setFactorId(verified.id);setMode('challenge');setReady(true);return}
+   const stale=factors.data?.all?.filter(f=>f.factor_type==='totp'&&f.status!=='verified')??[]
+   for(const factor of stale)await supabase.auth.mfa.unenroll({factorId:factor.id})
+   const enrolled=await supabase.auth.mfa.enroll({factorType:'totp',friendlyName:'CommonWealth Collective authenticator'})
+   if(!active)return
+   if(enrolled.error){setMessage(enrolled.error.message)}else{setFactorId(enrolled.data.id);setQr(enrolled.data.totp.qr_code);setMode('enroll')}
+   setReady(true)
+  }
+  void prepare()
+  return()=>{active=false}
+ },[session?.user.id])
+ async function verify(){
+  if(!supabase||!factorId||code.trim().length<6)return
+  setBusy(true);setMessage('')
+  const challenge=await supabase.auth.mfa.challenge({factorId})
+  if(challenge.error){setMessage(challenge.error.message);setBusy(false);return}
+  const result=await supabase.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:code.trim()})
+  setBusy(false)
+  if(result.error){setMessage(result.error.message);return}
+  setUnlocked(true);setQr('');setMessage('Authenticator verified. Your session is now at AAL2.')
+  await supabase.auth.refreshSession()
+ }
+ if(!session)return <>{children}</>
+ if(!ready)return <WorkspaceShell title="SECURE SIGN-IN"><p>Checking your authentication assurance…</p></WorkspaceShell>
+ if(unlocked)return <>{children}</>
+ return <WorkspaceShell title="TWO-FACTOR ACCESS">
+  <section className="workspace-card mfa-panel">
+   <h2>{mode==='enroll'?'SET UP AN AUTHENTICATOR':'VERIFY YOUR AUTHENTICATOR'}</h2>
+   <p>{mode==='enroll'?'Scan this QR code with an authenticator app, then enter the six-digit code.':'Enter the current six-digit code from your authenticator app to continue.'}</p>
+   {qr&&<img className="mfa-qr" src={qr} alt="Authenticator enrollment QR code"/>}
+   <form className="workspace-form" onSubmit={e=>{e.preventDefault();void verify()}}>
+    <label>AUTHENTICATOR CODE<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" maxLength={8} required value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,''))}/></label>
+    <button className="account-submit" disabled={busy||code.trim().length<6}>{busy?'VERIFYING…':'VERIFY & CONTINUE'}</button>
+   </form>
+   {message&&<p className="account-message" role="alert">{message}</p>}
+  </section>
+ </WorkspaceShell>
+}
 
 export function VolunteerProfile({session}:{session:Session|null}){return <MfaGate session={session}><VolunteerProfileContent session={session}/></MfaGate>}
 
@@ -153,6 +211,6 @@ function CommunityForumContent({session}:{session:Session|null}){
  </WorkspaceShell>
 }
 
-function WorkspaceShell({children,title}:{children:React.ReactNode;title:string}){
+function WorkspaceShell({children,title}:{children:ReactNode;title:string}){
  return <main className="workspace-page"><div className="workspace-title"><span>COMMONWEALTH COLLECTIVE / MEMBER SPACE</span><h1>{title}<i>.</i></h1></div>{children}</main>
 }
