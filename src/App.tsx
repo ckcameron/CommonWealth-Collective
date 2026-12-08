@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarDays, Clock3, HeartHandshake, Menu, Plus, X } from 'lucide-react'
 
 type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar'
@@ -34,7 +34,7 @@ function Footer({ go }: { go: (p: Page) => void }) {
   </footer>
 }
 
-function Eyebrow({ children }: { children: React.ReactNode }) { return <div className="eyebrow"><span />{children}</div> }
+function Eyebrow({ children }: { children: ReactNode }) { return <div className="eyebrow"><span />{children}</div> }
 
 function Home({ go }: { go: (p: Page) => void }) {
   return <>
@@ -105,11 +105,11 @@ function Membership() {
 function Calendar() {
   return <PageShell number="04" title={<>MAKE TIME<br /><em>TOGETHER.</em></>} kicker="CALENDAR & GATHERINGS">
     <div className="prose-grid"><div><h2>COMMUNITY DOESN'T HAPPEN BY ACCIDENT.</h2></div><div><p>Gatherings are where ideas become relationships and relationships become action. This calendar will list public events, workshops, volunteer days, performances, and community meetings.</p><p>Events shown here will be published once dates, locations, and hosts are confirmed. No placeholder event listings are presented as scheduled activities.</p></div></div>
-    <div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><Eyebrow>THE NEXT CHAPTER IS BEING SCHEDULED</Eyebrow><h2>GOOD THINGS<br />ARE IN THE WORKS.</h2><p>Confirmed public events will appear here. Check back for workshops, skill shares, mutual-aid projects, and community gatherings.</p><button className="text-link" onClick={() => window.location.href = 'mailto:hello@commonwealthcollective.org?subject=CommonWealth%20Collective%20events'}>ASK ABOUT UPCOMING EVENTS <ArrowUpRight size={17}/></button></div>
+    <div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><Eyebrow>THE NEXT CHAPTER IS BEING SCHEDULED</Eyebrow><h2>GOOD THINGS<br />ARE IN THE WORKS.</h2><p>Confirmed public events will appear here. Check back for workshops, skill shares, mutual-aid projects, and community gatherings.</p><span className="event-contact-note">EVENT ENQUIRIES · CONTACT DETAILS TO BE ADDED</span></div>
   </PageShell>
 }
 
-function PageShell({ children, number, title, kicker }: { children: React.ReactNode; number: string; title: React.ReactNode; kicker: string }) {
+function PageShell({ children, number, title, kicker }: { children: ReactNode; number: string; title: ReactNode; kicker: string }) {
   return <><section className="page-hero"><div className="page-hero-top"><Eyebrow>{kicker}</Eyebrow><span>{number} / 05</span></div><h1>{title}</h1><div className="page-hero-bottom">COMMONWEALTH COLLECTIVE <span>✳</span> SHARED POWER. COMMON FUTURE.</div></section><main>{children}</main></>
 }
 
