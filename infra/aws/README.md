@@ -1,6 +1,6 @@
 # AWS infrastructure
 
-The approved database topology is an Aurora PostgreSQL Global Database with a primary in us-west-2 and read-only secondary clusters in us-east-1 and us-east-2. See [production architecture](../../docs/production-architecture.md), the [Aurora Terraform stack](aurora-global/README.md), and the [three-region network stack](network/README.md).
+The database topology is an Aurora PostgreSQL Global Database with a primary in us-west-2 and read-only secondary clusters in us-east-1 and us-east-2. See [production architecture](../../docs/production-architecture.md), the [Aurora Terraform stack](aurora-global/README.md), and the [three-region network stack](network/README.md).
 
 ## Implemented infrastructure code
 
@@ -17,16 +17,17 @@ The `network` Terraform root provisions:
 - AZ-local NAT gateways for application and administration subnets (enabled by default).
 - Hub-and-spoke cross-region VPC peering from the primary region to each secondary region.
 - Private route-table entries across each peering connection; no east-to-east transitive route.
+- Regional API/admin/database security groups, with no direct API or admin ingress and PostgreSQL ingress restricted to the three regional app subnet ranges.
+- Interface VPC endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, and RDS control-plane APIs, plus S3 gateway endpoints.
 
 ## Remaining infrastructure
 
-- VPC interface/gateway endpoints and endpoint security groups.
-- Private admin VPN/client access, internal-only admin ALB and separate admin service.
-- ECS/Fargate clusters, ECR, public ALBs/WAF, Route 53, certificates, service autoscaling.
-- Application and database security groups, including narrowly scoped cross-region DB access.
-- Media buckets, isolated backup account/vault, twice-daily backup workflow, archive export and five-year retention.
+- ECS/Fargate clusters and services, ECR image lifecycle, public ALBs/WAF, Route 53, certificates, and service autoscaling.
+- Private admin VPN/client access, internal-only admin ALB, private DNS, and a separate admin service deployment.
+- Media buckets, isolated backup account/vault, twice-daily independent backup workflow, archive export, 30-day Glacier transition, and five-year retention.
 - Remote Terraform state backend with encryption, locking, and restricted access.
+- Narrowed egress rules and endpoint policies, based on the final service dependency matrix.
 
 ## Deployment status
 
-No AWS resources have been applied. The Terraform is an infrastructure definition only. Review CIDR overlap, AZ mappings, NAT cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
+No AWS resources have been applied. The Terraform is an infrastructure definition only. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
