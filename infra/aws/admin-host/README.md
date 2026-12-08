@@ -10,6 +10,7 @@ This root provisions one dedicated EC2 instance in the primary region's private 
 - Database access uses the non-owner cw_api IAM-authenticated database principal. Application role checks and PostgreSQL RLS remain mandatory; no superuser, master password, BYPASSRLS, or schema-owner credentials are used.
 - The instance role has only SSM core, read access to one deployment bundle, read access to two TLS secrets, DescribeGlobalClusters, and rds-db:connect scoped to the three regional cw_api resource IDs.
 - IMDSv2 is required with hop limit 1. EBS root volume is gp3 and KMS encrypted. Instance system-level status-check recovery is enabled.
+- Nginx access logging records URI paths without query strings. Nginx access/error logs and API stdout/stderr are shipped to dedicated CloudWatch log groups with configurable retention (90 days by default); an optional customer-managed KMS key encrypts those log groups.
 - Admin host subnet CIDR is admitted to PostgreSQL on each regional database security group so the Global Database writer endpoint remains reachable after a regional promotion through existing VPC peering routes.
 - Cognito access tokens are held in page memory, not localStorage/sessionStorage. TOTP is required by the Cognito pool.
 
@@ -21,11 +22,11 @@ The private S3 release bundle must be a gzip tar archive with admin/index.html a
 
 Build the admin SPA with VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID matching the target user pool. These are public identifiers, not secrets. Upload the bundle to a versioned, private S3 bucket with SSE-KMS, Block Public Access, and a narrowly scoped bucket policy.
 
-Store the TLS certificate chain and private key as separate Secrets Manager secrets. The certificate SAN must match private_admin_hostname; its private key is read at boot and written root-only. Restrict secret resource policies and KMS key policies to this instance role.
+Store the TLS certificate chain and private key as separate Secrets Manager secrets. The certificate SAN must match private_admin_hostname; its private key is read at boot and written root-only. Restrict secret resource policies and KMS key policies to this instance role. Create a private DNS A record for private_admin_hostname pointing to the instance private IP, and ensure the VPN's DNS resolver can resolve the private zone.
 
 ## Inputs
 
-Requires an existing primary-region VPC, private admin subnet, VPN CIDRs, VPC endpoint SG, Aurora database SGs and subnet CIDRs in all three regions, Aurora cluster resource IDs, global writer endpoint, Cognito IDs, deployment bundle location, TLS secrets, and EBS KMS key.
+Requires an existing primary-region VPC, private admin subnet, an already-deployed VPN and its routed client CIDRs, VPC endpoint SG, Aurora database SGs and subnet CIDRs in all three regions, Aurora cluster resource IDs, global writer endpoint, Cognito IDs, deployment bundle location, TLS secrets, and EBS KMS key. This Terraform root does not create the VPN or private hosted zone.
 
 The VPC endpoint SG must allow TCP/443 from the VPC; S3 access uses the existing gateway endpoint. SSM interface endpoints (ssm, ssmmessages, ec2messages) must exist in the VPC. Do not add NAT or unrestricted internet egress to the admin host.
 
@@ -33,4 +34,4 @@ The VPC endpoint SG must allow TCP/443 from the VPC; S3 access uses the existing
 
 A single EC2 instance is a single point of failure. The system-status recovery alarm can recover supported host failures but does not protect against AZ loss, application defects, or data-plane dependency failure. This single-instance design follows the requested deployment shape; production high availability requires a tested warm standby or an independently deployed second admin host with controlled failover.
 
-No AWS resources are deployed by this module. Review the AMI, certificate secrets, VPN CIDRs, release artifact, KMS policies, and VPC routes before planning/applying.
+Nginx syntax is checked in CI for both the public and private configurations. API and admin unit tests enforce line/function/branch coverage thresholds; the security workflow runs CodeQL, Gitleaks, and dependency review. No AWS resources are deployed by this module. Review the AMI, certificate secrets, VPN CIDRs, release artifact, KMS policies, and VPC routes before planning/applying.
