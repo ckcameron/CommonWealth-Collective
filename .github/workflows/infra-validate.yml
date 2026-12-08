@@ -17,9 +17,15 @@ permissions:
 jobs:
   terraform:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        working_directory:
+          - infra/aws/aurora-global
+          - infra/aws/network
     defaults:
       run:
-        working-directory: infra/aws/aurora-global
+        working-directory: ${{ matrix.working_directory }}
     steps:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
