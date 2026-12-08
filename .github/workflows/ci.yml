@@ -48,6 +48,32 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=moderate
 
+  lockfile-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate dependency lockfiles
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm --prefix apps/api install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm --prefix apps/admin install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lockfiles
+          path: |
+            package-lock.json
+            apps/api/package-lock.json
+            apps/admin/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
   release-package:
     runs-on: ubuntu-latest
     env:
