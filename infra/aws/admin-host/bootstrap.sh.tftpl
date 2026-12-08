@@ -1,0 +1,75 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+install -d -m 0750 /etc/nginx/tls /etc/nginx/conf.d /srv/commonwealth/admin /opt/commonwealth/api /etc/commonwealth
+aws secretsmanager get-secret-value --secret-id '${tls_certificate_secret_arn}' --query SecretString --output text > /etc/nginx/tls/admin-fullchain.pem
+aws secretsmanager get-secret-value --secret-id '${tls_private_key_secret_arn}' --query SecretString --output text > /etc/nginx/tls/admin-private.key
+chown root:root /etc/nginx/tls/admin-fullchain.pem /etc/nginx/tls/admin-private.key
+chmod 0644 /etc/nginx/tls/admin-fullchain.pem
+chmod 0600 /etc/nginx/tls/admin-private.key
+aws s3 cp 's3://${deployment_bundle_bucket}/${deployment_bundle_key}' /tmp/commonwealth-admin-release.tar.gz
+tar -xzf /tmp/commonwealth-admin-release.tar.gz -C /opt/commonwealth
+test -f /opt/commonwealth/admin/index.html
+test -f /opt/commonwealth/api/dist/server.js
+test -f '${rds_ca_bundle_path}'
+cp -a /opt/commonwealth/admin/. /srv/commonwealth/admin/
+chown -R root:root /srv/commonwealth/admin
+find /srv/commonwealth/admin -type d -exec chmod 0755 {} \;
+find /srv/commonwealth/admin -type f -exec chmod 0644 {} \
+echo '${nginx_main_b64}' | base64 -d > /etc/nginx/nginx.conf
+echo '${nginx_admin_b64}' | base64 -d > /etc/nginx/conf.d/admin.conf
+rm -f /etc/nginx/conf.d/default.conf
+nginx -t
+id commonwealth >/dev/null 2>&1 || useradd --system --home-dir /opt/commonwealth --shell /sbin/nologin commonwealth
+chown -R root:commonwealth /opt/commonwealth/api
+chmod -R o-rwx /opt/commonwealth/api
+cat > /etc/commonwealth/api.env <<'ENVVARS'
+NODE_ENV=production
+PORT=8080
+HOST=127.0.0.1
+APP_ORIGINS=https://${private_admin_hostname}
+COGNITO_USER_POOL_ID=${cognito_user_pool_id}
+COGNITO_APP_CLIENT_ID=${cognito_app_client_id}
+DATABASE_HOST=${database_host}
+DATABASE_PORT=5432
+DATABASE_NAME=${database_name}
+DATABASE_USER=${database_user}
+DATABASE_AUTH_MODE=iam
+DATABASE_SSL_CA=${rds_ca_bundle_path}
+AURORA_GLOBAL_CLUSTER_ID=${global_cluster_identifier}
+RDS_CONTROL_REGIONS=${control_regions}
+SITE_ADMIN_EMAIL=admin@commonwealthcollective.la
+ENVVARS
+chown root:commonwealth /etc/commonwealth/api.env
+chmod 0640 /etc/commonwealth/api.env
+cat > /etc/systemd/system/commonwealth-api.service <<'UNIT'
+[Unit]
+Description=CommonWealth Collective private admin API
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+User=commonwealth
+Group=commonwealth
+WorkingDirectory=/opt/commonwealth/api
+EnvironmentFile=/etc/commonwealth/api.env
+ExecStart=/usr/bin/node /opt/commonwealth/api/dist/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+UMask=0077
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now commonwealth-api
+systemctl enable --now nginx
