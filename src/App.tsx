@@ -252,7 +252,8 @@ function Account({ session, authReady }: { session: Session | null; authReady: b
       </section>}
   </PageShell>
 }
-\nfunction PageShell({ children, number, title, kicker }: { children: ReactNode; number: string; title: ReactNode; kicker: string }) {
+
+function PageShell({ children, number, title, kicker }: { children: ReactNode; number: string; title: ReactNode; kicker: string }) {
   return <><section className="page-hero"><div className="page-hero-top"><Eyebrow>{kicker}</Eyebrow><span>{number} / 05</span></div><h1>{title}</h1><div className="page-hero-bottom">COMMONWEALTH COLLECTIVE <span>✳</span> SHARED POWER. COMMON FUTURE.</div></section><main>{children}</main></>
 }
 
