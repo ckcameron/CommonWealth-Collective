@@ -32,7 +32,7 @@ export function validateTicketInput(input: {
 }
 
 export function validateMonth(value: string): boolean {
-  const match = /^(\\d{4})-(0[1-9]|1[0-2])$/.exec(value)
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value)
   if (!match) return false
   const year = Number(match[1])
   return year >= 2000 && year <= 2200
