@@ -6,6 +6,7 @@ Apply these scripts to a new Aurora PostgreSQL cluster using a dedicated schema-
 2. 001_schema.sql — create the application tables, helper functions, baseline RLS, and table grants.
 3. 002_authorization.sql — add the remaining ownership, member, director, manager, and admin policies.
 4. 003_cognito_identity_mapping.sql — allow first-login mapping from a validated Cognito subject and narrow app_users updates.
+5. 004_policy_and_audit_hardening.sql — enforce consent-aware event media visibility and audit activity verification.
 
 The API must validate Cognito JWTs before beginning a database transaction. It then sets transaction-local context values, never session-global values:
 
