@@ -76,7 +76,10 @@ locals {
     "sts",
     "kms",
     "monitoring",
-    "rds"
+    "rds",
+    "ssm",
+    "ssmmessages",
+    "ec2messages"
   ])
 }
 data "aws_region" "current" {}
