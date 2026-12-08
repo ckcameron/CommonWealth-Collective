@@ -12,14 +12,17 @@ Responsive public-facing website and the initial data foundation for CommonWealt
 
 ## Database foundation
 
-PostgreSQL migrations are in `database/migrations/`:
+Supabase CLI migrations are in `supabase/migrations/`:
 
-1. `001_initial_schema.sql` — profiles, organizations, participant activity, media metadata, independent verification records, monthly attestations, versioned membership policies, membership applications, events, and activity audit records.
-2. `002_append_only_integrity.sql` — timestamp maintenance and append-only protections for attestations, verification history, and audit records.
+1. Initial application schema for profiles, organizations, participant activity, media metadata, attestations, membership policy, applications, events, and audit records.
+2. Timestamp maintenance and append-only protections.
+3. Supabase Auth UUID integration, profile-on-signup trigger, Row Level Security policies, role assignments, and Credflare case metadata.
 
-See [docs/data-model.md](docs/data-model.md) for record semantics, reporting rules, authorization requirements, and deployment boundaries.
+The browser client is in `src/lib/supabase.ts`. Account registration, sign-in, and the initial Credflare verification UI are in the Account page. The authenticated Edge Function is `supabase/functions/credflare-verification/`.
 
-These migrations have been committed but have **not** been applied to a database. There is no deployed API, authentication integration, object-storage integration, or production data service yet.
+See [docs/data-model.md](docs/data-model.md) and [docs/supabase-and-identity.md](docs/supabase-and-identity.md) for architecture, setup, security boundaries, and deployment instructions.
+
+The code is committed but has **not** been deployed: no Supabase project has been linked, migrations have not been applied, and Credflare Sandbox credentials/profile have not been configured. The function and browser integration have not yet been exercised end-to-end.
 
 ## Contribution-record semantics
 
@@ -31,7 +34,7 @@ These migrations have been committed but have **not** been applied to a database
 
 ## Security and launch gates
 
-Before collecting member data, implement and review authentication, server-side authorization, row-level security or equivalent controls, private media delivery, upload validation, audit transactions, retention and deletion policies, consent, incident response, and accessible account/data-export workflows. The schema is a starting point, not a production security claim.
+Before collecting real member data, configure the Supabase project, apply and test migrations/RLS, deploy and test the Edge Function against Credflare Sandbox, and complete private media delivery, upload validation, audit transactions, retention/deletion, consent, incident response, password recovery, MFA policy, and accessible data-export workflows. The current code is an integration foundation, not a production security certification.
 
 ## Decisions still required
 
