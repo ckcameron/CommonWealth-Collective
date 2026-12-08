@@ -1,9 +1,7 @@
 project_id = "commonwealth-collective"
 
-[auth]
-# Reject sessions below AAL2. The production Auth project must be configured
-# equivalently; this local CLI config alone does not change a hosted project.
-minimum_aal = "aal2"
+[auth.email]
+enable_confirmations = true
 
 [auth.mfa]
 max_enrolled_factors = 5
