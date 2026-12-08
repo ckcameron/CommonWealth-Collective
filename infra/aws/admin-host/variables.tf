@@ -1,37 +1,119 @@
-variable "project_name" { type=string default="commonwealth" }
-variable "environment" { type=string default="production" }
-variable "region" { type=string default="us-west-2" }
-variable "secondary_region" { type=string default="us-east-1" }
-variable "tertiary_region" { type=string default="us-east-2" }
-variable "vpc_id" { type=string }
-variable "private_admin_subnet_id" { type=string }
-variable "private_admin_subnet_cidr" { type=string }
+variable "project_name" {
+  type    = string
+  default = "commonwealth"
+}
+variable "environment" {
+  type    = string
+  default = "production"
+}
+variable "region" {
+  type    = string
+  default = "us-west-2"
+}
+variable "secondary_region" {
+  type    = string
+  default = "us-east-1"
+}
+variable "tertiary_region" {
+  type    = string
+  default = "us-east-2"
+}
+variable "vpc_id" {
+  type = string
+}
+variable "private_admin_subnet_id" {
+  type = string
+}
+variable "private_admin_subnet_cidr" {
+  type = string
+}
 variable "vpn_client_cidrs" {
   description = "Only VPN/client CIDRs may reach the private admin host on TLS."
-  type = list(string)
+  type        = list(string)
   validation {
-    condition = length(var.vpn_client_cidrs)>0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrhost(cidr,0))])
+    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrhost(cidr, 0))])
     error_message = "At least one valid VPN client CIDR is required; public ingress is not permitted."
   }
 }
-variable "vpc_endpoint_security_group_id" { type=string }
-variable "database_security_group_ids_by_region" { type=object({primary=string,secondary=string,tertiary=string}) }
-variable "database_subnet_cidrs_by_region" { type=object({primary=list(string),secondary=list(string),tertiary=list(string)}) }
-variable "cluster_resource_ids_by_region" { type=object({primary=string,secondary=string,tertiary=string}) }
-variable "global_cluster_identifier" { type=string }
-variable "global_writer_endpoint" { type=string }
-variable "cognito_user_pool_id" { type=string }
-variable "cognito_app_client_id" { type=string }
-variable "private_admin_hostname" { type=string }
-variable "ami_id" { description="Hardened AL2023 AMI with Nginx, Node.js 22, AWS CLI v2, SSM Agent, auditd, and RDS CA bundle."; type=string }
-variable "deployment_bundle_bucket" { type=string }
-variable "deployment_bundle_key" { type=string }
-variable "tls_certificate_secret_arn" { type=string }
-variable "tls_private_key_secret_arn" { type=string }
-variable "artifact_kms_key_arn" { type=string default=null }
-variable "tls_kms_key_arn" { type=string default=null }
-variable "ebs_kms_key_arn" { type=string }
-variable "instance_type" { type=string default="t3.small" }
-variable "database_name" { type=string default="commonwealth" }
-variable "database_user" { type=string default="cw_api" }
-variable "rds_ca_bundle_path" { type=string default="/etc/pki/tls/certs/global-bundle.pem" }
+variable "vpc_endpoint_security_group_id" {
+  type = string
+}
+variable "database_security_group_ids_by_region" {
+  type = object({
+    primary   = string
+    secondary = string
+    tertiary  = string
+  })
+}
+variable "database_subnet_cidrs_by_region" {
+  type = object({
+    primary   = list(string)
+    secondary = list(string)
+    tertiary  = list(string)
+  })
+}
+variable "cluster_resource_ids_by_region" {
+  type = object({
+    primary   = string
+    secondary = string
+    tertiary  = string
+  })
+}
+variable "global_cluster_identifier" {
+  type = string
+}
+variable "global_writer_endpoint" {
+  type = string
+}
+variable "cognito_user_pool_id" {
+  type = string
+}
+variable "cognito_app_client_id" {
+  type = string
+}
+variable "private_admin_hostname" {
+  type = string
+}
+variable "ami_id" {
+  description = "Hardened AL2023 AMI with Nginx, Node.js 22, AWS CLI v2, SSM Agent, auditd, and RDS CA bundle."
+  type        = string
+}
+variable "deployment_bundle_bucket" {
+  type = string
+}
+variable "deployment_bundle_key" {
+  type = string
+}
+variable "tls_certificate_secret_arn" {
+  type = string
+}
+variable "tls_private_key_secret_arn" {
+  type = string
+}
+variable "artifact_kms_key_arn" {
+  type    = string
+  default = null
+}
+variable "tls_kms_key_arn" {
+  type    = string
+  default = null
+}
+variable "ebs_kms_key_arn" {
+  type = string
+}
+variable "instance_type" {
+  type    = string
+  default = "t3.small"
+}
+variable "database_name" {
+  type    = string
+  default = "commonwealth"
+}
+variable "database_user" {
+  type    = string
+  default = "cw_api"
+}
+variable "rds_ca_bundle_path" {
+  type    = string
+  default = "/etc/pki/tls/certs/global-bundle.pem"
+}
