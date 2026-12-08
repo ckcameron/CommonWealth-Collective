@@ -5,9 +5,22 @@ import rateLimit from '@fastify/rate-limit'
 import type { PoolClient } from 'pg'
 import { pool } from './db.js'
 import { verifyAccessToken } from './auth.js'
-import { canManageAdmin, canReadAdminPortal, validateMonth, validateParticipantDeclaration, validateTicketInput } from './security.js'
+import { canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateParticipantDeclaration, validateTicketInput } from './security.js'
 
-const app = Fastify({ logger: true, trustProxy: false, bodyLimit: 1_048_576 })
+const app = Fastify({
+  logger: {
+    level: process.env.LOG_LEVEL ?? 'info',
+    serializers: {
+      req: request => ({
+        id: request.id,
+        method: request.method,
+        url: sanitizeLogUrl(request.url),
+      }),
+    },
+  },
+  trustProxy: false,
+  bodyLimit: 1_048_576,
+})
 const allowedOrigins = (process.env.APP_ORIGINS ?? '').split(',').map(v => v.trim()).filter(Boolean)
 
 await app.register(helmet, { contentSecurityPolicy: false })
