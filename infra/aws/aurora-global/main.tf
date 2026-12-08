@@ -50,29 +50,29 @@ resource "aws_rds_cluster" "primary" {
   tags                                = local.tags
 }
 resource "aws_rds_cluster_instance" "primary_writer" {
-  identifier           = "${local.name}-primary-writer"
-  cluster_identifier   = aws_rds_cluster.primary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.primary.engine
-  engine_version       = aws_rds_cluster.primary.engine_version
-  availability_zone    = var.availability_zones_by_region.primary[0]
-  publicly_accessible  = false
-  promotion_tier       = 0
-  tags                 = local.tags
+  identifier          = "${local.name}-primary-writer"
+  cluster_identifier  = aws_rds_cluster.primary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.primary.engine
+  engine_version      = aws_rds_cluster.primary.engine_version
+  availability_zone   = var.availability_zones_by_region.primary[0]
+  publicly_accessible = false
+  promotion_tier      = 0
+  tags                = local.tags
 }
 resource "aws_rds_cluster_instance" "primary_warm_standby" {
-  identifier           = "${local.name}-primary-az-standby"
-  cluster_identifier   = aws_rds_cluster.primary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.primary.engine
-  engine_version       = aws_rds_cluster.primary.engine_version
-  availability_zone    = var.availability_zones_by_region.primary[1]
-  publicly_accessible  = false
-  promotion_tier       = 1
-  tags                 = local.tags
+  identifier          = "${local.name}-primary-az-standby"
+  cluster_identifier  = aws_rds_cluster.primary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.primary.engine
+  engine_version      = aws_rds_cluster.primary.engine_version
+  availability_zone   = var.availability_zones_by_region.primary[1]
+  publicly_accessible = false
+  promotion_tier      = 1
+  tags                = local.tags
 }
 resource "aws_rds_cluster" "secondary" {
-  depends_on = [aws_rds_cluster_instance.primary_writer]
+  depends_on                          = [aws_rds_cluster_instance.primary_writer]
   provider                            = aws.secondary
   cluster_identifier                  = "${local.name}-secondary"
   global_cluster_identifier           = aws_rds_global_cluster.this.id
@@ -93,28 +93,28 @@ resource "aws_rds_cluster" "secondary" {
   tags                                = local.tags
 }
 resource "aws_rds_cluster_instance" "secondary_reader" {
-  provider             = aws.secondary
-  identifier           = "${local.name}-secondary-reader"
-  cluster_identifier   = aws_rds_cluster.secondary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.secondary.engine
-  engine_version       = aws_rds_cluster.secondary.engine_version
-  availability_zone    = var.availability_zones_by_region.secondary[0]
-  publicly_accessible  = false
-  promotion_tier       = 0
-  tags                 = local.tags
+  provider            = aws.secondary
+  identifier          = "${local.name}-secondary-reader"
+  cluster_identifier  = aws_rds_cluster.secondary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.secondary.engine
+  engine_version      = aws_rds_cluster.secondary.engine_version
+  availability_zone   = var.availability_zones_by_region.secondary[0]
+  publicly_accessible = false
+  promotion_tier      = 0
+  tags                = local.tags
 }
 resource "aws_rds_cluster_instance" "secondary_az_standby" {
-  provider             = aws.secondary
-  identifier           = "${local.name}-secondary-az-standby"
-  cluster_identifier   = aws_rds_cluster.secondary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.secondary.engine
-  engine_version       = aws_rds_cluster.secondary.engine_version
-  availability_zone    = var.availability_zones_by_region.secondary[1]
-  publicly_accessible  = false
-  promotion_tier       = 1
-  tags                 = local.tags
+  provider            = aws.secondary
+  identifier          = "${local.name}-secondary-az-standby"
+  cluster_identifier  = aws_rds_cluster.secondary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.secondary.engine
+  engine_version      = aws_rds_cluster.secondary.engine_version
+  availability_zone   = var.availability_zones_by_region.secondary[1]
+  publicly_accessible = false
+  promotion_tier      = 1
+  tags                = local.tags
 }
 resource "aws_rds_cluster" "tertiary" {
   depends_on = [aws_rds_cluster_instance.primary_writer]
@@ -138,26 +138,26 @@ resource "aws_rds_cluster" "tertiary" {
   tags                                = local.tags
 }
 resource "aws_rds_cluster_instance" "tertiary_reader" {
-  provider             = aws.tertiary
-  identifier           = "${local.name}-tertiary-reader"
-  cluster_identifier   = aws_rds_cluster.tertiary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.tertiary.engine
-  engine_version       = aws_rds_cluster.tertiary.engine_version
-  availability_zone    = var.availability_zones_by_region.tertiary[0]
-  publicly_accessible  = false
-  promotion_tier       = 0
-  tags                 = local.tags
+  provider            = aws.tertiary
+  identifier          = "${local.name}-tertiary-reader"
+  cluster_identifier  = aws_rds_cluster.tertiary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.tertiary.engine
+  engine_version      = aws_rds_cluster.tertiary.engine_version
+  availability_zone   = var.availability_zones_by_region.tertiary[0]
+  publicly_accessible = false
+  promotion_tier      = 0
+  tags                = local.tags
 }
 resource "aws_rds_cluster_instance" "tertiary_az_standby" {
-  provider             = aws.tertiary
-  identifier           = "${local.name}-tertiary-az-standby"
-  cluster_identifier   = aws_rds_cluster.tertiary.id
-  instance_class       = var.instance_class
-  engine               = aws_rds_cluster.tertiary.engine
-  engine_version       = aws_rds_cluster.tertiary.engine_version
-  availability_zone    = var.availability_zones_by_region.tertiary[1]
-  publicly_accessible  = false
-  promotion_tier       = 1
-  tags                 = local.tags
+  provider            = aws.tertiary
+  identifier          = "${local.name}-tertiary-az-standby"
+  cluster_identifier  = aws_rds_cluster.tertiary.id
+  instance_class      = var.instance_class
+  engine              = aws_rds_cluster.tertiary.engine
+  engine_version      = aws_rds_cluster.tertiary.engine_version
+  availability_zone   = var.availability_zones_by_region.tertiary[1]
+  publicly_accessible = false
+  promotion_tier      = 1
+  tags                = local.tags
 }
