@@ -9,13 +9,17 @@ CREATE TABLE volunteer_profiles (
   interests text[] NOT NULL DEFAULT '{}',
   skills_offered text[] NOT NULL DEFAULT '{}',
   profile_image_key text,
+  profile_visibility text NOT NULL DEFAULT 'members'
+    CHECK (profile_visibility IN ('private','members','public')),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Contact information is deliberately isolated from discoverable profile fields.
+CREATE TABLE volunteer_contact_private (
+  user_id uuid PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
   contact_email text,
   contact_phone text,
   contact_website text,
-  contact_visibility text NOT NULL DEFAULT 'private'
-    CHECK (contact_visibility IN ('private','members','public')),
-  profile_visibility text NOT NULL DEFAULT 'members'
-    CHECK (profile_visibility IN ('private','members','public')),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -154,6 +158,7 @@ CREATE TABLE admin_audit_log (
 -- published records. Profiles are visible according to each owner's setting.
 ALTER TABLE volunteer_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE volunteer_organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE volunteer_contact_private ENABLE ROW LEVEL SECURITY;
 ALTER TABLE membership_qualifying_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE forum_categories ENABLE ROW LEVEL SECURITY;
@@ -181,6 +186,17 @@ CREATE POLICY profile_admin_update ON volunteer_profiles FOR UPDATE TO authentic
 USING (public.has_collective_role('manager') OR public.has_collective_role('admin'))
 WITH CHECK (public.has_collective_role('manager') OR public.has_collective_role('admin'));
 
+CREATE POLICY volunteer_contact_owner_read ON volunteer_contact_private FOR SELECT TO authenticated
+USING (user_id = auth.uid() OR public.has_collective_role('director')
+ OR public.has_collective_role('manager') OR public.has_collective_role('admin'));
+CREATE POLICY volunteer_contact_owner_insert ON volunteer_contact_private FOR INSERT TO authenticated
+WITH CHECK (user_id = auth.uid());
+CREATE POLICY volunteer_contact_owner_update ON volunteer_contact_private FOR UPDATE TO authenticated
+USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+CREATE POLICY volunteer_contact_admin_update ON volunteer_contact_private FOR UPDATE TO authenticated
+USING (public.has_collective_role('manager') OR public.has_collective_role('admin'))
+WITH CHECK (public.has_collective_role('manager') OR public.has_collective_role('admin'));
+
 CREATE POLICY volunteer_org_read ON volunteer_organizations FOR SELECT TO authenticated
 USING (user_id = auth.uid() OR public.has_collective_role('member')
  OR public.has_collective_role('manager') OR public.has_collective_role('admin')
@@ -196,10 +212,6 @@ CREATE POLICY qualifying_ledger_manager_insert
 ON membership_qualifying_ledger FOR INSERT TO authenticated
 WITH CHECK (public.has_collective_role('manager') OR public.has_collective_role('admin'));
 -- Directors deliberately have read-only access to this ledger.
-CREATE POLICY qualifying_ledger_manager_update
-ON membership_qualifying_ledger FOR UPDATE TO authenticated
-USING (public.has_collective_role('manager') OR public.has_collective_role('admin'))
-WITH CHECK (public.has_collective_role('manager') OR public.has_collective_role('admin'));
 
 CREATE POLICY announcements_public_read ON announcements FOR SELECT TO anon,authenticated
 USING (published = true AND (publish_at IS NULL OR publish_at <= now())
@@ -261,8 +273,8 @@ CREATE POLICY admin_audit_director_read ON admin_audit_log FOR SELECT TO authent
 USING (public.has_collective_role('director') OR public.has_collective_role('manager')
  OR public.has_collective_role('admin'));
 
-GRANT SELECT, INSERT, UPDATE ON volunteer_profiles, volunteer_organizations TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON membership_qualifying_ledger TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON volunteer_profiles, volunteer_organizations, volunteer_contact_private TO authenticated;
+GRANT SELECT, INSERT ON membership_qualifying_ledger TO authenticated;
 GRANT SELECT ON announcements TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON announcements TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON forum_categories, forum_posts, forum_replies TO authenticated;
