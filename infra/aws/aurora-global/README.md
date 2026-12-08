@@ -22,7 +22,7 @@ The example tfvars file is a template only. Confirm the Aurora PostgreSQL engine
 
 ## Operations and recovery
 
-- Use the global writer endpoint for writes and region-local reader endpoints for read-only workloads.
+- Discover the stable Global Database writer endpoint after apply with `aws rds describe-global-clusters --global-cluster-identifier <global-cluster-id> --query 'GlobalClusters[0].Endpoint' --output text`. Configure this as DATABASE_HOST. Use region-local reader endpoints for read-only workloads.
 - Configure application-side connection pooling and retry/reconnect logic. Existing connections are dropped during global failover/switchover.
 - A regional outage requires an authorized managed failover. Cross-region replication is asynchronous; failover RPO is usually non-zero. Planned switchover synchronizes replicas before promotion.
 - Keep the primary in-Region reader instance in a different AZ from the writer. Aurora storage is shared across AZs; the reader instance provides compute failover capacity.
