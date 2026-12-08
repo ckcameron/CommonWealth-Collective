@@ -42,6 +42,23 @@ SITE_ADMIN_EMAIL=admin@commonwealthcollective.la
 ENVVARS
 chown root:commonwealth /etc/commonwealth/api.env
 chmod 0640 /etc/commonwealth/api.env
+
+cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGENT'
+{
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          { "file_path": "/var/log/nginx/access.log", "log_group_name": "/commonwealth/admin/nginx-access", "log_stream_name": "{instance_id}" },
+          { "file_path": "/var/log/nginx/error.log", "log_group_name": "/commonwealth/admin/nginx-error", "log_stream_name": "{instance_id}" },
+          { "file_path": "/var/log/commonwealth/api.log", "log_group_name": "/commonwealth/admin/api", "log_stream_name": "{instance_id}" },
+          { "file_path": "/var/log/commonwealth/api-error.log", "log_group_name": "/commonwealth/admin/api", "log_stream_name": "{instance_id}-error" }
+        ]
+      }
+    }
+  }
+}
+CWAGENT
 cat > /etc/systemd/system/commonwealth-api.service <<'UNIT'
 [Unit]
 Description=CommonWealth Collective private admin API
@@ -60,12 +77,23 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 MemoryDenyWriteExecute=false
+ReadWritePaths=/var/log/commonwealth
+StandardOutput=append:/var/log/commonwealth/api.log
+StandardError=append:/var/log/commonwealth/api-error.log
 UMask=0077
 [Install]
 WantedBy=multi-user.target
@@ -73,3 +101,4 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now commonwealth-api
 systemctl enable --now nginx
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json -s
