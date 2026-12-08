@@ -12,9 +12,8 @@ const app = Fastify({
     level: process.env.LOG_LEVEL ?? 'info',
     serializers: {
       req: request => ({
-        id: request.id,
         method: request.method,
-        url: sanitizeLogUrl(request.url),
+        url: sanitizeLogUrl(request.url ?? ''),
       }),
     },
   },
