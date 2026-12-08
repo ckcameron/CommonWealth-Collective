@@ -34,3 +34,9 @@ test('participant declaration requires exact affirmative statement', () => {
   assert.equal(validateParticipantDeclaration(declaration), true)
   assert.equal(validateParticipantDeclaration(declaration + ' '), false)
 })
+
+test('ticket validation handles omitted optional fields without accepting them', () => {
+  assert.match(validateTicketInput({}) ?? '', /category/)
+  assert.match(validateTicketInput({category:'bug'}) ?? '', /title/)
+  assert.match(validateTicketInput({category:'bug',title:'valid title'}) ?? '', /description/)
+})
