@@ -82,16 +82,16 @@ locals {
 data "aws_region" "current" {}
 
 resource "aws_vpc_endpoint" "interface" {
-  for_each            = var.enable_vpc_endpoints ? local.interface_endpoint_services : toset([])
-  vpc_id              = var.vpc_id
-  service_name        = "com.amazonaws.${data.aws_region.current.name}.${each.value}"
-  vpc_endpoint_type   = "Interface"
+  for_each          = var.enable_vpc_endpoints ? local.interface_endpoint_services : toset([])
+  vpc_id            = var.vpc_id
+  service_name      = "com.amazonaws.${data.aws_region.current.name}.${each.value}"
+  vpc_endpoint_type = "Interface"
   # One endpoint subnet per AZ: use app subnets; admin ENIs can reach them
   # through the VPC-local network without creating duplicate AZ attachments.
   subnet_ids          = var.app_subnet_ids
   security_group_ids  = [aws_security_group.vpc_endpoints[0].id]
   private_dns_enabled = true
-  tags = merge(var.tags, { Name = "${var.name}-${replace(each.value, ".", "-")}" })
+  tags                = merge(var.tags, { Name = "${var.name}-${replace(each.value, ".", "-")}" })
 }
 resource "aws_vpc_endpoint" "s3" {
   count             = var.enable_vpc_endpoints ? 1 : 0
@@ -99,5 +99,5 @@ resource "aws_vpc_endpoint" "s3" {
   service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = distinct(concat(var.app_route_table_ids, var.admin_route_table_ids))
-  tags = merge(var.tags, { Name = "${var.name}-s3-gateway" })
+  tags              = merge(var.tags, { Name = "${var.name}-s3-gateway" })
 }
