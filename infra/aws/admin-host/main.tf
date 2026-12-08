@@ -106,6 +106,27 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+resource "aws_cloudwatch_log_group" "admin_access" {
+  name              = "/commonwealth/admin/nginx-access"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.logs_kms_key_arn
+  tags              = local.tags
+}
+
+resource "aws_cloudwatch_log_group" "admin_error" {
+  name              = "/commonwealth/admin/nginx-error"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.logs_kms_key_arn
+  tags              = local.tags
+}
+
+resource "aws_cloudwatch_log_group" "admin_api" {
+  name              = "/commonwealth/admin/api"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.logs_kms_key_arn
+  tags              = local.tags
+}
+
 resource "aws_iam_role_policy" "admin_runtime" {
   name = "${local.name}-runtime"
   role = aws_iam_role.admin_host.id
@@ -115,6 +136,11 @@ resource "aws_iam_role_policy" "admin_runtime" {
       { Effect = "Allow", Action = ["s3:GetObject"], Resource = "arn:${data.aws_partition.current.partition}:s3:::${var.deployment_bundle_bucket}/${var.deployment_bundle_key}" },
       { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = [var.tls_certificate_secret_arn, var.tls_private_key_secret_arn] },
       { Effect = "Allow", Action = ["rds:DescribeGlobalClusters"], Resource = "*" },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"], Resource = [
+        "${aws_cloudwatch_log_group.admin_access.arn}:*",
+        "${aws_cloudwatch_log_group.admin_error.arn}:*",
+        "${aws_cloudwatch_log_group.admin_api.arn}:*"
+      ] },
       {
         Effect = "Allow"
         Action = ["rds-db:connect"]
