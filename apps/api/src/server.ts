@@ -91,6 +91,31 @@ app.get('/api/me', async (request, reply) => {
 })
 
 
+
+app.post('/api/activities/:activityId/attest', async (request, reply) => {
+  const user = request.user
+  if (!user) return reply.code(401).send({ error: 'unauthorized' })
+  const params = request.params as { activityId: string }
+  const body = request.body as { declaration?: string }
+  const declaration = body?.declaration?.trim() ?? ''
+  if (!/^[0-9a-f-]{36}$/i.test(params.activityId) || declaration.length < 40 || declaration.length > 2000) {
+    return reply.code(400).send({error:'activity id or declaration is invalid'})
+  }
+  const requiredDeclaration = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
+  if (declaration !== requiredDeclaration) return reply.code(400).send({error:'the complete participant declaration must be affirmed'})
+  return withUserContext(user.cognitoSub, user.displayName, async (client,userId) => {
+    const result = await client.query(`
+      UPDATE public.activities
+      SET record_status='submitted', participant_attested_at=now(),
+          participant_legal_attestation=$3, updated_at=now()
+      WHERE id=$1 AND participant_id=$2 AND record_status IN ('draft','submitted')
+      RETURNING id,started_at,ended_at,duration_minutes,participant_attested_at
+    `,[params.activityId,userId,declaration])
+    if (!result.rows[0]) return reply.code(404).send({error:'activity not found or not owned by this account'})
+    return {activity:result.rows[0], declaration}
+  })
+})
+
 app.get('/api/admin/dashboard', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
