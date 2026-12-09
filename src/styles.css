@@ -110,3 +110,10 @@
 .founder-links a{display:inline-flex;align-items:center;gap:7px;color:var(--yellow);font:700 10px 'DM Mono';letter-spacing:1px;text-decoration:none;border-bottom:1px solid var(--yellow);padding-bottom:7px}
 .profile-link-pending{font:9px 'DM Mono';letter-spacing:.7px;color:#99938a}
 @media(max-width:700px){.people-intro{padding:65px 7vw}.people-featured,.people-board,.people-leadership{padding:55px 7vw}.people-section-heading{display:block}.people-section-heading h2{margin-top:14px}.founder-card{grid-template-columns:1fr;gap:25px}.founder-card>img{max-width:260px}.founder-links{align-items:flex-start;flex-direction:column}}
+
+.work-requirements-position{padding:78px 10vw;background:#e8e2d5;color:#171715;border-top:8px solid var(--red);border-bottom:1px solid #b8b0a2}
+.work-requirements-position .eyebrow{color:#a51f1b}
+.work-requirements-position h2{max-width:1050px;font:900 clamp(38px,6.2vw,76px)/.94 'Barlow Condensed';letter-spacing:-.5px;margin:28px 0}
+.work-requirements-position h2 em{font-style:normal;color:#b51f1b}
+.work-requirements-position p{max-width:900px;font-size:15px;line-height:1.85;margin:18px 0;color:#292722}
+@media(max-width:700px){.work-requirements-position{padding:58px 7vw}}
