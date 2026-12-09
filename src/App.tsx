@@ -263,7 +263,7 @@ function Account({ session, authReady }: { session: Session | null; authReady: b
 
 function VolunteerConfirmation() {
   return <PageShell number="06" title={<>VOLUNTEER<br /><em>CONFIRMATION.</em></>} kicker="INSTITUTIONAL VERIFICATION">
-    <main className="legal-page confirmation-page">
+    <main className="legal-content confirmation-page">
       <div className="legal-intro"><Eyebrow>FOR PUBLIC AGENCIES / COMMUNITY PARTNERS / EMPLOYERS</Eyebrow><p className="lead">A clear explanation of CommonWealth Collective, our volunteer records, and how to authenticate a monthly service certification.</p></div>
       <LegalSection title="ABOUT COMMONWEALTH COLLECTIVE">
         <p>CommonWealth Collective is a community-oriented organization that cultivates shared knowledge, skills, relationships, culture, and capacity. Our activities include mutual aid, community service, storytelling, public education, civic participation, skills exchange, workshops, and service with partner organizations.</p>
