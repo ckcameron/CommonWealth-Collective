@@ -4,7 +4,8 @@ Responsive public-facing community site and volunteer/community data foundation.
 
 ## Front end
 - React 18, TypeScript, Vite, Lucide icons.
-- Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, and member Forum views.
+- Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
+- The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: admin@commonwealthcollective.la; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.la.
 - Punk/zine-inspired visual system.
 - Local development: npm install && npm run dev; production build: npm run build.
 
