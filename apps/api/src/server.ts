@@ -137,11 +137,20 @@ app.get('/api/admin/dashboard', async (request, reply) => {
       return reply.code(403).send({ error: 'forbidden' })
     }
     const summary = await client.query(`
-      SELECT count(DISTINCT participant_id)::integer AS volunteers,
-             COALESCE(sum(duration_minutes),0)::integer AS submitted_minutes,
-             count(*)::integer AS submitted_activities,
-             COALESCE(sum(duration_minutes) FILTER (WHERE category='collective_building'),0)::integer AS collective_building_minutes
-      FROM public.activities WHERE record_status='submitted' AND participant_attested_at IS NOT NULL
+      WITH latest_verification AS (
+        SELECT DISTINCT ON (activity_id) activity_id,outcome,verified_minutes
+        FROM public.activity_verifications ORDER BY activity_id,created_at DESC,id DESC
+      )
+      SELECT count(DISTINCT a.participant_id)::integer AS volunteers,
+        COALESCE(sum(CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
+          WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END),0)::integer AS verified_minutes,
+        count(*) FILTER (WHERE a.record_status='submitted' AND a.participant_attested_at IS NOT NULL)::integer AS submitted_activities,
+        COALESCE(sum(CASE WHEN a.category='collective_building' AND v.outcome='confirmed'
+          THEN COALESCE(v.verified_minutes,a.duration_minutes)
+          WHEN a.category='collective_building' AND v.outcome='partially_confirmed'
+          THEN COALESCE(v.verified_minutes,0) ELSE 0 END),0)::integer AS collective_building_minutes
+      FROM public.activities a LEFT JOIN latest_verification v ON v.activity_id=a.id
+      WHERE a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
     `)
     const monthly = await client.query(`
       SELECT display_name, sum(total_minutes)::integer AS minutes
