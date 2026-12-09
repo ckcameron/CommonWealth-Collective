@@ -2,6 +2,9 @@ import { ArrowUpRight } from 'lucide-react'
 
 const founderLinks = [
   { label: 'GITHUB', href: 'https://github.com/ckcameron' },
+  { label: 'SUBSTACK', href: 'https://ckcameron.substack.com' },
+  { label: 'ORCID', href: 'https://orcid.org/0009-0001-5373-5129' },
+  { label: 'REDDIT', href: 'https://www.reddit.com/user/Ckcameron/' },
 ]
 
 export function People() {
@@ -33,7 +36,6 @@ export function People() {
           <p>CK Cameron is the founder of CommonWealth Collective and currently serves as its Executive Director and manager, coordinating its formation, organizational development, and day-to-day work. These roles are identified as interim founding leadership pending the organization's formal governance and appointments.</p>
           <div className="founder-links">
             {founderLinks.map(link => <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{link.label} <ArrowUpRight size={14}/></a>)}
-            <span className="profile-link-pending">SUBSTACK · ORCID · REDDIT LINKS TO BE ADDED</span>
           </div>
         </div>
       </article>
