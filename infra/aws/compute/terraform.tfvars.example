@@ -1,0 +1,3 @@
+api_task_role_arn       = "arn:aws:iam::ACCOUNT:role/commonwealth-production-api-task"
+primary_ecr_kms_key_arn = "arn:aws:kms:us-west-2:ACCOUNT:key/REPLACE"
+log_retention_days      = 90

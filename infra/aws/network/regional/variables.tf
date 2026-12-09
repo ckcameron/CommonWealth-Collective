@@ -1,0 +1,9 @@
+variable "name" { type = string }
+variable "vpc_id" { type = string }
+variable "vpc_cidr" { type = string }
+variable "app_subnet_ids" { type = list(string) }
+variable "app_subnet_cidrs_all_regions" { type = list(string) }
+variable "app_route_table_ids" { type = list(string) }
+variable "admin_route_table_ids" { type = list(string) }
+variable "enable_vpc_endpoints" { type = bool }
+variable "tags" { type = map(string) }
