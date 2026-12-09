@@ -430,6 +430,157 @@ app.post('/api/forum/:postId/replies',async(request,reply)=>{
  })
 })
 
+
+/* Governance, event publishing and moderation workflows. */
+app.get('/api/membership/policy',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id)=>{
+  const [p,l,a]=await Promise.all([
+   db.query("SELECT id,version,minimum_collective_minutes,effective_from,policy_text FROM public.membership_policy_versions WHERE approved_at IS NOT NULL AND effective_from<=current_date ORDER BY effective_from DESC,version DESC LIMIT 1"),
+   db.query('SELECT COALESCE(sum(minutes),0)::integer AS qualifying_minutes FROM public.membership_qualifying_ledger WHERE user_id=$1',[id]),
+   db.query("SELECT id,status,submitted_at,decided_at FROM public.membership_applications WHERE applicant_id=$1 ORDER BY created_at DESC LIMIT 1",[id])
+  ])
+  return {policy:p.rows[0]??null,qualifyingMinutes:l.rows[0]?.qualifying_minutes??0,latestApplication:a.rows[0]??null}
+ })
+})
+app.post('/api/membership/applications',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {statement?:string}
+ if((b.statement??'').trim().length<10||(b.statement??'').length>5000)return reply.code(400).send({error:'application statement must be 10-5000 characters'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id)=>{
+  const policy=await db.query<{id:string;minimum_collective_minutes:number|null}>(
+   "SELECT id,minimum_collective_minutes FROM public.membership_policy_versions WHERE approved_at IS NOT NULL AND effective_from<=current_date ORDER BY effective_from DESC,version DESC LIMIT 1")
+  if(!policy.rows[0]||policy.rows[0].minimum_collective_minutes===null)return reply.code(409).send({error:'membership contribution criteria have not been adopted'})
+  const total=await db.query<{minutes:number}>('SELECT COALESCE(sum(minutes),0)::integer AS minutes FROM public.membership_qualifying_ledger WHERE user_id=$1',[id])
+  if((total.rows[0]?.minutes??0)<policy.rows[0].minimum_collective_minutes)return reply.code(409).send({error:'published qualifying contribution threshold has not been met'})
+  const existing=await db.query("SELECT id FROM public.membership_applications WHERE applicant_id=$1 AND status IN ('submitted','under_review')",[id])
+  if(existing.rows[0])return reply.code(409).send({error:'an active membership application already exists'})
+  const result=await db.query(`INSERT INTO public.membership_applications(applicant_id,policy_version_id,statement,status,submitted_at)
+   VALUES($1,$2,$3,'submitted',now()) RETURNING id,status,submitted_at,policy_version_id`,
+   [id,policy.rows[0].id,b.statement!.trim()])
+  return reply.code(201).send({application:result.rows[0]})
+ })
+})
+app.get('/api/admin/activity-review',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_id,roles)=>{
+  if(!roles.some(r=>['reviewer','manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const rows=await db.query(`SELECT a.id,a.participant_id,u.display_name,a.title,a.description,a.category,a.started_at,a.ended_at,
+   a.duration_minutes,a.location_label,a.participant_attested_at,v.outcome AS latest_outcome,v.verified_minutes,v.created_at AS reviewed_at
+   FROM public.activities a JOIN public.app_users u ON u.id=a.participant_id
+   LEFT JOIN LATERAL(SELECT outcome,verified_minutes,created_at FROM public.activity_verifications
+    WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1)v ON true
+   WHERE a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
+    AND (v.outcome IS NULL OR v.outcome IN ('unable_to_verify','disputed'))
+   ORDER BY a.started_at ASC LIMIT 250`)
+  return {activities:rows.rows}
+ })
+})
+app.get('/api/admin/members',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_id,roles)=>{
+  if(!roles.some(r=>['director','manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const rows=await db.query(`SELECT u.id,u.display_name,u.email,u.created_at,p.biography,p.interests,p.skills_offered,
+   p.profile_visibility,c.contact_email,c.contact_phone,c.contact_website,
+   COALESCE(l.minutes,0)::integer AS qualifying_minutes
+   FROM public.app_users u LEFT JOIN public.volunteer_profiles p ON p.user_id=u.id
+   LEFT JOIN public.volunteer_contact_private c ON c.user_id=u.id
+   LEFT JOIN(SELECT user_id,sum(minutes) AS minutes FROM public.membership_qualifying_ledger GROUP BY user_id)l ON l.user_id=u.id
+   ORDER BY u.display_name LIMIT 500`)
+  return {members:rows.rows}
+ })
+})
+app.get('/api/admin/membership/applications',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_id,roles)=>{
+  if(!roles.some(r=>['director','manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const rows=await db.query(`SELECT a.id,a.applicant_id,u.display_name,a.policy_version_id,a.statement,a.status,
+   a.submitted_at,a.decided_at,a.decision_record FROM public.membership_applications a
+   JOIN public.app_users u ON u.id=a.applicant_id ORDER BY a.created_at DESC LIMIT 250`)
+  return {applications:rows.rows}
+ })
+})
+app.get('/api/events',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db)=>{
+  const rows=await db.query(`SELECT id,title,description,starts_at,ends_at,timezone_name,location_label,visibility,status
+   FROM public.events WHERE status IN ('published','completed') ORDER BY starts_at DESC LIMIT 250`)
+  return {events:rows.rows}
+ })
+})
+app.post('/api/admin/events',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {title?:string;description?:string;starts_at?:string;ends_at?:string;timezone_name?:string;location_label?:string|null;visibility?:string;status?:string}
+ const s=Date.parse(b.starts_at??''),e=Date.parse(b.ends_at??'')
+ if((b.title??'').trim().length<1||(b.title??'').length>180||(b.description??'').trim().length<1||(b.description??'').length>5000||
+   !Number.isFinite(s)||!Number.isFinite(e)||e<=s||!['public','members'].includes(b.visibility??'public')||
+   !['draft','published','cancelled','completed'].includes(b.status??'draft'))return reply.code(400).send({error:'invalid event'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`INSERT INTO public.events(title,description,starts_at,ends_at,timezone_name,location_label,visibility,status,created_by)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,title,starts_at,ends_at,visibility,status`,
+   [b.title!.trim(),b.description!.trim(),new Date(s).toISOString(),new Date(e).toISOString(),b.timezone_name??'America/Los_Angeles',b.location_label??null,b.visibility??'public',b.status??'draft',id])
+  return reply.code(201).send({event:r.rows[0]})
+ })
+})
+app.post('/api/admin/announcements',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {title?:string;body?:string;published?:boolean;publish_at?:string|null;expires_at?:string|null}
+ if((b.title??'').trim().length<1||(b.title??'').length>180||(b.body??'').trim().length<1||(b.body??'').length>10000||
+  (b.publish_at&&!Number.isFinite(Date.parse(b.publish_at)))||(b.expires_at&&!Number.isFinite(Date.parse(b.expires_at)))||
+  (b.publish_at&&b.expires_at&&Date.parse(b.expires_at)<=Date.parse(b.publish_at)))return reply.code(400).send({error:'invalid announcement'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`INSERT INTO public.announcements(title,body,published,publish_at,expires_at,created_by)
+   VALUES($1,$2,$3,$4,$5,$6) RETURNING id,title,published,publish_at,expires_at,created_at`,
+   [b.title!.trim(),b.body!.trim(),b.published??false,b.publish_at??null,b.expires_at??null,id])
+  return reply.code(201).send({announcement:r.rows[0]})
+ })
+})
+app.post('/api/admin/meeting-notes',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {event_id?:string|null;title?:string;notes_markdown?:string;visibility?:string;published?:boolean}
+ if((b.title??'').trim().length<1||(b.title??'').length>180||(b.notes_markdown??'').length>50000||
+   !['members','directors','manager'].includes(b.visibility??'members'))return reply.code(400).send({error:'invalid meeting notes'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`INSERT INTO public.meeting_notes(event_id,title,notes_markdown,visibility,published_at,created_by)
+   VALUES($1,$2,$3,$4,$5,$6) RETURNING id,event_id,title,visibility,published_at,created_at`,
+   [b.event_id??null,b.title!.trim(),b.notes_markdown??'',b.visibility??'members',b.published?new Date().toISOString():null,id])
+  return reply.code(201).send({notes:r.rows[0]})
+ })
+})
+app.post('/api/admin/web-conferences',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {title?:string;starts_at?:string;ends_at?:string;provider?:string;join_url?:string;visibility?:string}
+ const s=Date.parse(b.starts_at??''),e=Date.parse(b.ends_at??'')
+ let parsed:URL|undefined;try{parsed=new URL(b.join_url??'')}catch{}
+ if((b.title??'').trim().length<1||(b.title??'').length>180||!Number.isFinite(s)||!Number.isFinite(e)||e<=s||
+   !['members','directors','manager'].includes(b.visibility??'members')||!parsed||parsed.protocol!=='https:'||
+   !['zoom.us','meet.google.com','teams.microsoft.com','whereby.com'].some(host=>parsed!.hostname===host||parsed!.hostname.endsWith('.'+host)))
+  return reply.code(400).send({error:'invalid conference details or unsupported provider URL'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,id,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`INSERT INTO public.web_conferences(title,starts_at,ends_at,provider,join_url,visibility,created_by)
+   VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,title,starts_at,ends_at,provider,visibility`,
+   [b.title!.trim(),new Date(s).toISOString(),new Date(e).toISOString(),b.provider??parsed!.hostname,parsed!.toString(),b.visibility??'members',id])
+  return reply.code(201).send({conference:r.rows[0]})
+ })
+})
+app.patch('/api/admin/forum/:kind/:id',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const {kind,id}=request.params as {kind:string;id:string},b=request.body as {status?:string}
+ if(!['posts','replies'].includes(kind)||!/^([0-9a-f-]{36})$/i.test(id)||!['published','hidden','removed'].includes(b.status??''))
+  return reply.code(400).send({error:'invalid moderation request'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const table=kind==='posts'?'forum_posts':'forum_replies'
+  const r=await db.query(`UPDATE public.${table} SET status=$2,updated_at=now() WHERE id=$1 RETURNING id,status,updated_at`,[id,b.status])
+  if(!r.rows[0])return reply.code(404).send({error:'content not found'})
+  return {content:r.rows[0]}
+ })
+})
+
 declare module 'fastify' {
   interface FastifyRequest {
     user?: { cognitoSub: string; displayName: string }
