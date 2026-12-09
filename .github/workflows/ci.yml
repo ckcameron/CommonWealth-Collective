@@ -49,7 +49,7 @@ jobs:
       - run: npm audit --audit-level=moderate
 
   lockfile-snapshot:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/activity-data-foundation'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,7 +58,7 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
         with:
-          ref: feat/activity-data-foundation
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -78,7 +78,7 @@ jobs:
             const fs = require('fs');
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const branch = 'feat/activity-data-foundation';
+            const branch = context.ref.replace('refs/heads/', '');
             const ref = await github.rest.git.getRef({ owner, repo, ref: `heads/${branch}` });
             if (ref.data.object.sha !== context.sha) {
               core.warning('Branch advanced during lockfile generation; skipping stale lockfile commit.');
