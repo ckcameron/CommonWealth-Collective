@@ -266,17 +266,24 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
     if (!signer?.signature_object_key || !signer.signature_sha256) return reply.code(409).send({error:'founder signature asset and SHA-256 digest have not been configured; certificate issuance is disabled'})
     const monthStart = params.month + '-01'
     const aggregate = await client.query(`
-      SELECT u.display_name,count(a.id)::integer AS activity_count,
-             COALESCE(sum(a.duration_minutes),0)::integer AS total_minutes,
-             jsonb_agg(jsonb_build_object('activity_id',a.id,'title',a.title,'started_at',a.started_at,
-               'ended_at',a.ended_at,'duration_minutes',a.duration_minutes,'category',a.category,
-               'participant_attested_at',a.participant_attested_at) ORDER BY a.started_at)
-               FILTER (WHERE a.id IS NOT NULL) AS activity_snapshot
-      FROM public.app_users u LEFT JOIN public.activities a
-        ON a.participant_id=u.id AND a.record_status='submitted'
-        AND a.participant_attested_at IS NOT NULL
-        AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
-      WHERE u.id=$1 GROUP BY u.id,u.display_name
+      WITH verified AS (
+        SELECT a.id,a.title,a.started_at,a.ended_at,a.duration_minutes,a.category,a.participant_attested_at,
+          CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
+               WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END::integer AS verified_minutes
+        FROM public.activities a
+        JOIN LATERAL (SELECT outcome,verified_minutes FROM public.activity_verifications
+          WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1) v
+          ON v.outcome IN ('confirmed','partially_confirmed')
+        WHERE a.participant_id=$1 AND a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
+          AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
+      )
+      SELECT u.display_name,count(v.id)::integer AS activity_count,
+        COALESCE(sum(v.verified_minutes),0)::integer AS total_minutes,
+        COALESCE(jsonb_agg(jsonb_build_object('activity_id',v.id,'title',v.title,'started_at',v.started_at,
+          'ended_at',v.ended_at,'reported_minutes',v.duration_minutes,'verified_minutes',v.verified_minutes,
+          'category',v.category,'participant_attested_at',v.participant_attested_at) ORDER BY v.started_at)
+          FILTER (WHERE v.id IS NOT NULL),'[]'::jsonb) AS activity_snapshot
+      FROM public.app_users u LEFT JOIN verified v ON true WHERE u.id=$1 GROUP BY u.id,u.display_name
     `, [params.participantId,monthStart])
     const row = aggregate.rows[0]
     if (!row) return reply.code(404).send({error:'participant not found'})
@@ -296,6 +303,122 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
     return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
   })
+})
+
+
+/* Member-facing API. Every query runs with transaction-local RLS identity. */
+app.get('/api/profile',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const [p,k,l,t]=await Promise.all([
+   c.query('SELECT biography,interests,skills_offered,profile_image_key,profile_visibility,updated_at FROM public.volunteer_profiles WHERE user_id=$1',[id]),
+   c.query('SELECT contact_email,contact_phone,contact_website FROM public.volunteer_contact_private WHERE user_id=$1',[id]),
+   c.query('SELECT COALESCE(sum(minutes),0)::integer AS qualifying_minutes FROM public.membership_qualifying_ledger WHERE user_id=$1',[id]),
+   c.query("SELECT minimum_collective_minutes FROM public.membership_policy_versions WHERE approved_at IS NOT NULL AND effective_from<=current_date ORDER BY effective_from DESC,version DESC LIMIT 1")
+  ])
+  return {profile:p.rows[0]??null,contact:k.rows[0]??null,qualifyingMinutes:l.rows[0]?.qualifying_minutes??0,membershipThresholdMinutes:t.rows[0]?.minimum_collective_minutes??null}
+ })
+})
+app.put('/api/profile',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
+ if((b.biography??'').length>3000||!['private','members','public'].includes(b.profile_visibility??'members')||
+   !Array.isArray(b.interests??[])||(b.interests??[]).length>40||!Array.isArray(b.skills_offered??[])||(b.skills_offered??[]).length>40||
+   (b.contact_email??'').length>254||(b.contact_phone??'').length>40||(b.contact_website??'').length>2048)
+  return reply.code(400).send({error:'invalid profile fields'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  await c.query(`INSERT INTO public.volunteer_profiles(user_id,biography,interests,skills_offered,profile_visibility,updated_at)
+   VALUES($1,$2,$3,$4,$5,now()) ON CONFLICT(user_id) DO UPDATE SET biography=EXCLUDED.biography,interests=EXCLUDED.interests,
+   skills_offered=EXCLUDED.skills_offered,profile_visibility=EXCLUDED.profile_visibility,updated_at=now()`,
+   [id,b.biography??null,b.interests??[],b.skills_offered??[],b.profile_visibility??'members'])
+  await c.query(`INSERT INTO public.volunteer_contact_private(user_id,contact_email,contact_phone,contact_website,updated_at)
+   VALUES($1,$2,$3,$4,now()) ON CONFLICT(user_id) DO UPDATE SET contact_email=EXCLUDED.contact_email,
+   contact_phone=EXCLUDED.contact_phone,contact_website=EXCLUDED.contact_website,updated_at=now()`,
+   [id,b.contact_email??null,b.contact_phone??null,b.contact_website??null])
+  return reply.code(204).send()
+ })
+})
+app.get('/api/activities',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query(`SELECT id,organization_id,category,title,description,location_label,started_at,ended_at,duration_minutes,
+   visibility,participant_attested_at,record_status,created_at,updated_at FROM public.activities
+   WHERE participant_id=$1 ORDER BY started_at DESC LIMIT 100`,[id]);return {activities:r.rows}
+ })
+})
+app.post('/api/activities',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
+ const cats=['mutual_aid','education','storytelling_culture','external_volunteering','community_action','collective_building','other']
+ const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??'')
+ if(!cats.includes(b.category??'')||!b.title?.trim()||b.title.trim().length>160||!b.description?.trim()||b.description.trim().length>5000||
+   !Number.isFinite(s)||!Number.isFinite(e)||e<=s||e-s>86400000||!['private','members','public'].includes(b.visibility??'private'))
+  return reply.code(400).send({error:'invalid activity fields'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
+   [id,b.organization_id??null,b.category,b.title.trim(),b.description.trim(),b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
+  return reply.code(201).send({activity:r.rows[0]})
+ })
+})
+app.post('/api/admin/activities/:activityId/verify',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const {activityId}=request.params as {activityId:string},b=request.body as {outcome?:string;verified_minutes?:number|null;note?:string|null}
+ const outcomes=['confirmed','partially_confirmed','unable_to_verify','disputed']
+ if(!/^[0-9a-f-]{36}$/i.test(activityId)||!outcomes.includes(b.outcome??'')||
+   (b.verified_minutes!=null&&(!Number.isInteger(b.verified_minutes)||b.verified_minutes<0||b.verified_minutes>1440))||(b.note??'').length>2000)
+  return reply.code(400).send({error:'invalid verification record'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id,roles)=>{
+  if(!roles.some(r=>['reviewer','manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  const a=await c.query<{participant_id:string;duration_minutes:number}>('SELECT participant_id,duration_minutes FROM public.activities WHERE id=$1',[activityId])
+  if(!a.rows[0])return reply.code(404).send({error:'activity not found'})
+  if(a.rows[0].participant_id===id)return reply.code(403).send({error:'self-verification is prohibited'})
+  const minutes=b.outcome==='confirmed'?(b.verified_minutes??a.rows[0].duration_minutes):b.outcome==='partially_confirmed'?(b.verified_minutes??0):0
+  if(minutes>a.rows[0].duration_minutes)return reply.code(400).send({error:'verified minutes exceed reported duration'})
+  const r=await c.query(`INSERT INTO public.activity_verifications(activity_id,verifier_id,outcome,verified_minutes,note)
+   VALUES($1,$2,$3,$4,$5) RETURNING id,activity_id,outcome,verified_minutes,note,created_at`,
+   [activityId,id,b.outcome,minutes,b.note??null]);return reply.code(201).send({verification:r.rows[0]})
+ })
+})
+app.post('/api/admin/membership-ledger',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {user_id?:string;minutes?:number;reason?:string;source_activity_id?:string|null;policy_version_id?:string|null}
+ if(!/^[0-9a-f-]{36}$/i.test(b.user_id??'')||!Number.isInteger(b.minutes)||b.minutes===0||Math.abs(b.minutes??0)>100000||
+   (b.reason??'').trim().length<5||(b.reason??'').length>2000)return reply.code(400).send({error:'invalid ledger entry'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,actor,roles)=>{
+  if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
+  if(b.source_activity_id){
+   const a=await c.query<{participant_id:string;duration_minutes:number}>('SELECT participant_id,duration_minutes FROM public.activities WHERE id=$1',[b.source_activity_id])
+   if(!a.rows[0]||a.rows[0].participant_id!==b.user_id||b.minutes>a.rows[0].duration_minutes)return reply.code(400).send({error:'source activity mismatch or excessive qualifying time'})
+   const v=await c.query("SELECT outcome,verified_minutes FROM public.activity_verifications WHERE activity_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[b.source_activity_id])
+   if(!v.rows[0]||!['confirmed','partially_confirmed'].includes(v.rows[0].outcome)||b.minutes>(v.rows[0].verified_minutes??0))
+    return reply.code(409).send({error:'qualifying time must be supported by the latest verification record'})
+  }
+  const r=await c.query(`INSERT INTO public.membership_qualifying_ledger(user_id,minutes,reason,source_activity_id,policy_version_id,entered_by)
+   VALUES($1,$2,$3,$4,$5,$6) RETURNING id,user_id,minutes,reason,source_activity_id,policy_version_id,entered_by,created_at`,
+   [b.user_id,b.minutes,b.reason!.trim(),b.source_activity_id??null,b.policy_version_id??null,actor])
+  return reply.code(201).send({ledgerEntry:r.rows[0]})
+ })
+})
+app.get('/api/forum/:postId/replies',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const {postId}=request.params as {postId:string};if(!/^[0-9a-f-]{36}$/i.test(postId))return reply.code(400).send({error:'invalid post id'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c)=>{
+  const r=await c.query("SELECT id,post_id,author_id,body,created_at,updated_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at LIMIT 200",[postId])
+  return {replies:r.rows}
+ })
+})
+app.post('/api/forum/:postId/replies',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const {postId}=request.params as {postId:string},b=request.body as {body?:string}
+ if(!/^[0-9a-f-]{36}$/i.test(postId)||(b.body??'').trim().length<1||(b.body??'').length>8000)return reply.code(400).send({error:'invalid reply'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query(`INSERT INTO public.forum_replies(post_id,author_id,body)
+   SELECT id,$2,$3 FROM public.forum_posts WHERE id=$1 AND status='published' RETURNING id,post_id,author_id,body,created_at`,
+   [postId,id,b.body!.trim()])
+  if(!r.rows[0])return reply.code(404).send({error:'post not found'})
+  return reply.code(201).send({reply:r.rows[0]})
+ })
 })
 
 declare module 'fastify' {
