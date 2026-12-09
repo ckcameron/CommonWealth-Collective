@@ -5,11 +5,13 @@ import { supabase } from './lib/supabase'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
 import { AnnouncementFeed, EventArchive } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
+import { People } from './People'
 
-type Page = 'home' | 'about' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum' | 'terms' | 'confirmation'
+type Page = 'home' | 'about' | 'people' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum' | 'terms' | 'confirmation'
 
 const nav: { id: Page; label: string }[] = [
   { id: 'about', label: 'ABOUT' },
+  { id: 'people', label: 'PEOPLE' },
   { id: 'terms', label: 'TERMS & PRIVACY' },
   { id: 'confirmation', label: 'VOLUNTEER CONFIRMATION' },
   { id: 'volunteer', label: 'GET INVOLVED' },
@@ -316,5 +318,5 @@ export default function App() {
     return () => subscription.unsubscribe()
   }, [])
   const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
+  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
 }
