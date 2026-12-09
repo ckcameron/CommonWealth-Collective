@@ -44,5 +44,5 @@ export function validateParticipantDeclaration(value: string): boolean {
 }
 
 export function sanitizeLogUrl(url: string): string {
-  return url.split('?')[0].split('#')[0]
+  return url.split(/[?#]/, 1)[0] ?? ''
 }
