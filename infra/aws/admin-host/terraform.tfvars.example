@@ -1,0 +1,61 @@
+project_name = "commonwealth"
+environment  = "production"
+region       = "us-west-2"
+secondary_region = "us-east-1"
+tertiary_region  = "us-east-2"
+
+# Supply values from infra/aws/network outputs.
+vpc_id                    = "vpc-REPLACE"
+private_admin_subnet_id   = "subnet-REPLACE"
+private_admin_subnet_cidr = "10.20.3.0/24" # Example only; use the selected subnet's actual CIDR.
+vpn_client_cidrs          = ["10.99.0.0/24"] # Example only; use the actual VPN client pool.
+vpc_endpoint_security_group_id = "sg-REPLACE"
+database_security_group_ids_by_region = {
+  primary   = "sg-REPLACE"
+  secondary = "sg-REPLACE"
+  tertiary  = "sg-REPLACE"
+}
+database_subnet_cidrs_by_region = {
+  primary   = ["10.20.2.0/24", "10.20.6.0/24"]
+  secondary = ["10.21.2.0/24", "10.21.6.0/24"]
+  tertiary  = ["10.22.2.0/24", "10.22.6.0/24"]
+}
+
+# Supply cluster_resource_ids_by_region from the Aurora Terraform output.
+cluster_resource_ids_by_region = {
+  primary   = "cluster-REPLACE"
+  secondary = "cluster-REPLACE"
+  tertiary  = "cluster-REPLACE"
+}
+global_cluster_identifier = "commonwealth-production-global"
+# Obtain the stable Global Database writer endpoint after Aurora provisioning.
+global_writer_endpoint = "REPLACE.global-xxxxxxxx.us-west-2.rds.amazonaws.com"
+
+# Cognito outputs from infra/aws/aurora-global.
+cognito_user_pool_id  = "us-west-2_REPLACE"
+cognito_app_client_id = "REPLACE"
+
+# Private DNS name must resolve inside the VPN-connected network and match the TLS certificate SAN.
+private_admin_hostname = "admin.internal.example.invalid"
+
+# AMI must meet the hardened AL2023 contract in README.md.
+ami_id       = "ami-REPLACE"
+instance_type = "t3.small"
+
+# Versioned, private S3 release artifact; no artifact bytes or secrets in Terraform.
+deployment_bundle_bucket = "REPLACE-private-deployments"
+deployment_bundle_key    = "commonwealth/admin/releases/REPLACE.tar.gz"
+
+# Raw PEM certificate chain and private key in separate Secrets Manager secrets.
+tls_certificate_secret_arn = "arn:aws:secretsmanager:us-west-2:REPLACE:secret:admin-cert-REPLACE"
+tls_private_key_secret_arn = "arn:aws:secretsmanager:us-west-2:REPLACE:secret:admin-key-REPLACE"
+
+# Customer-managed KMS keys. The relevant key policies must authorize the EC2 role and/or service principals.
+artifact_kms_key_arn = "arn:aws:kms:us-west-2:REPLACE:key/REPLACE"
+tls_kms_key_arn      = "arn:aws:kms:us-west-2:REPLACE:key/REPLACE"
+ebs_kms_key_arn      = "arn:aws:kms:us-west-2:REPLACE:key/REPLACE"
+logs_kms_key_arn     = "arn:aws:kms:us-west-2:REPLACE:key/REPLACE"
+
+database_name = "commonwealth"
+database_user = "cw_api"
+log_retention_days = 90

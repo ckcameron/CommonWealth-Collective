@@ -1,0 +1,17 @@
+availability_zones_by_region = {
+  primary   = ["us-west-2a", "us-west-2b"]
+  secondary = ["us-east-1a", "us-east-1b"]
+  tertiary  = ["us-east-2a", "us-east-2b"]
+}
+
+# Review these against all VPN, office, and connected-network ranges before apply.
+vpc_cidrs = {
+  primary   = "10.20.0.0/16"
+  secondary = "10.21.0.0/16"
+  tertiary  = "10.22.0.0/16"
+}
+
+# One NAT Gateway per AZ. NAT and interface endpoint hourly/data-processing
+# charges apply in each region; inspect the plan and cost estimate before apply.
+enable_nat_gateways  = true
+enable_vpc_endpoints = true
