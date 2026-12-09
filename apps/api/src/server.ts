@@ -359,14 +359,14 @@ app.post('/api/activities',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
  const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
  const cats=['mutual_aid','education','storytelling_culture','external_volunteering','community_action','collective_building','other']
- const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??'')
- if(!cats.includes(b.category??'')||!b.title?.trim()||b.title.trim().length>160||!b.description?.trim()||b.description.trim().length>5000||
+ const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??''),title=b.title?.trim()??'',description=b.description?.trim()??''
+ if(!cats.includes(b.category??'')||!title||title.length>160||!description||description.length>5000||
    !Number.isFinite(s)||!Number.isFinite(e)||e<=s||e-s>86400000||!['private','members','public'].includes(b.visibility??'private'))
   return reply.code(400).send({error:'invalid activity fields'})
  return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
   const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
-   [id,b.organization_id??null,b.category,b.title.trim(),b.description.trim(),b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
+   [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
   return reply.code(201).send({activity:r.rows[0]})
  })
 })
@@ -392,20 +392,21 @@ app.post('/api/admin/activities/:activityId/verify',async(request,reply)=>{
 app.post('/api/admin/membership-ledger',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
  const b=request.body as {user_id?:string;minutes?:number;reason?:string;source_activity_id?:string|null;policy_version_id?:string|null}
- if(!/^[0-9a-f-]{36}$/i.test(b.user_id??'')||!Number.isInteger(b.minutes)||b.minutes===0||Math.abs(b.minutes??0)>100000||
+ const requestedMinutes=b.minutes??0
+ if(!/^[0-9a-f-]{36}$/i.test(b.user_id??'')||!Number.isInteger(requestedMinutes)||requestedMinutes===0||Math.abs(requestedMinutes)>100000||
    (b.reason??'').trim().length<5||(b.reason??'').length>2000)return reply.code(400).send({error:'invalid ledger entry'})
  return withUserContext(u.cognitoSub,u.displayName,async(c,actor,roles)=>{
   if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
   if(b.source_activity_id){
    const a=await c.query<{participant_id:string;duration_minutes:number}>('SELECT participant_id,duration_minutes FROM public.activities WHERE id=$1',[b.source_activity_id])
-   if(!a.rows[0]||a.rows[0].participant_id!==b.user_id||b.minutes>a.rows[0].duration_minutes)return reply.code(400).send({error:'source activity mismatch or excessive qualifying time'})
+   if(!a.rows[0]||a.rows[0].participant_id!==b.user_id||requestedMinutes>a.rows[0].duration_minutes)return reply.code(400).send({error:'source activity mismatch or excessive qualifying time'})
    const v=await c.query("SELECT outcome,verified_minutes FROM public.activity_verifications WHERE activity_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[b.source_activity_id])
-   if(!v.rows[0]||!['confirmed','partially_confirmed'].includes(v.rows[0].outcome)||b.minutes>(v.rows[0].verified_minutes??0))
+   if(!v.rows[0]||!['confirmed','partially_confirmed'].includes(v.rows[0].outcome)||requestedMinutes>(v.rows[0].verified_minutes??0))
     return reply.code(409).send({error:'qualifying time must be supported by the latest verification record'})
   }
   const r=await c.query(`INSERT INTO public.membership_qualifying_ledger(user_id,minutes,reason,source_activity_id,policy_version_id,entered_by)
    VALUES($1,$2,$3,$4,$5,$6) RETURNING id,user_id,minutes,reason,source_activity_id,policy_version_id,entered_by,created_at`,
-   [b.user_id,b.minutes,b.reason!.trim(),b.source_activity_id??null,b.policy_version_id??null,actor])
+   [b.user_id,requestedMinutes,b.reason!.trim(),b.source_activity_id??null,b.policy_version_id??null,actor])
   return reply.code(201).send({ledgerEntry:r.rows[0]})
  })
 })
