@@ -1,12 +1,12 @@
 # Application data model
 
-This repository uses Supabase Auth and Supabase PostgreSQL as the intended identity and data services. Application profiles use the Supabase Auth UUID as their primary key; Credflare case identifiers are stored separately from profile data. Media is represented by opaque storage keys.
+Amazon Cognito authenticates accounts. Aurora PostgreSQL assigns internal UUIDs and stores the unique Cognito subject separately. Media uses opaque storage keys.
 
 ## Core records
 
 | Record | Purpose | Important boundary |
 | --- | --- | --- |
-| `app_users` | Local profile keyed by a Supabase Auth UUID | Store only the minimum profile data needed by the service. |
+| `app_users` | Internal UUID mapped to a unique Cognito subject | Only the API maps verified subjects. |
 | `activities` | Participant-reported contribution | The participant is the source of the attestation; a submitted record is not automatically verified. |
 | `activity_media` | Metadata for supporting files | Files are private by default; `storage_key` is never a public URL. |
 | `activity_verifications` | Separate organizational review | A verification is a separate record, not an edit to the participant's statement. |
@@ -27,14 +27,14 @@ This repository uses Supabase Auth and Supabase PostgreSQL as the intended ident
 
 ## Authorization requirements and production controls
 
-RLS policies are included in the Supabase migration, but they still require policy tests in the target project. Before production use:
+The [Aurora schema](../database/aurora/README.md) includes row-level security. Before production use:
 
-1. Require a valid Supabase Auth session for all member-specific routes; `app_users.id` references the trusted `auth.users.id`.
+1. Verify the Cognito access token for member-specific routes and map its subject to `app_users.cognito_sub`.
 2. Enforce participant ownership on activity reads, edits, submissions, and media access. Never rely on client-side filtering.
 3. Restrict verification creation to specifically authorized reviewers; prevent participants from verifying their own records.
 4. Restrict public/member media access through short-lived signed URLs issued only after authorization.
 5. Make monthly attestations and verification history append-only. Corrections should be represented by new records or a documented amendment, not silent overwrites.
-6. Enable and test Supabase Row Level Security on every exposed application table. Browser clients must use only the publishable key; never expose a Supabase secret/service-role key.
+6. Test row-level security on every application table as the non-owner API role. Keep database credentials out of the browser.
 7. Validate uploads by content signature, MIME type, size, and malware scanning; strip image metadata where appropriate.
 8. Define retention, deletion, legal hold, consent, accessibility, incident response, and data-export policies before collecting real member data.
 9. Avoid collecting precise home addresses, government identifiers, benefits case numbers, or unrelated sensitive details.
@@ -47,4 +47,4 @@ A certificate should identify its issuer, reporting period, itemized activities,
 
 ## Current implementation state
 
-Supabase Auth, RLS policies, and the Credflare Edge Function integration are defined in the Supabase migrations and function source. They are not yet deployed to a Supabase project. No member data is collected by this repository until the project is provisioned, migrations are applied, secrets are configured, and the reviewed services are deployed.
+The [identity guide](identity.md) describes local testing and remaining deployment checks. Credflare proofing remains disabled.

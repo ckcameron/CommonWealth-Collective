@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X, ShieldCheck, LogOut } from 'lucide-react'
-import { supabase } from './lib/supabase'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Login } from './lib/auth'
+import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
+import { Account } from './Account'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
 import { AnnouncementFeed, EventArchive } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
@@ -129,147 +129,6 @@ function Calendar() {
 }
 
 
-function Account({ session, authReady }: { session: Session | null; authReady: boolean }) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signup')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [verificationId, setVerificationId] = useState<string | null>(null)
-  const [verificationStatus, setVerificationStatus] = useState<string | null>(null)
-  const [verificationUrl, setVerificationUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!supabase || !session) return
-    let active = true
-    supabase.from('identity_verifications')
-      .select('id, status')
-      .eq('user_id', session.user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) setMessage('Could not load verification status.')
-        if (data) {
-          setVerificationId(data.id)
-          setVerificationStatus(data.status)
-        }
-      })
-    return () => { active = false }
-  }, [session])
-
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!supabase) return
-    setBusy(true)
-    setMessage('')
-    const result = mode === 'signup'
-      ? await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { display_name: displayName.trim() } },
-        })
-      : await supabase.auth.signInWithPassword({ email, password })
-    setBusy(false)
-    if (result.error) {
-      setMessage(result.error.message)
-      return
-    }
-    if (mode === 'signup' && !result.data.session) {
-      setMessage('Account created. Check your email for the confirmation link, then return here to sign in.')
-    } else {
-      setMessage('Signed in successfully.')
-    }
-  }
-
-  async function startVerification() {
-    if (!supabase) return
-    setBusy(true)
-    setMessage('')
-    const { data, error } = await supabase.functions.invoke('credflare-verification', {
-      body: { action: 'start' },
-    })
-    setBusy(false)
-    if (data?.verification_id && !data?.verification_url) {
-      setVerificationId(data.verification_id)
-      setVerificationStatus(data.status ?? null)
-    }
-    if (error || !data?.verification_id || !data?.verification_url) {
-      setMessage(data?.error ?? error?.message ?? 'Could not start identity verification.')
-      return
-    }
-    setVerificationId(data.verification_id)
-    setVerificationStatus(data.status)
-    setVerificationUrl(data.verification_url)
-    setMessage('Your private verification link is ready. Open it to continue with Credflare.')
-  }
-
-  async function refreshVerification() {
-    if (!supabase || !verificationId) return
-    setBusy(true)
-    const { data, error } = await supabase.functions.invoke('credflare-verification', {
-      body: { action: 'status', verification_id: verificationId },
-    })
-    setBusy(false)
-    if (error || !data?.status) {
-      setMessage(data?.error ?? error?.message ?? 'Could not refresh verification status.')
-      return
-    }
-    setVerificationStatus(data.status)
-    setMessage('Verification status refreshed.')
-  }
-
-  async function signOut() {
-    if (!supabase) return
-    await supabase.auth.signOut()
-    setVerificationId(null)
-    setVerificationStatus(null)
-    setVerificationUrl(null)
-    setMessage('You have signed out.')
-  }
-
-  return <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS">
-    {!supabase ? <section className="account-panel"><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Supabase project settings have not been added to this deployment. No account data is being collected by this page.</p></section>
-      : !authReady ? <section className="account-panel"><p>Loading account session…</p></section>
-      : !session ? <section className="account-panel">
-        <Eyebrow>{mode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</Eyebrow>
-        <h2>{mode === 'signup' ? 'START HERE.' : 'SIGN IN.'}</h2>
-        <form className="account-form" onSubmit={submitAuth}>
-          {mode === 'signup' && <label>DISPLAY NAME<input required maxLength={120} autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>}
-          <label>EMAIL<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-          <label>PASSWORD<input type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
-          <button className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : mode === 'signup' ? 'CREATE ACCOUNT' : 'SIGN IN'} <ArrowUpRight size={16}/></button>
-        </form>
-        <button className="account-switch" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setMessage('') }}>
-          {mode === 'signup' ? 'Already have an account? Sign in.' : 'Need an account? Create one.'}
-        </button>
-        {message && <p className="account-message" role="status">{message}</p>}
-      </section>
-      : <section className="account-panel">
-        <Eyebrow>AUTHENTICATED ACCOUNT</Eyebrow>
-        <h2>YOU'RE IN.</h2>
-        <p>Signed in as <strong>{session.user.email}</strong>.</p>
-        <div className="verification-card">
-          <ShieldCheck size={28}/>
-          <div><b>IDENTITY VERIFICATION</b><p>{verificationStatus ? `Current case status: ${verificationStatus.replace('_', ' ')}.` : 'No identity verification case has been started.'}</p>
-            <small>Credflare identity verification is separate from account login. A completed case records an approval; it does not automatically grant membership or access to restricted functions.</small>
-          </div>
-        </div>
-        <div className="account-actions">
-          {!verificationId || verificationStatus === 'rejected' || verificationStatus === 'expired'
-            ? <button className="account-submit" disabled={busy} onClick={startVerification}>START VERIFICATION <ArrowUpRight size={16}/></button>
-            : <button className="account-submit" disabled={busy} onClick={refreshVerification}>REFRESH STATUS <ArrowUpRight size={16}/></button>}
-          {verificationUrl && <a className="verification-link" href={verificationUrl} target="_blank" rel="noreferrer">CONTINUE WITH CREDflare <ArrowUpRight size={15}/></a>}
-          <button className="account-switch" onClick={signOut}><LogOut size={15}/> SIGN OUT</button>
-        </div>
-        {message && <p className="account-message" role="status">{message}</p>}
-      </section>}
-  </PageShell>
-}
-
-
 function ConfirmationSection({title,children}:{title:string;children:ReactNode}) { return <section className="legal-section"><h2>{title}</h2>{children}</section> }
 
 function VolunteerConfirmation() {
@@ -310,20 +169,19 @@ function PageShell({ children, number, title, kicker }: { children: ReactNode; n
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
-  const [session, setSession] = useState<Session | null>(null)
-  const [authReady, setAuthReady] = useState(false)
+  const [login, setLogin] = useState<Login | null>(null)
+  const session = login?.session ?? null
   useEffect(() => {
-    if (!supabase) { setAuthReady(true); return }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setAuthReady(true)
-    })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setAuthReady(true)
-    })
-    return () => subscription.unsubscribe()
-  }, [])
+    if (!login) return
+    const expire = () => setLogin(current => current === login ? null : current)
+    const checkExpiry = () => { if (Date.now() >= login.expiresAt) expire() }
+    const timer = window.setTimeout(expire, Math.max(0, login.expiresAt - Date.now()))
+    document.addEventListener('visibilitychange', checkExpiry)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', checkExpiry)
+    }
+  }, [login])
   const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
+  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
 }
