@@ -2,7 +2,7 @@
 
 ## Approved database direction: Amazon Aurora PostgreSQL
 
-The database decision is made: **Aurora PostgreSQL is the system of record; Supabase Postgres is being retired.** The migration is staged. The Terraform database tier and an Aurora-native schema/authz baseline are committed, but the frontend still uses the former Supabase client until the Cognito/API cutover is completed. Do not deploy this branch as production or collect member data during the transition.
+**Aurora PostgreSQL is the system of record.** The public app uses the API for data access. Do not collect member data until staging tests and privacy review are complete.
 
 ### Database topology
 
@@ -17,13 +17,13 @@ Aurora Global Database has one primary writer region and up to ten read-only sec
 
 ### Identity and API boundary
 
-- Amazon Cognito replaces Supabase Auth. The Terraform stack provisions a Cognito user pool with mandatory software-token MFA (authenticator app), verified email, and a public web app client.
+- Amazon Cognito handles authentication. The Terraform stack defines a user pool with mandatory software-token MFA, verified email and a public web app client.
 - Passkeys/WebAuthn are a follow-on enhancement; do not claim they are active in this build.
 - Credflare remains the identity-proofing workflow only. It is not the login provider, MFA factor, or role-grant mechanism.
-- Browser code must not connect directly to Aurora. A private application API validates Cognito JWT issuer, signature, audience, expiry, MFA context, and role before database access.
+- The API verifies Cognito access tokens and derives roles from the database. MFA enforcement depends on the user pool. Browser clients receive no database credentials.
 - The API foundation maps Cognito subject to an internal app_users UUID and sets transaction-local database context. It discovers the current Aurora writer Region dynamically, signs IAM database tokens for that Region, and connects through the stable global writer endpoint. The ECS task role policy covers rds-db:connect for all three regional cluster resource IDs and rds:DescribeGlobalClusters. Aurora RLS is defense in depth; the cw_api database role is not a table owner and must not have BYPASSRLS.
 - Role assignment is privileged and audited. Members cannot grant roles to themselves. Directors are read-only; the manager receives operational administration.
-- The current React frontend still calls the Supabase client. The Cognito-backed Fastify API now includes member profile/contact, activity submission/attestation, reviewer verification, qualifying-ledger, membership policy/application, forum reply/moderation, event/announcement, meeting-note/conference, ticket, admin review/directory, and certification-metadata routes. The Cognito frontend migration and full private-admin UI integration must precede production cutover.
+- The React frontend uses Cognito and same-origin API calls. See the [API feature contract](api-feature-contract.md).
 
 ## Application deployment topology
 
@@ -65,7 +65,7 @@ Committed:
 Not yet implemented or deployed:
 - No AWS account resources have been provisioned. Terraform consumes pre-existing VPC subnets, security groups, and KMS keys; it does not create them.
 - No ECS services, public ALB/WAF, private admin service/VPN, S3 media buckets, backup vault, twice-daily backup orchestration, or five-year Glacier archive lifecycle has been deployed.
-- The API feature routes are implemented as a code foundation but are not yet integration-tested against Aurora. ECS task deployment, Cognito frontend integration, replacement of direct Supabase data access, media pipeline, and full private-admin UI coverage remain incomplete.
+- Live Aurora and Cognito integration tests, ECS deployment, the media pipeline and full private-admin UI coverage remain incomplete.
 - SQL migrations and RLS policies have not been applied or tested against Aurora.
 - Credflare Sandbox has not been tested end-to-end.
 - No post-quantum end-to-end path is currently deployed.

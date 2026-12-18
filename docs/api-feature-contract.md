@@ -1,6 +1,9 @@
 # API feature contract and database migration order
 
-The Fastify service validates Cognito access tokens before all non-health routes. Each request is mapped to an internal user and runs in a transaction with transaction-local `app.cognito_sub`, `app.user_id`, and role context. Aurora RLS remains an independent authorization boundary.
+The API verifies Cognito access tokens on protected routes. Authenticated operations use transaction-local identity and database-derived roles. Only health checks and the two read-only public feeds below are anonymous.
+
+- `GET /api/public/announcements` returns the five most recent published notices inside their publication windows.
+- `GET /api/public/events` returns upcoming or ongoing published public events and a separate completed public archive.
 
 ## Member routes
 
@@ -12,6 +15,9 @@ The Fastify service validates Cognito access tokens before all non-health routes
 | POST | `/api/activities/:activityId/attest` | Submit the exact participant declaration |
 | GET | `/api/membership/policy` | Active approved policy, qualifying balance, latest application |
 | POST | `/api/membership/applications` | Submit only when the currently approved ledger threshold is met |
+| GET | `/api/organizations` | Active organizations and the caller's own links |
+| PUT | `/api/organizations/:id` | Add a private volunteer association idempotently |
+| GET / POST | `/api/forum` | Members can read published posts and start discussions in unlocked categories |
 | GET / POST | `/api/forum/:postId/replies` | Read and create member replies |
 | GET | `/api/events` | Authenticated published/completed event feed |
 
@@ -40,18 +46,8 @@ The signature asset is not in the repository. Certificate issuance therefore rem
 
 ## Migration order
 
-Apply with the dedicated migration principal, not the runtime API role:
-
-1. `000_roles.sql`
-2. `001_schema.sql`
-3. `003_cognito_identity_mapping.sql`
-4. `004_policy_and_audit_hardening.sql`
-5. `005_operations_and_certification.sql`
-6. `006_collaboration_authorization.sql`
-7. `007_operational_audit_coverage.sql`
-
-The repository's previous `002_policy_and_audit.sql` reference is not present in the current branch. Verify the actual migration inventory before applying to any database; do not assume the numbered list above substitutes for a production migration ledger. Run migrations against an empty disposable Aurora-compatible PostgreSQL environment first, then run RLS role/ownership tests before any production application.
+Follow the [Aurora bootstrap order and role requirements](../database/aurora/README.md), including both 005 scripts. Always verify against a fresh, disposable database before applying changes to an existing system.
 
 ## Known gaps
 
-These routes are a backend implementation foundation, not a production-ready complete system. The public React app still uses Supabase Auth and direct Supabase queries. The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, Credflare API port, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.
+The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, Credflare API port, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.
