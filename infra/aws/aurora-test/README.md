@@ -30,6 +30,7 @@ From the repository root:
 ```sh
 cfn-lint --format json --regions us-west-2 --template infra/aws/aurora-test/template.json
 cfn-guard validate --rules infra/aws/aurora-test/security.guard --data infra/aws/aurora-test/template.json --output-format json
+python infra/aws/aurora-test/test_security.py -v
 ```
 
 The pinned cfn-lint 1.64.0 registry omits Aurora PostgreSQL 16.16 although
