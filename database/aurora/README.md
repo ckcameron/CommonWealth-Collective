@@ -2,7 +2,7 @@
 
 ## Fresh database
 
-Apply all nine scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
+Apply all ten scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
 
 1. `000_roles.sql` creates the `cw_api` login and grants the RDS IAM role.
 2. `001_schema.sql` creates application tables, helper functions, baseline row-level security (RLS), and grants.
@@ -41,9 +41,10 @@ for file in [0-9]*.sql; do
   psql -X -v ON_ERROR_STOP=1 -f "$file"
 done
 psql -X -v ON_ERROR_STOP=1 -f tests/workspace.sql
+psql -X -v ON_ERROR_STOP=1 -f tests/governance.sql
 ```
 
-The test switches to `cw_api` for application queries and rolls back its fixtures. It covers anonymous reads, subject mapping, profile and contact isolation, organization links, activity attestation, verified totals, forum access, and identity cleanup after rollback. It does not exercise AWS IAM authentication, Cognito, or regional failover.
+Both tests switch to `cw_api` for application queries and roll back their fixtures. The workspace test covers anonymous reads, subject mapping, profile and contact isolation, organization links, activity attestation, verified totals, forum access, and identity cleanup after rollback. The governance test adds member isolation, director read-only access to other volunteers' records, manager profile/contact changes, independent verification, qualifying-hours ledger entries and audit coverage. Both are also executed against PGlite in the API integration test. They do not exercise live AWS IAM authentication, Cognito, or regional failover.
 
 ## Required tests before production
 
