@@ -39,3 +39,26 @@ API denies /api/admin, independently of nginx. Production deployment requires
 a separately secured private administrative host, full TLS, global Aurora,
 secondary regional services, approved DNS, audit logging, and Credflare
 integration.
+
+## Runtime preview (not production)
+`runtime.json` is a separate change set that incurs recurring NAT, ALB and
+Fargate charges. It consumes test database networking parameters, the two
+scanned image digests, and the foundation's Cognito IDs. It creates a separate
+NAT subnet and two private runtime subnets, never modifies the existing DB
+route tables, and allows PostgreSQL from the task security group only.
+CloudFront VPC origin terminates HTTPS at the public edge and connects
+via the private ALB. The private origin hop is HTTP in this synthetic-data
+preview; production must use a verified HTTPS origin certificate.
+
+Before executing any runtime change set run the release gate:
+    python infra/aws/application-test/check_release.py --account ACCOUNT_ID --tag test-RELEASE_HASH
+
+The gate rejects incomplete and high/critical image scans. Deploy immutable
+digests, not mutable base tags. The first build with nginx:1.28-alpine and
+node:22-alpine failed ECR's security gate; never deploy those images. Replace
+the base images, rebuild and rescan, and assess any remaining findings.
+After launch check HTTPS, the public announcements, events and directory
+responses, readiness, 404 on administrative routes (even authenticated),
+401 on other protected routes, and database network isolation. Narrow the
+ALB ingress from the AWS CloudFront prefix list to the CloudFront-managed
+private-origin security group after creation. Do not expose admin endpoints.
