@@ -10,17 +10,17 @@ terraform {
 
 provider "aws" {
   allowed_account_ids = [var.aws_account_id]
-  region = var.region
+  region              = var.region
 }
 
 provider "aws" {
   allowed_account_ids = [var.aws_account_id]
-  alias  = "secondary"
-  region = var.secondary_region
+  alias               = "secondary"
+  region              = var.secondary_region
 }
 
 provider "aws" {
   allowed_account_ids = [var.aws_account_id]
-  alias  = "tertiary"
-  region = var.tertiary_region
+  alias               = "tertiary"
+  region              = var.tertiary_region
 }
