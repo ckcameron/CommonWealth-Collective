@@ -7,3 +7,14 @@ dist/
 
 *.tsbuildinfo
 coverage/
+
+# Terraform working data and deployment state can contain secrets.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+.terraform.tfstate.lock.info
+__pycache__/
+*.pyc
