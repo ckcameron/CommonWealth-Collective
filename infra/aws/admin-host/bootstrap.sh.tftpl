@@ -28,6 +28,7 @@ cat > /etc/commonwealth/api.env <<'ENVVARS'
 NODE_ENV=production
 PORT=8080
 HOST=127.0.0.1
+API_SURFACE=private
 APP_ORIGINS=https://${private_admin_hostname}
 COGNITO_USER_POOL_ID=${cognito_user_pool_id}
 COGNITO_APP_CLIENT_ID=${cognito_app_client_id}

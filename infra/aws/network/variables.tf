@@ -77,3 +77,12 @@ locals {
     DataClass   = "Sensitive"
   }
 }
+
+variable "aws_account_id" {
+  description = "Explicitly verified target AWS account ID. All regional providers reject other accounts."
+  type        = string
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "Supply the 12-digit target AWS account ID."
+  }
+}

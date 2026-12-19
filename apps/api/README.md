@@ -26,6 +26,7 @@ This is the server-side boundary between Cognito, the React application, and Aur
 - DATABASE_AUTH_MODE=iam (default)
 - DATABASE_POOL_MAX (default 12)
 - PORT (default 8080)
+- API_SURFACE=private only on the isolated admin host; unset on public services (administrative routes return 404).
 
 For local-only development, DATABASE_AUTH_MODE=password and DATABASE_PASSWORD may be used with a dedicated non-production database role. Do not use the cluster master user for the application.
 

@@ -39,9 +39,9 @@ resource "aws_cognito_user_pool_client" "public_app" {
   enable_token_revocation       = true
   prevent_user_existence_errors = "ENABLED"
   explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
-  access_token_validity         = 60
-  id_token_validity             = 60
-  refresh_token_validity        = 30
+  access_token_validity         = 15
+  id_token_validity             = 15
+  refresh_token_validity        = 1
   token_validity_units {
     access_token  = "minutes"
     id_token      = "minutes"

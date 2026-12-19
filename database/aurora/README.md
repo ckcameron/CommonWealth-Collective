@@ -13,6 +13,7 @@ Apply all nine scripts in filename order to a new Aurora PostgreSQL database. Us
 7. `005_operations_and_certification.sql` makes certificates immutable and updates monthly reporting to use the latest verification. Both files numbered 005 are required, in this order.
 8. `006_collaboration_authorization.sql` adds collaboration and moderation policies.
 9. `007_operational_audit_coverage.sql` extends operational audit coverage.
+10. `008_public_client_integrity.sql` allows volunteer community discussions while preserving membership-only governance and enforces completed-activity affirmation.
 
 ## Request identity
 

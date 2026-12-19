@@ -3,7 +3,7 @@ import type { Login } from './lib/auth'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
 import { Account } from './Account'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
-import { AnnouncementFeed, EventArchive } from './PublicUpdates'
+import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
 import { People } from './People'
 
@@ -60,7 +60,9 @@ function Home({ go }: { go: (p: Page) => void }) {
       <div className="hero-side">LOS ANGELES · EVERYWHERE<br />EST. BY THE PEOPLE</div>
       <div className="hero-index">01 / 05</div>
     </section>
-    <AnnouncementFeed />\n    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
+    <AnnouncementFeed />
+    <UpcomingEvents />
+    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
     <section className="intro section-pad">
       <div className="section-label">01 — THE BIG IDEA</div>
       <div className="intro-copy"><Eyebrow>NOT A CHARITY. A COLLECTIVE.</Eyebrow><h2>WE ALL HAVE<br />SOMETHING TO<br /><span>BRING TO THE TABLE.</span></h2><p className="lead">CommonWealth Collective cultivates the shared wealth of our communities: knowledge, experience, relationships, skills, culture, and collective capacity.</p><p>Through storytelling, public education, civic participation, mutual aid, and organized community service, we create ways for people to contribute their abilities and experiences toward a more equitable and resilient society.</p><button className="text-link" onClick={() => go('about')}>GET TO KNOW US <ArrowUpRight size={17} /></button></div>
@@ -107,7 +109,8 @@ function Volunteer() {
     <div className="prose-grid"><div><h2>THERE ARE A THOUSAND WAYS TO SHOW UP.</h2></div><div><p>Give an hour. Teach something you know. Help a neighbor. Tell a story. Lend a hand to an organization doing work you believe in. Contribution is bigger than a job title or a donation.</p><p>We are building a community activity system where participants can record what they did, when and where they did it, how much time they contributed, and whether they are comfortable sharing photos or other supporting media.</p></div></div>
     <div className="activity-list"><div className="activity-head"><span>WAYS TO CONTRIBUTE</span><span>EVERY SKILL COUNTS</span></div>{[['01','MUTUAL AID','Help a neighbor, share resources, or organize practical support.'],['02','TEACH & LEARN','Lead a workshop, tutor, host a discussion, or share a skill.'],['03','STORY & CULTURE','Record community histories, tell stories, make art, or organize a performance.'],['04','VOLUNTEER','Contribute time to a community organization or local project.'],['05','BUILD THE COLLECTIVE','Help organize, maintain, promote, and strengthen CommonWealth Collective.']].map(([n,t,d])=><div className="activity-row" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p><ArrowUpRight /></div>)}</div>
     <section className="recording"><div><Eyebrow>MAKE YOUR WORK VISIBLE</Eyebrow><h2>YOUR TIME<br />COUNTS.</h2><p>Our planned contribution log will let participants record activities, dates, duration, categories, descriptions, and locations. You will be able to choose whether media is private or shared. Monthly summaries will itemize recorded activity and include a participant attestation.</p><p>Work that directly builds the Collective will be separately identified for internal membership purposes and will also appear in the overall contribution total.</p></div><aside><Clock3 size={27}/><b>HONEST RECORDS.<br />CLEAR CATEGORIES.</b><p>Participants attest to the time they personally contributed. Organizational confirmation will be limited to activities the Collective can reasonably verify.</p><span>MEMBERSHIP THRESHOLDS AND THE MEMBER PORTAL ARE IN DEVELOPMENT.</span></aside></section>
-    <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. The public opportunity directory is being developed.</p><span>OPPORTUNITY DIRECTORY — COMING SOON</span></div>
+    <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. Browse active community organizations and contact them directly for current opportunities.</p></div>
+    <OrganizationDirectory />
     <p className="disclaimer">Activity records describe contributions reported by participants and, where applicable, confirmed by the organization. They are not a guarantee that any government agency, benefits program, employer, or third party will accept an activity or hour for a particular purpose.</p>
   </PageShell>
 }

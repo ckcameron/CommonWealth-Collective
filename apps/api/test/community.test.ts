@@ -41,9 +41,12 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
   const volunteer = { authorization: 'Bearer volunteer' }
 
   await t.test('anonymous reads are limited to published public feeds', async () => {
-    for (const url of ['/api/admin/example','/api/profile','/api/forum','/api/activities','/api/organizations']) {
+    for (const url of ['/api/profile','/api/forum','/api/activities','/api/organizations']) {
       assert.equal((await app.inject({ url })).statusCode, 401)
     }
+    assert.equal((await app.inject({ url:'/api/admin/example',headers:member })).statusCode,404)
+    assert.equal((await app.inject({ url:'/api/admin/example' })).statusCode,404)
+    assert.deepEqual((await app.inject({url:'/api/public/organizations'})).json().organizations.map((o:{name:string})=>o.name),['Garden'])
     const { upcoming, past } = (await app.inject({ url: '/api/public/events' })).json()
     assert.deepEqual(upcoming.map(e => e.title), ['publicpublished'])
     assert.deepEqual(past.map(e => e.title), ['publiccompleted'])
@@ -77,16 +80,25 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     assert.equal((await list(volunteer))[0].linked, false)
   })
 
-  await t.test('membership required for reading and posting', async () => {
+  await t.test('volunteer community forums and members-only governance are isolated', async () => {
     const url = '/api/forum'
-    const forum = async headers => app.inject({ url, headers })
-    assert.equal((await forum(volunteer)).statusCode, 403)
-    const category_id = (await forum(member)).json().categories[0].id
-    const payload = { category_id, title: 'Question', body: 'When is the event?' }
-    const post = async headers => app.inject({ method: 'POST', url, headers, payload })
-    assert.equal((await post(volunteer)).statusCode, 403)
-    assert.equal((await post(member)).statusCode, 201)
-    assert.equal((await forum(member)).json().posts[0].title, 'Question')
+    const forum = async (headers:typeof member) => (await app.inject({ url, headers })).json()
+    const general=(await forum(volunteer)).categories
+    assert.deepEqual(general.map((c:{name:string})=>c.name),['Events','Help needed','Skills offered'])
+    const governance=(await forum(member)).categories.find((c:{name:string})=>c.name==='Collective structure & bylaws').id
+    const create=async(headers:typeof member,category_id:string)=>app.inject({method:'POST',url,headers,payload:{category_id,title:'Question',body:'Community discussion'}})
+    assert.equal((await create(volunteer,governance)).statusCode,404)
+    const privatePost=await create(member,governance)
+    assert.equal(privatePost.statusCode,201,privatePost.body)
+    const publicPost=await create(volunteer,general[0].id)
+    assert.equal(publicPost.statusCode,201,publicPost.body)
+    const privateId=privatePost.json().post.id, publicId=publicPost.json().post.id
+    assert.equal((await forum(volunteer)).posts.some((p:{id:string})=>p.id===privateId),false)
+    assert.equal((await app.inject({url:url+'/'+privateId+'/replies',headers:volunteer})).statusCode,404)
+    assert.equal((await app.inject({method:'POST',url:url+'/'+privateId+'/replies',headers:volunteer,payload:{body:'test'}})).statusCode,404)
+    const reply=await app.inject({method:'POST',url:url+'/'+publicId+'/replies',headers:member,payload:{body:'A reply'}})
+    assert.equal(reply.statusCode,201,reply.body)
+    assert.equal((await app.inject({url:url+'/'+publicId+'/replies',headers:volunteer})).json().replies[0].body,'A reply')
   })
 
   await t.test('only the participant may attest a completed draft, once', async () => {

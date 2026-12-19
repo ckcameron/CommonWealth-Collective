@@ -9,18 +9,21 @@ declare module 'fastify' {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const publicReads = new Set(['/health/live', '/health/ready', '/api/public/events', '/api/public/announcements'])
+const publicReads = new Set(['/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations'])
 
 export function registerCommunity(
   app: FastifyInstance,
   pool: Pool,
   verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>,
+  privateSurface = false,
 ) {
   // Match the registered route, never a prefix of an untrusted URL.
   app.addHook('preHandler', async (request, reply) => {
+    const route = request.routeOptions.url ?? ''
+    reply.header('Cache-Control', 'no-store')
+    if (!privateSurface && (route === '/api/admin' || route.startsWith('/api/admin/'))) return reply.code(404).send({error:'not found'})
     if ((request.method === 'GET' || request.method === 'HEAD') &&
         publicReads.has(request.routeOptions.url ?? '')) return
-    reply.header('Cache-Control', 'no-store')
     try {
       const claims = await verifyAccessToken(request.headers.authorization)
       request.user = { cognitoSub: claims.sub, displayName: 'New member' }
@@ -47,6 +50,11 @@ export function registerCommunity(
         AND status='completed' ORDER BY starts_at DESC,id LIMIT 100`),
     ])
     return { upcoming: upcoming.rows, past: past.rows }
+  })
+
+  app.get('/api/public/organizations', async () => {
+    const result = await pool.query('SELECT id,name,description,website_url FROM public.organizations WHERE is_active ORDER BY name,id LIMIT 250')
+    return { organizations: result.rows }
   })
 
   app.get('/api/organizations', async request => {
@@ -79,13 +87,12 @@ export function registerCommunity(
 
   app.get('/api/forum', async (request, reply) => {
     const user = request.user!
-    const forum = await withUserContext(user.cognitoSub, user.displayName, async (client, _id, roles) => {
-      if (!roles.includes('member')) return null
+    const forum = await withUserContext(user.cognitoSub, user.displayName, async (client) => {
       const categories = await client.query(`
         SELECT id,name,description FROM public.forum_categories WHERE NOT is_locked ORDER BY sort_order,id`)
       const posts = await client.query(`
         SELECT id,title,body,created_at,category_id FROM public.forum_posts
-        WHERE status='published' ORDER BY created_at DESC,id LIMIT 50`)
+        WHERE status='published' AND EXISTS (SELECT 1 FROM public.forum_categories c WHERE c.id=category_id) ORDER BY created_at DESC,id LIMIT 50`)
       return { categories: categories.rows, posts: posts.rows }
     })
     return forum ?? reply.code(403).send({ error: 'Membership required.' })
@@ -100,15 +107,37 @@ export function registerCommunity(
     }
     const user = request.user!
     const result = await withUserContext(user.cognitoSub, user.displayName, async (client, id, roles) => {
-      if (!roles.includes('member')) return null
       return client.query(`
         INSERT INTO public.forum_posts(category_id,author_id,title,body)
-        SELECT id,$2,$3,$4 FROM public.forum_categories WHERE id=$1 AND NOT is_locked
-        RETURNING id`, [category_id, id, title.trim(), body.trim()])
+        SELECT id,$2,$3,$4 FROM public.forum_categories WHERE id=$1 AND NOT is_locked AND ($5::boolean OR slug IN ('events','help-needed','skills-offered'))
+        RETURNING id`, [category_id, id, title.trim(), body.trim(), roles.includes('member')])
     })
     if (!result) return reply.code(403).send({ error: 'Membership required.' })
     if (!result.rows.length) return reply.code(404).send({ error: 'Topic unavailable.' })
     return reply.code(201).send({ post: result.rows[0] })
+  })
+
+  app.get<{Params:{postId:string}}>('/api/forum/:postId/replies', async (request,reply)=>{
+    const postId=request.params.postId, user=request.user!
+    if(!uuid.test(postId))return reply.code(400).send({error:'invalid post id'})
+    return withUserContext(user.cognitoSub,user.displayName,async c=>{
+      const parent=await c.query("SELECT id FROM public.forum_posts WHERE id=$1 AND status='published' AND EXISTS(SELECT 1 FROM public.forum_categories fc WHERE fc.id=category_id)",[postId])
+      if(!parent.rowCount)return reply.code(404).send({error:'post unavailable'})
+      const r=await c.query("SELECT id,body,created_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at,id LIMIT 200",[postId])
+      return {replies:r.rows}
+    })
+  })
+  app.post<{Params:{postId:string};Body:{body?:unknown}}>('/api/forum/:postId/replies',async(request,reply)=>{
+    const postId=request.params.postId,user=request.user!,body=request.body?.body
+    if(!uuid.test(postId)||typeof body!=='string'||!body.trim()||body.length>8000)return reply.code(400).send({error:'invalid reply'})
+    return withUserContext(user.cognitoSub,user.displayName,async(c,id,roles)=>{
+      const r=await c.query(`INSERT INTO public.forum_replies(post_id,author_id,body)
+        SELECT p.id,$2,$3 FROM public.forum_posts p JOIN public.forum_categories fc ON fc.id=p.category_id
+        WHERE p.id=$1 AND p.status='published' AND NOT fc.is_locked AND ($4::boolean OR fc.slug IN ('events','help-needed','skills-offered'))
+        RETURNING id,body,created_at`,[postId,id,body.trim(),roles.includes('member')])
+      if(!r.rowCount)return reply.code(404).send({error:'post unavailable'})
+      return reply.code(201).send({reply:r.rows[0]})
+    })
   })
 
   async function withUserContext<T>(cognitoSub: string, displayName: string, work: (client: PoolClient, userId: string, roles: string[]) => Promise<T>): Promise<T> {
@@ -201,7 +230,7 @@ export function registerCommunity(
    const b=request.body as {biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
    if(!b || typeof b !== 'object' || Array.isArray(b) ||
      [b.biography,b.contact_email,b.contact_phone,b.contact_website].some(v=>v!=null && typeof v!=='string') ||
-     (b.biography??'').length>3000||!['private','members','public'].includes(b.profile_visibility??'members')||
+     (b.biography??'').length>3000||!['private','members','public'].includes(b.profile_visibility??'private')||
      !Array.isArray(b.interests??[])||(b.interests??[]).length>40||!Array.isArray(b.skills_offered??[])||(b.skills_offered??[]).length>40||
      [...(b.interests??[]),...(b.skills_offered??[])].some(value=>typeof value!=='string')||
      (b.contact_email??'').length>254||(b.contact_phone??'').length>40||(b.contact_website??'').length>2048)
@@ -210,7 +239,7 @@ export function registerCommunity(
     await c.query(`INSERT INTO public.volunteer_profiles(user_id,biography,interests,skills_offered,profile_visibility,updated_at)
      VALUES($1,$2,$3,$4,$5,now()) ON CONFLICT(user_id) DO UPDATE SET biography=EXCLUDED.biography,interests=EXCLUDED.interests,
      skills_offered=EXCLUDED.skills_offered,profile_visibility=EXCLUDED.profile_visibility,updated_at=now()`,
-     [id,b.biography??null,b.interests??[],b.skills_offered??[],b.profile_visibility??'members'])
+     [id,b.biography??null,b.interests??[],b.skills_offered??[],b.profile_visibility??'private'])
     await c.query(`INSERT INTO public.volunteer_contact_private(user_id,contact_email,contact_phone,contact_website,updated_at)
      VALUES($1,$2,$3,$4,now()) ON CONFLICT(user_id) DO UPDATE SET contact_email=EXCLUDED.contact_email,
      contact_phone=EXCLUDED.contact_phone,contact_website=EXCLUDED.contact_website,updated_at=now()`,

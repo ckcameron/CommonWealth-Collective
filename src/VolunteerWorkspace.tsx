@@ -140,7 +140,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
         <label>BIOGRAPHY<textarea name="biography" maxLength={3000} defaultValue={profile?.biography ?? ''}/></label>
         <label>INTERESTS (comma separated)<input name="interests" defaultValue={profile?.interests.join(', ')}/></label>
         <label>SKILLS OFFERED (comma separated)<input name="skills_offered" defaultValue={profile?.skills_offered.join(', ')}/></label>
-        <label>PROFILE VISIBILITY<select name="profile_visibility" defaultValue={profile?.profile_visibility ?? 'members'}>
+        <label>PROFILE VISIBILITY<select name="profile_visibility" defaultValue={profile?.profile_visibility ?? 'private'}>
           <option value="private">Private</option><option value="members">Members</option><option value="public">Public</option>
         </select></label>
         <h3>OPTIONAL CONTACT INFORMATION</h3>
@@ -269,10 +269,10 @@ function Contributions({ session }: { session: Session }) {
 
 export function CommunityForum({ session }: { session: Session | null }) {
   return <WorkspaceShell title="THE COMMON ROOM">
-    <p className="workspace-intro">Member discussions about events, collective structure and bylaws, organizational development, mutual aid, help needed, and skills offered.</p>
+    <p className="workspace-intro">Volunteers can discuss events, help needed, and skills offered. Formal members also have access to collective governance and organizational development.</p>
     {session
       ? <Forum key={session.sub} session={session}/>
-      : <p>Sign in to participate in member discussions.</p>}
+      : <p>Sign in to participate in community discussions.</p>}
   </WorkspaceShell>
 }
 
@@ -307,8 +307,21 @@ function Forum({ session }: { session: Session }) {
       {data?.posts.map(post => <article className="workspace-card" key={post.id}>
         <div className="workspace-heading"><MessageSquare/><span>{data.categories.find(topic => topic.id === post.category_id)?.name ?? 'DISCUSSION'}</span></div>
         <h2>{post.title}</h2><p>{post.body}</p>
-        <small>{new Date(post.created_at).toLocaleString()}</small>
+        <small>{new Date(post.created_at).toLocaleString()}</small><ForumReplies session={session} postId={post.id}/>
       </article>)}
     </div>
   </>
+}
+
+function ForumReplies({session,postId}:{session:Session;postId:string}){
+ const [open,setOpen]=useState(false)
+ return <>{open?<ReplyThread session={session} postId={postId}/>:<button type="button" onClick={()=>setOpen(true)}>VIEW REPLIES</button>}</>
+}
+function ReplyThread({session,postId}:{session:Session;postId:string}){
+ const path='/api/forum/'+encodeURIComponent(postId)+'/replies'
+ const {data,status,reload}=useResource<{replies:{id:string;body:string;created_at:string}[]}>(session,path)
+ const submit=useSubmission(async(fields,form)=>{
+  await api(session,path,'POST',{body:field(fields,'reply')});form.reset();reload();return 'Reply posted.'
+ })
+ return <div>{status}{data?.replies.map(r=><div key={r.id}><p>{r.body}</p><small>{new Date(r.created_at).toLocaleString()}</small></div>)}<form className="workspace-form" onSubmit={submit.submit}><label>REPLY<textarea name="reply" required maxLength={8000}/></label><button className="account-submit" disabled={submit.busy}>POST REPLY</button>{submit.status}</form></div>
 }

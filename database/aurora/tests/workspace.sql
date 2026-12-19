@@ -92,7 +92,7 @@ BEGIN
   ASSERT NOT EXISTS (SELECT FROM public.volunteer_contact_private);
   ASSERT NOT EXISTS (SELECT FROM public.volunteer_organizations);
   ASSERT NOT EXISTS (SELECT FROM public.activities);
-  ASSERT NOT EXISTS (SELECT FROM public.forum_posts);
+  ASSERT (SELECT count(*)=1 FROM public.forum_posts), 'signed-in volunteers may see community events';
   UPDATE public.volunteer_contact_private SET contact_phone='forbidden';
   ASSERT NOT FOUND, 'cross-user contact update';
   BEGIN

@@ -42,7 +42,7 @@ app.get('/health/ready', async (_request, reply) => {
   }
 })
 
-const withUserContext = registerCommunity(app, pool, verifyAccessToken)
+const withUserContext = registerCommunity(app, pool, verifyAccessToken, process.env.API_SURFACE === 'private')
 
 app.get('/api/me', async (request, reply) => {
   const user = request.user
@@ -286,28 +286,6 @@ app.post('/api/admin/membership-ledger',async(request,reply)=>{
   return reply.code(201).send({ledgerEntry:r.rows[0]})
  })
 })
-app.get('/api/forum/:postId/replies',async(request,reply)=>{
- const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
- const {postId}=request.params as {postId:string};if(!/^[0-9a-f-]{36}$/i.test(postId))return reply.code(400).send({error:'invalid post id'})
- return withUserContext(u.cognitoSub,u.displayName,async(c)=>{
-  const r=await c.query("SELECT id,post_id,author_id,body,created_at,updated_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at LIMIT 200",[postId])
-  return {replies:r.rows}
- })
-})
-app.post('/api/forum/:postId/replies',async(request,reply)=>{
- const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
- const {postId}=request.params as {postId:string},b=request.body as {body?:string}
- if(!/^[0-9a-f-]{36}$/i.test(postId)||(b.body??'').trim().length<1||(b.body??'').length>8000)return reply.code(400).send({error:'invalid reply'})
- return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-  const r=await c.query(`INSERT INTO public.forum_replies(post_id,author_id,body)
-   SELECT id,$2,$3 FROM public.forum_posts WHERE id=$1 AND status='published' RETURNING id,post_id,author_id,body,created_at`,
-   [postId,id,b.body!.trim()])
-  if(!r.rows[0])return reply.code(404).send({error:'post not found'})
-  return reply.code(201).send({reply:r.rows[0]})
- })
-})
-
-
 /* Governance, event publishing and moderation workflows. */
 app.get('/api/membership/policy',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})

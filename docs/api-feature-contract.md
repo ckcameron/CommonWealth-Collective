@@ -1,9 +1,11 @@
 # API feature contract and database migration order
 
-The API verifies Cognito access tokens on protected routes. Authenticated operations use transaction-local identity and database-derived roles. Only health checks and the two read-only public feeds below are anonymous.
+The API verifies Cognito access tokens on protected routes. Authenticated operations use transaction-local identity and database-derived roles. Only health checks and the three read-only public feeds below are anonymous.
 
 - `GET /api/public/announcements` returns the five most recent published notices inside their publication windows.
 - `GET /api/public/events` returns upcoming or ongoing published public events and a separate completed public archive.
+
+- `GET /api/public/organizations` returns active directory entries without volunteer links or contact records.
 
 ## Member routes
 
@@ -17,11 +19,13 @@ The API verifies Cognito access tokens on protected routes. Authenticated operat
 | POST | `/api/membership/applications` | Submit only when the currently approved ledger threshold is met |
 | GET | `/api/organizations` | Active organizations and the caller's own links |
 | PUT | `/api/organizations/:id` | Add a private volunteer association idempotently |
-| GET / POST | `/api/forum` | Members can read published posts and start discussions in unlocked categories |
-| GET / POST | `/api/forum/:postId/replies` | Read and create member replies |
+| GET / POST | `/api/forum` | Authenticated volunteers can discuss events, help needed, and skills offered; formal membership is required for governance/development categories |
+| GET / POST | `/api/forum/:postId/replies` | Read and create replies to visible threads; locked categories reject new replies |
 | GET | `/api/events` | Authenticated published/completed event feed |
 
 ## Reviewer and manager routes
+
+The default API surface and public Nginx return 404 for administrative routes. Only the isolated admin host sets `API_SURFACE=private`; role checks and network restrictions still apply.
 
 | Method | Path | Purpose |
 |---|---|---|
