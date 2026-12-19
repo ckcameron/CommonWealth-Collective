@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { Session } from './lib/auth'
 import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
-import { supabase } from './lib/supabase'
+import { api, participantDeclaration } from './lib/api'
 
 type Profile = {
   biography: string | null
@@ -12,68 +12,16 @@ type Profile = {
 }
 type Activity = { id: string; title: string; category: string; started_at: string; duration_minutes: number; record_status: string }
 
-function MfaGate({session,children}:{session:Session|null;children:ReactNode}){
- const [ready,setReady]=useState(false)
- const [unlocked,setUnlocked]=useState(false)
- const [factorId,setFactorId]=useState('')
- const [qr,setQr]=useState('')
- const [code,setCode]=useState('')
- const [mode,setMode]=useState<'enroll'|'challenge'>('enroll')
- const [busy,setBusy]=useState(false)
- const [message,setMessage]=useState('')
- useEffect(()=>{
-  let active=true
-  async function prepare(){
-   if(!supabase||!session){setReady(true);return}
-   const assurance=await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-   if(!active)return
-   if(assurance.data?.currentLevel==='aal2'){setUnlocked(true);setReady(true);return}
-   const factors=await supabase.auth.mfa.listFactors()
-   if(!active)return
-   const verified=factors.data?.all?.find(f=>f.factor_type==='totp'&&f.status==='verified')
-   if(verified){setFactorId(verified.id);setMode('challenge');setReady(true);return}
-   const stale=factors.data?.all?.filter(f=>f.factor_type==='totp'&&f.status!=='verified')??[]
-   for(const factor of stale)await supabase.auth.mfa.unenroll({factorId:factor.id})
-   const enrolled=await supabase.auth.mfa.enroll({factorType:'totp',friendlyName:'CommonWealth Collective authenticator'})
-   if(!active)return
-   if(enrolled.error){setMessage(enrolled.error.message)}else{setFactorId(enrolled.data.id);setQr(enrolled.data.totp.qr_code);setMode('enroll')}
-   setReady(true)
-  }
-  void prepare()
-  return()=>{active=false}
- },[session?.user.id])
- async function verify(){
-  if(!supabase||!factorId||code.trim().length<6)return
-  setBusy(true);setMessage('')
-  const challenge=await supabase.auth.mfa.challenge({factorId})
-  if(challenge.error){setMessage(challenge.error.message);setBusy(false);return}
-  const result=await supabase.auth.mfa.verify({factorId,challengeId:challenge.data.id,code:code.trim()})
-  setBusy(false)
-  if(result.error){setMessage(result.error.message);return}
-  setUnlocked(true);setQr('');setMessage('Authenticator verified. Your session is now at AAL2.')
-  await supabase.auth.refreshSession()
- }
- if(!session)return <>{children}</>
- if(!ready)return <WorkspaceShell title="SECURE SIGN-IN"><p>Checking your authentication assurance…</p></WorkspaceShell>
- if(unlocked)return <>{children}</>
- return <WorkspaceShell title="TWO-FACTOR ACCESS">
-  <section className="workspace-card mfa-panel">
-   <h2>{mode==='enroll'?'SET UP AN AUTHENTICATOR':'VERIFY YOUR AUTHENTICATOR'}</h2>
-   <p>{mode==='enroll'?'Scan this QR code with an authenticator app, then enter the six-digit code.':'Enter the current six-digit code from your authenticator app to continue.'}</p>
-   {qr&&<img className="mfa-qr" src={qr} alt="Authenticator enrollment QR code"/>}
-   <form className="workspace-form" onSubmit={e=>{e.preventDefault();void verify()}}>
-    <label>AUTHENTICATOR CODE<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,8}" maxLength={8} required value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,''))}/></label>
-    <button className="account-submit" disabled={busy||code.trim().length<6}>{busy?'VERIFYING…':'VERIFY & CONTINUE'}</button>
-   </form>
-   {message&&<p className="account-message" role="alert">{message}</p>}
-  </section>
- </WorkspaceShell>
+type Organization = { id: string; name: string; description?: string; website_url?: string }
+type Contact = { contact_email: string | null; contact_phone: string | null; contact_website: string | null }
+type ProfileResponse = { profile: Profile | null; contact: Contact | null; qualifyingMinutes: number; membershipThresholdMinutes: number | null }
+export function VolunteerProfile({ session }: { session: Session | null }) {
+  if (!session) return <WorkspaceShell title="YOUR PROFILE"><p>Sign in to view your volunteer profile.</p></WorkspaceShell>
+  return <VolunteerProfileContent key={session.accessToken} session={session}/>
 }
 
-export function VolunteerProfile({session}:{session:Session|null}){return <MfaGate session={session}><VolunteerProfileContent session={session}/></MfaGate>}
-
-function VolunteerProfileContent({ session }: { session: Session | null }) {
-  const [profile,setProfile]=useState<Profile>({biography:'',interests:[],skills_offered:[],profile_image_key:null,profile_visibility:'members'})
+function VolunteerProfileContent({ session }: { session: Session }) {
+  const [profile,setProfile]=useState<Profile>({biography:'',interests:[],skills_offered:[],profile_image_key:null,profile_visibility:'private'})
   const [contact,setContact]=useState({contact_email:'',contact_phone:'',contact_website:''})
   const [activities,setActivities]=useState<Activity[]>([])
   const [qualifyingMinutes,setQualifyingMinutes]=useState(0)
@@ -86,64 +34,64 @@ function VolunteerProfileContent({ session }: { session: Session | null }) {
   const [attested,setAttested]=useState(false)
   const [organizationId,setOrganizationId]=useState('')
 
+  const [application,setApplication]=useState('')
+  const [latestApplication,setLatestApplication]=useState<string|null>(null)
+  const [loaded,setLoaded]=useState(false)
+  const [displayName,setDisplayName]=useState('Volunteer')
   async function load(){
-    if(!supabase||!session)return
-    const [p,c,a,l,policy,o,links]=await Promise.all([
-      supabase.from('volunteer_profiles').select('*').eq('user_id',session.user.id).maybeSingle(),
-      supabase.from('volunteer_contact_private').select('*').eq('user_id',session.user.id).maybeSingle(),
-      supabase.from('activities').select('id,title,category,started_at,duration_minutes,record_status').eq('participant_id',session.user.id).order('started_at',{ascending:false}).limit(30),
-      supabase.from('membership_qualifying_ledger').select('minutes').eq('user_id',session.user.id),
-      supabase.from('membership_policy_versions').select('minimum_collective_minutes').not('approved_at','is',null).lte('effective_from',new Date().toISOString().slice(0,10)).order('effective_from',{ascending:false}).limit(1).maybeSingle(),
-      supabase.from('organizations').select('id,name').eq('is_active',true).order('name'),
-      supabase.from('volunteer_organizations').select('organization_id').eq('user_id',session.user.id),
-    ])
-    if(p.data)setProfile({...profile,...p.data})
-    if(c.data)setContact({...contact,...c.data})
-    if(a.data)setActivities(a.data as Activity[])
-    if(l.data)setQualifyingMinutes(l.data.reduce((sum,row)=>sum+row.minutes,0))
-    if(policy.data?.minimum_collective_minutes!==null&&policy.data?.minimum_collective_minutes!==undefined)setThreshold(policy.data.minimum_collective_minutes)
-    if(o.data)setOrgs(o.data)
-    if(links.data?.length){setOrganizationId(links.data[0].organization_id);setLinkedOrgs((o.data??[]).filter(org=>links.data.some(link=>link.organization_id===org.id)))}
+    try {
+      const [p,a,o,m,me]=await Promise.all([
+        api<ProfileResponse>('/api/profile',session),
+        api<{activities:Activity[]}>('/api/activities',session),
+        api<{organizations:Organization[]; linkedOrganizations:Organization[]}>('/api/organizations',session),
+        api<{latestApplication:{status:string}|null}>('/api/membership/policy',session),
+        api<{profile:{display_name:string}}>('/api/me',session),
+      ])
+      if(p.profile)setProfile(p.profile)
+      setContact({contact_email:p.contact?.contact_email??'',contact_phone:p.contact?.contact_phone??'',contact_website:p.contact?.contact_website??''})
+      setActivities(a.activities);setQualifyingMinutes(p.qualifyingMinutes);setThreshold(p.membershipThresholdMinutes)
+      setOrgs(o.organizations);setLinkedOrgs(o.linkedOrganizations);setLatestApplication(m.latestApplication?.status??null)
+      setDisplayName(me.profile.display_name);setLoaded(true)
+    } catch(e){setMessage(e instanceof Error?e.message:'Could not load profile.')}
   }
-  useEffect(()=>{void load()},[session?.user.id])
-
+  useEffect(()=>{void load()},[session])
   async function saveProfile(e:FormEvent){
-    e.preventDefault();if(!supabase||!session)return
-    setBusy(true);setMessage('')
-    const {error:pError}=await supabase.from('volunteer_profiles').upsert({
-      user_id:session.user.id,...profile,
-      interests:profile.interests,
-      skills_offered:profile.skills_offered,
-      updated_at:new Date().toISOString(),
-    })
-    const {error:cError}=await supabase.from('volunteer_contact_private').upsert({
-      user_id:session.user.id,...contact,updated_at:new Date().toISOString(),
-    })
-    setBusy(false);setMessage(pError?.message??cError?.message??'Profile saved.')
+    e.preventDefault();setBusy(true);setMessage('')
+    try { await api('/api/profile',session,{method:'PUT',body:JSON.stringify({...profile,...contact})});setMessage('Profile saved.') }
+    catch(e){setMessage(e instanceof Error?e.message:'Could not save profile.')}finally{setBusy(false)}
   }
   async function logActivity(e:FormEvent){
-    e.preventDefault();if(!supabase||!session)return
-    setBusy(true);setMessage('')
-    const {error}=await supabase.from('activities').insert({
-      participant_id:session.user.id,title:activity.title,description:activity.description,
-      category:activity.category,started_at:new Date(activity.started_at).toISOString(),
-      ended_at:new Date(activity.ended_at).toISOString(),location_label:activity.location_label||null,
-      record_status:'submitted',participant_attested_at:attested?new Date().toISOString():null,visibility:'private',
-    })
-    setBusy(false);if(error)setMessage(error.message);else{setMessage('Activity submitted for your attestation/review workflow.');setActivity({title:'',description:'',category:'community_action',started_at:'',ended_at:'',location_label:''});setAttested(false);void load()}
+    e.preventDefault();setBusy(true);setMessage('')
+    try{
+      await api('/api/activities',session,{method:'POST',body:JSON.stringify({...activity,
+        started_at:new Date(activity.started_at).toISOString(),ended_at:new Date(activity.ended_at).toISOString(),
+        location_label:activity.location_label||null,organization_id:organizationId||null,
+        visibility:'private',declaration:attested?participantDeclaration:undefined})})
+      setMessage(attested?'Activity affirmed and submitted for independent review.':'Activity saved as a draft; it does not count as verified hours.')
+      setActivity({title:'',description:'',category:'community_action',started_at:'',ended_at:'',location_label:''});setAttested(false);await load()
+    }catch(e){setMessage(e instanceof Error?e.message:'Could not record activity.')}finally{setBusy(false)}
+  }
+  async function attestDraft(id:string){
+    if(!attested){setMessage('Read and affirm the declaration before submitting a draft.');return}
+    setBusy(true);try{await api('/api/activities/'+encodeURIComponent(id)+'/attest',session,{method:'POST',body:JSON.stringify({declaration:participantDeclaration})});setAttested(false);setMessage('Activity submitted for independent review.');await load()}
+    catch(e){setMessage(e instanceof Error?e.message:'Could not submit activity.')}finally{setBusy(false)}
   }
   async function addOrganization(e:FormEvent){
-    e.preventDefault();if(!supabase||!session||!organizationId)return
-    const {error}=await supabase.from('volunteer_organizations').upsert({user_id:session.user.id,organization_id:organizationId,relationship:'volunteer',public_listing:true})
-    setMessage(error?.message??'Organization added to your profile.');if(!error)void load()
+    e.preventDefault();if(!organizationId)return
+    setBusy(true);try{await api('/api/organizations',session,{method:'POST',body:JSON.stringify({organizationId})});setMessage('Organization added privately.');setOrganizationId('');await load()}
+    catch(e){setMessage(e instanceof Error?e.message:'Could not add organization.')}finally{setBusy(false)}
   }
-  if(!session)return <WorkspaceShell title="YOUR PROFILE"><p>Sign in to view your volunteer profile.</p></WorkspaceShell>
-  const progress=threshold&&threshold>0?Math.min(100,qualifyingMinutes/threshold*100):0
+  async function apply(e:FormEvent){
+    e.preventDefault();setBusy(true);try{await api('/api/membership/applications',session,{method:'POST',body:JSON.stringify({statement:application})});setMessage('Membership application submitted.');setApplication('');await load()}
+    catch(e){setMessage(e instanceof Error?e.message:'Could not apply.')}finally{setBusy(false)}
+  }
+  if(!loaded)return <WorkspaceShell title="YOUR PROFILE"><p role="status">{message||'Loading your profile…'}</p><button onClick={()=>void load()}>RETRY</button></WorkspaceShell>
+  const progress=threshold&&threshold>0?Math.max(0,Math.min(100,qualifyingMinutes/threshold*100)):0
   return <WorkspaceShell title="YOUR PROFILE">
     <div className="workspace-grid">
       <section className="workspace-card profile-card">
         <div className="avatar-placeholder"><UserRound size={48}/><span>PROFILE IMAGE</span></div>
-        <h2>{session.user.email}</h2>
+        <h2>{displayName}</h2>
         <p className="muted">Your profile photo will appear here when private image storage and upload controls are enabled.</p>
         <form onSubmit={saveProfile} className="workspace-form">
           <label>BIOGRAPHY<textarea maxLength={3000} value={profile.biography??''} onChange={e=>setProfile({...profile,biography:e.target.value})}/></label>
@@ -156,12 +104,13 @@ function VolunteerProfileContent({ session }: { session: Session | null }) {
           <label>WEBSITE<input type="url" value={contact.contact_website} onChange={e=>setContact({...contact,contact_website:e.target.value})}/></label>
           <button className="account-submit" disabled={busy}>SAVE PROFILE <ArrowUpRight size={15}/></button>
         </form>
-        <div className="linked-orgs"><h3>ORGANIZATIONS</h3>{linkedOrgs.length?linkedOrgs.map(o=><span key={o.id}>{o.name}</span>):<p>No organizations listed yet.</p>}</div>\n        <form className="workspace-inline" onSubmit={addOrganization}><label>ORGANIZATION YOU VOLUNTEER WITH<select value={organizationId} onChange={e=>setOrganizationId(e.target.value)}><option value="">Select an organization</option>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button className="account-submit" disabled={!organizationId}>ADD</button></form>
+        <div className="linked-orgs"><h3>ORGANIZATIONS</h3>{linkedOrgs.length?linkedOrgs.map(o=><span key={o.id}>{o.name}</span>):<p>No organizations listed yet.</p>}</div>
+        <form className="workspace-inline" onSubmit={addOrganization}><label>ORGANIZATION YOU VOLUNTEER WITH<select value={organizationId} onChange={e=>setOrganizationId(e.target.value)}><option value="">Select an organization</option>{orgs.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label><button className="account-submit" disabled={!organizationId}>ADD</button></form>
       </section>
       <div className="workspace-stack">
         <section className="workspace-card"><div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>
           {threshold===null?<p>A qualifying-hours threshold has not yet been formally adopted and published. Your reviewed ledger balance is {Math.floor(qualifyingMinutes/60)}h {qualifyingMinutes%60}m.</p>:<><div className="progress-track"><span style={{width:progress+'%'}}/></div><p><strong>{(qualifyingMinutes/60).toFixed(1)} hours</strong> of {(threshold/60).toFixed(1)} hours · {progress.toFixed(0)}%</p></>}
-          <small>Only manager-entered qualifying ledger adjustments count here. Participant-reported activity is shown separately and is not automatically qualifying time.</small>
+          <small>Only manager-entered qualifying ledger adjustments count here. Participant-reported activity is shown separately and is not automatically qualifying time.</small>{latestApplication&&<p>Application status: {latestApplication.replaceAll("_"," ")}</p>}{threshold!==null&&qualifyingMinutes>=threshold&&!["submitted","under_review","approved"].includes(latestApplication??"")&&<form onSubmit={apply} className="workspace-form"><label>MEMBERSHIP APPLICATION<textarea required minLength={10} maxLength={5000} value={application} onChange={e=>setApplication(e.target.value)}/></label><button disabled={busy} className="account-submit">APPLY FOR MEMBERSHIP</button></form>}
         </section>
         <section className="workspace-card"><div className="workspace-heading"><CalendarDays/><h2>SCHEDULE / LOG CONTRIBUTION</h2></div>
           <form onSubmit={logActivity} className="workspace-form">
@@ -171,46 +120,60 @@ function VolunteerProfileContent({ session }: { session: Session | null }) {
             <label>START<input required type="datetime-local" value={activity.started_at} onChange={e=>setActivity({...activity,started_at:e.target.value})}/></label>
             <label>END<input required type="datetime-local" value={activity.ended_at} onChange={e=>setActivity({...activity,ended_at:e.target.value})}/></label>
             <label>LOCATION<input value={activity.location_label} onChange={e=>setActivity({...activity,location_label:e.target.value})}/></label>
-            <button className="account-submit" disabled={busy}>SUBMIT ACTIVITY <ArrowUpRight size={15}/></button>
+            <label><input type="checkbox" checked={attested} onChange={e=>setAttested(e.target.checked)}/> {participantDeclaration}</label><button className="account-submit" disabled={busy}>{attested?"AFFIRM AND SUBMIT":"SAVE DRAFT"} <ArrowUpRight size={15}/></button>
           </form>
         </section>
-        <section className="workspace-card"><h2>RECENT CONTRIBUTIONS</h2>{activities.length===0?<p>No activities recorded yet.</p>:activities.map(a=><div className="activity-summary" key={a.id}><b>{a.title}</b><span>{new Date(a.started_at).toLocaleDateString()} · {Math.floor(a.duration_minutes/60)}h {a.duration_minutes%60}m · {a.record_status}</span></div>)}</section>
+        <section className="workspace-card"><h2>RECENT CONTRIBUTIONS</h2>{activities.length===0?<p>No activities recorded yet.</p>:activities.map(a=><div className="activity-summary" key={a.id}><b>{a.title}</b><span>{new Date(a.started_at).toLocaleDateString()} · {Math.floor(a.duration_minutes/60)}h {a.duration_minutes%60}m · {a.record_status}</span>{a.record_status==="draft"&&<button type="button" disabled={busy||!attested} onClick={()=>void attestDraft(a.id)}>AFFIRM AND SUBMIT THIS DRAFT</button>}</div>)}</section>
       </div>
     </div>
     {message&&<p className="account-message" role="status">{message}</p>}
   </WorkspaceShell>
 }
 
-export function CommunityForum({session}:{session:Session|null}){return <MfaGate session={session}><CommunityForumContent session={session}/></MfaGate>}
-
-function CommunityForumContent({session}:{session:Session|null}){
+export function CommunityForum({session}:{session:Session|null}){
+ if(!session)return <WorkspaceShell title="THE COMMON ROOM"><p>Sign in to participate in community discussions.</p></WorkspaceShell>
+ return <CommunityForumContent key={session.accessToken} session={session}/>
+}
+type Post = {id:string;title:string;body:string;created_at:string;category_id:string}
+type Reply = {id:string;body:string;created_at:string}
+function CommunityForumContent({session}:{session:Session}){
  const [categories,setCategories]=useState<{id:string;name:string;description:string}[]>([])
- const [posts,setPosts]=useState<{id:string;title:string;body:string;created_at:string;category_id:string}[]>([])
+ const [posts,setPosts]=useState<Post[]>([])
  const [category,setCategory]=useState('')
  const [title,setTitle]=useState('')
  const [body,setBody]=useState('')
  const [message,setMessage]=useState('')
+ const [busy,setBusy]=useState(false)
+ const [open,setOpen]=useState<string|null>(null)
+ const [replies,setReplies]=useState<Reply[]>([])
+ const [reply,setReply]=useState('')
  async function load(){
-  if(!supabase)return
-  const [c,p]=await Promise.all([supabase.from('forum_categories').select('id,name,description').order('sort_order'),supabase.from('forum_posts').select('id,title,body,created_at,category_id').eq('status','published').order('created_at',{ascending:false}).limit(50)])
-  if(c.data){setCategories(c.data);if(!category&&c.data[0])setCategory(c.data[0].id)}
-  if(p.data)setPosts(p.data)
+  try{const data=await api<{categories:typeof categories;posts:Post[]}>('/api/forum',session);setCategories(data.categories);setPosts(data.posts);setCategory(old=>old||data.categories[0]?.id||'')}
+  catch(e){setMessage(e instanceof Error?e.message:'Could not load discussions.')}
  }
- useEffect(()=>{void load()},[session?.user.id])
+ useEffect(()=>{void load()},[session])
  async function publish(e:FormEvent){
-  e.preventDefault();if(!supabase||!session)return
-  const {error}=await supabase.from('forum_posts').insert({author_id:session.user.id,category_id:category,title,body})
-  setMessage(error?.message??'Discussion posted.')
-  if(!error){setTitle('');setBody('');void load()}
+  e.preventDefault();setBusy(true)
+  try{await api('/api/forum',session,{method:'POST',body:JSON.stringify({category_id:category,title,body})});setMessage('Discussion posted.');setTitle('');setBody('');await load()}
+  catch(e){setMessage(e instanceof Error?e.message:'Could not publish discussion.')}finally{setBusy(false)}
+ }
+ async function openThread(id:string){
+  setOpen(null);setReplies([]);setReply('')
+  try{const data=await api<{replies:Reply[]}>('/api/forum/'+encodeURIComponent(id)+'/replies',session);setReplies(data.replies);setOpen(id)}
+  catch(e){setMessage(e instanceof Error?e.message:'Could not load replies.')}
+ }
+ async function publishReply(e:FormEvent,id:string){
+  e.preventDefault();setBusy(true)
+  try{await api('/api/forum/'+encodeURIComponent(id)+'/replies',session,{method:'POST',body:JSON.stringify({body:reply})});await openThread(id)}
+  catch(e){setMessage(e instanceof Error?e.message:'Could not publish reply.')}finally{setBusy(false)}
  }
  return <WorkspaceShell title="THE COMMON ROOM">
-  <p className="workspace-intro">Member discussions about events, collective structure and bylaws, organizational development, mutual aid, help needed, and skills offered.</p>
-  {!session?<p>Sign in to participate in member discussions.</p>:<form className="workspace-card workspace-form" onSubmit={publish}><h2>START A DISCUSSION</h2><label>TOPIC<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>TITLE<input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>MESSAGE<textarea required maxLength={12000} value={body} onChange={e=>setBody(e.target.value)}/></label><button className="account-submit">POST <ArrowUpRight size={15}/></button></form>}
-  {message&&<p className="account-message">{message}</p>}
-  <div className="forum-list">{posts.map(p=><article className="workspace-card" key={p.id}><div className="workspace-heading"><MessageSquare/><span>{categories.find(c=>c.id===p.category_id)?.name??'DISCUSSION'}</span></div><h2>{p.title}</h2><p>{p.body}</p><small>{new Date(p.created_at).toLocaleString()}</small></article>)}</div>
+  <p className="workspace-intro">Volunteers can discuss events, help needed, and skills offered. Formal members also have access to governance and organizational-development discussions.</p>
+  {categories.length>0&&<form className="workspace-card workspace-form" onSubmit={publish}><h2>START A DISCUSSION</h2><label>TOPIC<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>TITLE<input required maxLength={180} value={title} onChange={e=>setTitle(e.target.value)}/></label><label>MESSAGE<textarea required maxLength={12000} value={body} onChange={e=>setBody(e.target.value)}/></label><button disabled={busy} className="account-submit">POST <ArrowUpRight size={15}/></button></form>}
+  {message&&<p className="account-message" role="status">{message}</p>}
+  <div className="forum-list">{posts.map(p=><article className="workspace-card" key={p.id}><div className="workspace-heading"><MessageSquare/><span>{categories.find(c=>c.id===p.category_id)?.name??'DISCUSSION'}</span></div><h2>{p.title}</h2><p>{p.body}</p><small>{new Date(p.created_at).toLocaleString()}</small><button type="button" onClick={()=>void openThread(p.id)}>VIEW REPLIES</button>{open===p.id&&<><div>{replies.map(r=><div key={r.id}><p>{r.body}</p><small>{new Date(r.created_at).toLocaleString()}</small></div>)}</div><form className="workspace-form" onSubmit={e=>void publishReply(e,p.id)}><label>REPLY<textarea required maxLength={8000} value={reply} onChange={e=>setReply(e.target.value)}/></label><button disabled={busy}>POST REPLY</button></form></>}</article>)}</div>
  </WorkspaceShell>
 }
-
 function WorkspaceShell({children,title}:{children:ReactNode;title:string}){
  return <main className="workspace-page"><div className="workspace-title"><span>COMMONWEALTH COLLECTIVE / MEMBER SPACE</span><h1>{title}<i>.</i></h1></div>{children}</main>
 }

@@ -39,9 +39,15 @@ resource "aws_cognito_user_pool_client" "public_app" {
   enable_token_revocation       = true
   prevent_user_existence_errors = "ENABLED"
   explicit_auth_flows           = ["ALLOW_USER_SRP_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
-  access_token_validity         = 60
-  id_token_validity             = 60
-  refresh_token_validity        = 30
+  allowed_oauth_flows_user_pool_client = true
+  allowed_oauth_flows                 = ["code"]
+  allowed_oauth_scopes                = ["openid"]
+  supported_identity_providers        = ["COGNITO"]
+  callback_urls                       = var.cognito_callback_urls
+  logout_urls                         = var.cognito_callback_urls
+  access_token_validity         = 15
+  id_token_validity             = 15
+  refresh_token_validity        = 1
   token_validity_units {
     access_token  = "minutes"
     id_token      = "minutes"
@@ -57,4 +63,15 @@ output "cognito_user_pool_client_id" {
 }
 output "cognito_issuer" {
   value = "https://cognito-idp.${var.primary_region}.amazonaws.com/${aws_cognito_user_pool.members.id}"
+}
+
+
+# Managed login domain; the prefix must be globally unique within the region.
+resource "aws_cognito_user_pool_domain" "public" {
+  domain       = var.cognito_domain_prefix
+  user_pool_id = aws_cognito_user_pool.members.id
+}
+
+output "cognito_domain" {
+  value = "https://${aws_cognito_user_pool_domain.public.domain}.auth.${var.primary_region}.amazoncognito.com"
 }

@@ -3,7 +3,7 @@
 Responsive public-facing community site and volunteer/community data foundation.
 
 ## Front end
-- React 18, TypeScript, Vite, Lucide icons.
+- React, TypeScript, Vite, Lucide icons.
 - Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
 - The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: admin@commonwealthcollective.la; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.la.
 - Punk/zine-inspired visual system.
@@ -34,10 +34,12 @@ Amazon Cognito replaces Supabase Auth. Credflare remains identity proofing only.
 - Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
 
 ## Deployment status
-Not deployed. The React frontend still uses Supabase Auth and direct Supabase queries. A Cognito-authenticated Fastify API now includes profile/contact management, activity submission and attestation, reviewer verification, manager-only qualifying-ledger entries, membership policy/application workflows, member forum replies, moderation, events, announcements, meeting notes, conference scheduling, ticket tracking, member/review queues, and certification issuance gated on a configured signature asset. The React frontend still needs to be migrated from Supabase to Cognito and these API routes. The Aurora Terraform stack consumes pre-existing VPC subnets, security groups, and KMS keys and has not been planned/applied against an AWS account. Aurora SQL has not been applied or tested. No ECS services, ALBs, VPN, S3 buckets, backup vault, Glacier archive, or regional app deployments exist. Credflare Sandbox is untested. No production data should be collected.
+Not deployed. The public React application uses Cognito managed login and same-origin Fastify API routes backed by Aurora. The public site no longer depends on Supabase; obsolete Supabase source files remain recoverable from Git history. Profile/contact, activity draft/affirmation, membership application, volunteer organizations, events and announcements, and discussion threads use the API. New Credflare cases remain disabled pending a validated server-side integration. No real data has been migrated and no live service has been deleted.
+
+Terraform contains three-region network, Aurora, compute and private admin foundations. Each root AWS provider requires an explicit target account ID. No account-specific infrastructure has been provisioned. The complete ECS services/load balancers, VPN, backup/archive and media/certification delivery pipelines remain launch gates.
 
 ## Launch gates
-Provision and test Aurora/Cognito; implement the Cognito JWT-verifying API; migrate all frontend data access off Supabase; test RLS for every role and ownership boundary; port and test Credflare; build the isolated admin portal and media pipeline; provision app networking, containers, WAF/load balancing, VPN, encrypted object storage, twice-daily backups and five-year archive; test AZ and regional failover plus backup restores; complete privacy/security review.
+Run tests in the verified replacement AWS account; apply the canonical Aurora migrations and test RLS for every role and ownership boundary; verify Cognito managed-login/MFA; port and test Credflare; complete private admin features, media and certification PDF/signature workflows; provision app networking, containers, WAF/load balancing, VPN, encrypted object storage, twice-daily backups and five-year archive; test AZ and regional failover plus backup restores; complete privacy/security review.
 
 ## Governance decisions still required
 Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.

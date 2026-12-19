@@ -7,6 +7,12 @@ Apply these scripts to a new Aurora PostgreSQL cluster using a dedicated schema-
 3. 002_authorization.sql — add the remaining ownership, member, director, manager, and admin policies.
 4. 003_cognito_identity_mapping.sql — allow first-login mapping from a validated Cognito subject and narrow app_users updates.
 5. 004_policy_and_audit_hardening.sql — enforce consent-aware event media visibility and audit activity verification.
+6. 005_operations_and_certification.sql — operational tables and certification metadata.
+7. 006_collaboration_authorization.sql — collaboration policies.
+8. 007_operational_audit_coverage.sql — audit triggers.
+9. 008_public_client_integrity.sql — volunteer forum access and mandatory completed-activity affirmation.
+
+The superseded duplicate 005_certifications_reporting_tickets.sql was removed from the active tree; it is not compatible with the canonical 005 migration. Do not apply both. Existing databases must be inspected before upgrading and any historical submitted records lacking a valid affirmation must be reconciled without fabricating one.
 
 The API must validate Cognito JWTs before beginning a database transaction. It then sets transaction-local context values, never session-global values:
 

@@ -38,3 +38,7 @@ The `compute` Terraform root provisions:
 ## Deployment status
 
 No AWS resources have been applied. The Terraform is an infrastructure definition only. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
+
+
+## Account isolation
+All four Terraform roots require the verified 12-digit `aws_account_id` input; every regional AWS provider is configured with `allowed_account_ids`. Verify the actual execution identity with `aws sts get-caller-identity` before initialization/plan and use isolated, account-specific state locations. Do not reuse another account's Terraform state. Examples deliberately contain an invalid placeholder. No AWS changes are authorized until the replacement account is selected and verified.

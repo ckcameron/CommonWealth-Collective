@@ -1,34 +1,11 @@
-# Identity provider transition and Credflare verification
+# Cognito, Aurora and Credflare
 
-## Approved direction
+Amazon Cognito is the account authentication provider (mandatory authenticator-app MFA). Amazon Aurora PostgreSQL Global Database is the system of record. Credflare is separate identity proofing, not a membership or authorization grant.
 
-Supabase Auth and Supabase Postgres are legacy components being retired. Amazon Cognito is the target login provider, and Amazon Aurora PostgreSQL Global Database is the target system of record. The new database baseline lives in database/aurora/. The old Supabase migrations and Edge Function remain as migration references only; do not apply them to Aurora.
+The public app uses the Cognito managed login authorization-code grant with S256 PKCE and an exact state check. The public client has no secret. An access token is held in page memory only. No refresh token is persisted or used; reloading or expiry requires signing in again. The app redirects to the provider to sign out, but an already-issued access JWT may remain valid until its short expiry. Validate tokens at the API using the configured user pool, exact application client and access token use. Mandatory TOTP is enforced by the pool configuration, not an invented JWT MFA claim. No external identity providers or weaker alternate app clients may be trusted.
 
-The Terraform stack provisions a Cognito user pool with verified email and mandatory authenticator-app TOTP MFA. Passkey/WebAuthn support is not implemented yet. A Fastify API foundation now verifies Cognito access tokens, authenticates to Aurora using IAM, maps Cognito subjects, establishes transaction-local RLS context, and exposes health/readiness plus /api/me. The frontend has not yet been migrated: it still imports the Supabase client, and feature API routes remain to be built. Do not deploy the current frontend against Aurora directly.
+Configure VITE_COGNITO_DOMAIN and VITE_COGNITO_CLIENT_ID from the Terraform outputs. Use exact registered HTTPS site-root callback/logout URLs. Match the Nginx CSP to the selected Cognito domain. The API is same-origin; no database endpoint or secrets are exposed to browsers. The private admin interface continues to use SRP and TOTP through the same pool/client; role authorization is database-derived. All privileged routes are blocked at the public Nginx edge and must remain private at the network/ALB layer.
 
-## Cognito-to-database trust boundary
+Credflare start/refresh/webhook workflows are not enabled. The old Supabase Edge Function was removed from the active source tree and is retained in Git history for migration reference. Only the current user's stored verification status is readable. Port the vendor API only after verifying its API contract, authentication, idempotency, verified-email sourcing, callback signatures, recovery, expiration, data retention and sandbox behavior. Do not store identity documents, biometrics or raw hosted verification URLs in the platform. No Supabase data has been migrated or deleted from a live system.
 
-1. The browser authenticates with Cognito and obtains tokens.
-2. A server-side API validates token signature, issuer, app-client audience/client ID, token use, expiry, and MFA assurance.
-3. The API maps the Cognito subject (sub) to the internal app_users UUID.
-4. The API starts a database transaction and sets app.cognito_sub, app.user_id, and app.roles with transaction-local settings derived from the validated identity and database role records.
-5. Aurora RLS policies use this context. The cw_api database role is not a table owner and must not have BYPASSRLS. No browser client receives database credentials or a direct database endpoint.
-6. Privileged operations are audited. Role grants are not self-service.
-
-## Credflare identity proofing
-
-Credflare remains a separate identity-proofing workflow, not login, MFA, or membership authorization. The existing Supabase Edge Function is legacy code and must be ported to a private API service before production. The API must call Credflare server-to-server, store only provider case ID/status metadata, and never persist identity documents, biometrics, or hosted verification URLs.
-
-The current hosted-link flow has no lost-link recovery mechanism and has not been tested end-to-end in Credflare Sandbox. Do not call identity verification complete until case creation, status refresh, retry/rate limiting, recovery, webhook reconciliation, rejection/expiry handling, and vendor data-retention terms are tested.
-
-## Migration order
-
-1. Provision and test the Aurora global database stack in a non-production AWS account.
-2. Apply database/aurora/000_roles.sql, then 001_schema.sql, 002_authorization.sql, and 003_cognito_identity_mapping.sql using a separate schema-owner/bootstrap principal.
-3. Implement the Cognito JWT-verifying API. Use TLS, private networking, IAM DB authentication, transaction-local identity context, bounded connection pools, and strict server-side field allowlists.
-4. Migrate the React app from Supabase Auth/data queries to Cognito and the API. Remove Supabase client dependencies only after every feature is served through the API.
-5. Port Credflare integration to the API and test in Sandbox.
-6. Test every RLS policy with member, reviewer, manager, director, unauthenticated, and cross-user cases. Verify director read-only behavior and manager write controls.
-7. Only then migrate any real data and retire the Supabase project/function.
-
-No Supabase data has been migrated; no AWS resources or Cognito pool have been provisioned. This repository currently has no production identity or database endpoint.
+Before production: verify the replacement AWS account ID, provision a separate test stack, run all Aurora migrations in canonical order, test RLS and cross-user boundaries, test mandatory MFA and callback/logout, and test private-only admin access. No live AWS stack has been deployed.

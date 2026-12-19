@@ -5,7 +5,7 @@ import rateLimit from '@fastify/rate-limit'
 import type { PoolClient } from 'pg'
 import { pool } from './db.js'
 import { verifyAccessToken } from './auth.js'
-import { canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateParticipantDeclaration, validateTicketInput } from './security.js'
+import { canManageAdmin, canReadAdminPortal, isAnonymousRead, isPrivateAdminRoute, sanitizeLogUrl, validateMonth, validateParticipantDeclaration, validateTicketInput } from './security.js'
 
 const app = Fastify({
   logger: {
@@ -31,6 +31,10 @@ await app.register(cors, {
   credentials: true,
 })
 await app.register(rateLimit, { max: 120, timeWindow: '1 minute' })
+app.addHook('onSend', async (_request, reply, payload) => {
+  reply.header('Cache-Control', 'no-store')
+  return payload
+})
 
 app.get('/health/live', async () => ({ status: 'ok' }))
 app.get('/health/ready', async (_request, reply) => {
@@ -42,8 +46,13 @@ app.get('/health/ready', async (_request, reply) => {
   }
 })
 
+// Fail closed: only the private admin host may enable the administrative API.
+const privateSurface = process.env.API_SURFACE === 'private'
 app.addHook('preHandler', async (request, reply) => {
   if (request.url.startsWith('/health/')) return
+  const route = request.routeOptions.url ?? ''
+  if (!privateSurface && isPrivateAdminRoute(route)) return reply.code(404).send({error:'not found'})
+  if (isAnonymousRead(request.method, route)) return
   try {
     const claims = await verifyAccessToken(request.headers.authorization)
     request.user = { cognitoSub: claims.sub, displayName: 'New member' }
@@ -91,6 +100,98 @@ async function withUserContext<T>(cognitoSub: string, displayName: string, work:
   }
 }
 
+// Public reads run as an anonymous, read-only transaction. Clear every identity
+// setting explicitly; only published public columns are returned even if an RLS
+// policy is changed later. Never resolve a public visitor to an application user.
+async function withPublicContext<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN READ ONLY')
+    await client.query("SELECT set_config('app.cognito_sub','',true),set_config('app.user_id','',true),set_config('app.roles','',true)")
+    const result = await work(client)
+    await client.query('COMMIT')
+    return result
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally { client.release() }
+}
+
+app.get('/api/public/announcements', async () => withPublicContext(async c => {
+  const r = await c.query(`SELECT id,title,body,publish_at FROM public.announcements
+    WHERE published=true AND (publish_at IS NULL OR publish_at<=now())
+      AND (expires_at IS NULL OR expires_at>now())
+    ORDER BY COALESCE(publish_at,created_at) DESC LIMIT 5`)
+  return { announcements:r.rows }
+}))
+app.get('/api/public/events', async () => withPublicContext(async c => {
+  const columns = 'id,title,description,starts_at,ends_at,location_label,status'
+  const upcoming = await c.query(`SELECT ${columns} FROM public.events WHERE visibility='public'
+    AND status='published' AND ends_at>=now() ORDER BY starts_at ASC LIMIT 250`)
+  const past = await c.query(`SELECT ${columns} FROM public.events WHERE visibility='public'
+    AND status='completed' AND ends_at<now() ORDER BY starts_at DESC LIMIT 250`)
+  return {upcoming:upcoming.rows,past:past.rows}
+}))
+app.get('/api/public/organizations', async () => withPublicContext(async c => {
+  const r = await c.query(`SELECT id,name,description,website_url FROM public.organizations
+    WHERE is_active=true ORDER BY name LIMIT 250`)
+  return {organizations:r.rows}
+}))
+
+app.get('/api/identity/status',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query('SELECT status,last_checked_at,completed_at FROM public.identity_verifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 1',[id])
+  return {verification:r.rows[0]??null}
+ })
+})
+app.get('/api/organizations',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query('SELECT id,name,description,website_url FROM public.organizations WHERE is_active=true ORDER BY name LIMIT 250')
+  const links=await c.query('SELECT o.id,o.name FROM public.volunteer_organizations v JOIN public.organizations o ON o.id=v.organization_id WHERE v.user_id=$1 ORDER BY o.name',[id])
+  return {organizations:r.rows,linkedOrganizations:links.rows}
+ })
+})
+app.post('/api/organizations',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {organizationId?:unknown}|null
+ if(typeof b?.organizationId!=='string'||!uuidPattern.test(b.organizationId))return reply.code(400).send({error:'invalid organization id'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+  const r=await c.query(`INSERT INTO public.volunteer_organizations(user_id,organization_id,relationship,public_listing)
+   SELECT $1,id,'volunteer',false FROM public.organizations WHERE id=$2 AND is_active=true
+   ON CONFLICT(user_id,organization_id) DO NOTHING RETURNING organization_id`,[id,b.organizationId])
+  if(!r.rowCount){
+    const existing=await c.query('SELECT 1 FROM public.volunteer_organizations WHERE user_id=$1 AND organization_id=$2',[id,b.organizationId])
+    if(!existing.rowCount)return reply.code(404).send({error:'organization not found'})
+  }
+  return reply.code(204).send()
+ })
+})
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+app.get('/api/forum',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ return withUserContext(u.cognitoSub,u.displayName,async(c)=>{
+  const categories=await c.query('SELECT id,name,description,is_locked FROM public.forum_categories ORDER BY sort_order')
+  const posts=await c.query("SELECT id,category_id,title,body,created_at FROM public.forum_posts WHERE status='published' ORDER BY created_at DESC LIMIT 100")
+  return {categories:categories.rows,posts:posts.rows}
+ })
+})
+app.post('/api/forum',async(request,reply)=>{
+ const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
+ const b=request.body as {category_id?:unknown;title?:unknown;body?:unknown}|null
+ if(typeof b?.category_id!=='string'||!uuidPattern.test(b.category_id)||typeof b.title!=='string'||typeof b.body!=='string'||!b.title.trim()||b.title.length>180||!b.body.trim()||b.body.length>12000)return reply.code(400).send({error:'invalid discussion'})
+ const title=b.title.trim(),body=b.body.trim()
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id,roles)=>{
+  const r=await c.query(`INSERT INTO public.forum_posts(category_id,author_id,title,body)
+    SELECT id,$2,$3,$4 FROM public.forum_categories WHERE id=$1 AND is_locked=false AND ($5::boolean OR slug IN ('events','help-needed','skills-offered'))
+    RETURNING id,category_id,title,body,created_at`,[b.category_id,id,title,body,roles.includes('member')])
+  if(!r.rowCount)return reply.code(404).send({error:'forum category unavailable or locked'})
+  return reply.code(201).send({post:r.rows[0]})
+ })
+})
+
 app.get('/api/me', async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
@@ -120,7 +221,7 @@ app.post('/api/activities/:activityId/attest', async (request, reply) => {
       UPDATE public.activities
       SET record_status='submitted', participant_attested_at=now(),
           participant_legal_attestation=$3, updated_at=now()
-      WHERE id=$1 AND participant_id=$2 AND record_status IN ('draft','submitted')
+      WHERE id=$1 AND participant_id=$2 AND record_status = 'draft' AND ended_at <= now()
       RETURNING id,started_at,ended_at,duration_minutes,participant_attested_at
     `,[params.activityId,userId,declaration])
     if (!result.rows[0]) return reply.code(404).send({error:'activity not found or not owned by this account'})
@@ -357,19 +458,30 @@ app.get('/api/activities',async(request,reply)=>{
 })
 app.post('/api/activities',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
- const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
+ const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string;declaration?:string}|null
+ if(!b||typeof b.title!=='string'||typeof b.description!=='string'||typeof b.started_at!=='string'||typeof b.ended_at!=='string')return reply.code(400).send({error:'invalid activity fields'})
  const cats=['mutual_aid','education','storytelling_culture','external_volunteering','community_action','collective_building','other']
- const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??''),title=b.title?.trim()??'',description=b.description?.trim()??''
+ const s=Date.parse(b.started_at),e=Date.parse(b.ended_at),title=b.title.trim(),description=b.description.trim()
+ const affirm=b.declaration!==undefined
  if(!cats.includes(b.category??'')||!title||title.length>160||!description||description.length>5000||
-   !Number.isFinite(s)||!Number.isFinite(e)||e<=s||e-s>86400000||!['private','members','public'].includes(b.visibility??'private'))
-  return reply.code(400).send({error:'invalid activity fields'})
+   !Number.isFinite(s)||!Number.isFinite(e)||e-s<60000||e-s>86400000||!['private','members','public'].includes(b.visibility??'private')||
+   (b.organization_id!=null&&(typeof b.organization_id!=='string'||!uuidPattern.test(b.organization_id)))||
+   (b.location_label!=null&&(typeof b.location_label!=='string'||b.location_label.length>500))||
+   (affirm&&(typeof b.declaration!=='string'||!validateParticipantDeclaration(b.declaration)||e>Date.now())))
+  return reply.code(400).send({error:'invalid activity fields or affirmation; only completed activities may be affirmed'})
  return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-  const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
-   [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
+  if(b.organization_id){
+   const org=await c.query('SELECT 1 FROM public.organizations WHERE id=$1 AND is_active=true',[b.organization_id])
+   if(!org.rowCount)return reply.code(400).send({error:'organization is not active'})
+  }
+  const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status,participant_attested_at,participant_legal_attestation)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $11::boolean THEN now() ELSE NULL END,$12)
+   RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
+   [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private',affirm?'submitted':'draft',affirm,affirm?b.declaration:null])
   return reply.code(201).send({activity:r.rows[0]})
  })
 })
+
 app.post('/api/admin/activities/:activityId/verify',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
  const {activityId}=request.params as {activityId:string},b=request.body as {outcome?:string;verified_minutes?:number|null;note?:string|null}
@@ -412,20 +524,21 @@ app.post('/api/admin/membership-ledger',async(request,reply)=>{
 })
 app.get('/api/forum/:postId/replies',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
- const {postId}=request.params as {postId:string};if(!/^[0-9a-f-]{36}$/i.test(postId))return reply.code(400).send({error:'invalid post id'})
+ const {postId}=request.params as {postId:string};if(!uuidPattern.test(postId))return reply.code(400).send({error:'invalid post id'})
  return withUserContext(u.cognitoSub,u.displayName,async(c)=>{
-  const r=await c.query("SELECT id,post_id,author_id,body,created_at,updated_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at LIMIT 200",[postId])
+  const r=await c.query("SELECT id,post_id,author_id,body,created_at,updated_at FROM public.forum_replies WHERE post_id=$1 AND status='published' AND EXISTS(SELECT 1 FROM public.forum_posts p WHERE p.id=post_id AND p.status='published') ORDER BY created_at LIMIT 200",[postId])
   return {replies:r.rows}
  })
 })
 app.post('/api/forum/:postId/replies',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
- const {postId}=request.params as {postId:string},b=request.body as {body?:string}
- if(!/^[0-9a-f-]{36}$/i.test(postId)||(b.body??'').trim().length<1||(b.body??'').length>8000)return reply.code(400).send({error:'invalid reply'})
- return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+ const {postId}=request.params as {postId:string},b=request.body as {body?:unknown}|null
+ if(!uuidPattern.test(postId)||typeof b?.body!=='string'||b.body.trim().length<1||b.body.length>8000)return reply.code(400).send({error:'invalid reply'})
+ const body=b.body.trim()
+ return withUserContext(u.cognitoSub,u.displayName,async(c,id,roles)=>{
   const r=await c.query(`INSERT INTO public.forum_replies(post_id,author_id,body)
-   SELECT id,$2,$3 FROM public.forum_posts WHERE id=$1 AND status='published' RETURNING id,post_id,author_id,body,created_at`,
-   [postId,id,b.body!.trim()])
+   SELECT p.id,$2,$3 FROM public.forum_posts p JOIN public.forum_categories fc ON fc.id=p.category_id WHERE p.id=$1 AND p.status='published' AND fc.is_locked=false AND ($4::boolean OR fc.slug IN ('events','help-needed','skills-offered')) RETURNING id,post_id,author_id,body,created_at`,
+   [postId,id,body,roles.includes('member')])
   if(!r.rows[0])return reply.code(404).send({error:'post not found'})
   return reply.code(201).send({reply:r.rows[0]})
  })

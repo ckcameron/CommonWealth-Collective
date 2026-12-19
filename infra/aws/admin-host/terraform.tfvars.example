@@ -1,3 +1,6 @@
+# Set to the verified target account; intentionally invalid until replaced.
+aws_account_id = "REPLACE_WITH_VERIFIED_ACCOUNT_ID"
+
 project_name = "commonwealth"
 environment  = "production"
 region       = "us-west-2"

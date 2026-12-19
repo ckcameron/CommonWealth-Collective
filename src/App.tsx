@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { useEffect, useState, type ReactNode } from 'react'
+import { authConfigured, beginLogin, completeLogin, signOut, type Session } from './lib/auth'
+import { api } from './lib/api'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X, ShieldCheck, LogOut } from 'lucide-react'
-import { supabase } from './lib/supabase'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
-import { AnnouncementFeed, EventArchive } from './PublicUpdates'
+import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
 import { People } from './People'
 
@@ -60,7 +60,9 @@ function Home({ go }: { go: (p: Page) => void }) {
       <div className="hero-side">LOS ANGELES · EVERYWHERE<br />EST. BY THE PEOPLE</div>
       <div className="hero-index">01 / 05</div>
     </section>
-    <AnnouncementFeed />\n    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
+    <AnnouncementFeed />
+    <UpcomingEvents />
+    <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
     <section className="intro section-pad">
       <div className="section-label">01 — THE BIG IDEA</div>
       <div className="intro-copy"><Eyebrow>NOT A CHARITY. A COLLECTIVE.</Eyebrow><h2>WE ALL HAVE<br />SOMETHING TO<br /><span>BRING TO THE TABLE.</span></h2><p className="lead">CommonWealth Collective cultivates the shared wealth of our communities: knowledge, experience, relationships, skills, culture, and collective capacity.</p><p>Through storytelling, public education, civic participation, mutual aid, and organized community service, we create ways for people to contribute their abilities and experiences toward a more equitable and resilient society.</p><button className="text-link" onClick={() => go('about')}>GET TO KNOW US <ArrowUpRight size={17} /></button></div>
@@ -106,8 +108,9 @@ function Volunteer() {
   return <PageShell number="02" title={<>PUT YOUR<br /><em>GOOD TO WORK.</em></>} kicker="GET INVOLVED">
     <div className="prose-grid"><div><h2>THERE ARE A THOUSAND WAYS TO SHOW UP.</h2></div><div><p>Give an hour. Teach something you know. Help a neighbor. Tell a story. Lend a hand to an organization doing work you believe in. Contribution is bigger than a job title or a donation.</p><p>We are building a community activity system where participants can record what they did, when and where they did it, how much time they contributed, and whether they are comfortable sharing photos or other supporting media.</p></div></div>
     <div className="activity-list"><div className="activity-head"><span>WAYS TO CONTRIBUTE</span><span>EVERY SKILL COUNTS</span></div>{[['01','MUTUAL AID','Help a neighbor, share resources, or organize practical support.'],['02','TEACH & LEARN','Lead a workshop, tutor, host a discussion, or share a skill.'],['03','STORY & CULTURE','Record community histories, tell stories, make art, or organize a performance.'],['04','VOLUNTEER','Contribute time to a community organization or local project.'],['05','BUILD THE COLLECTIVE','Help organize, maintain, promote, and strengthen CommonWealth Collective.']].map(([n,t,d])=><div className="activity-row" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p><ArrowUpRight /></div>)}</div>
-    <section className="recording"><div><Eyebrow>MAKE YOUR WORK VISIBLE</Eyebrow><h2>YOUR TIME<br />COUNTS.</h2><p>Our planned contribution log will let participants record activities, dates, duration, categories, descriptions, and locations. You will be able to choose whether media is private or shared. Monthly summaries will itemize recorded activity and include a participant attestation.</p><p>Work that directly builds the Collective will be separately identified for internal membership purposes and will also appear in the overall contribution total.</p></div><aside><Clock3 size={27}/><b>HONEST RECORDS.<br />CLEAR CATEGORIES.</b><p>Participants attest to the time they personally contributed. Organizational confirmation will be limited to activities the Collective can reasonably verify.</p><span>MEMBERSHIP THRESHOLDS AND THE MEMBER PORTAL ARE IN DEVELOPMENT.</span></aside></section>
-    <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. The public opportunity directory is being developed.</p><span>OPPORTUNITY DIRECTORY — COMING SOON</span></div>
+    <section className="recording"><div><Eyebrow>MAKE YOUR WORK VISIBLE</Eyebrow><h2>YOUR TIME<br />COUNTS.</h2><p>Sign in to create your profile and record activities, dates, duration, categories, descriptions, and locations. Save planned contributions as drafts. Once the work is complete, affirm the entry and submit it for independent review. Media upload and monthly certification delivery are being developed.</p><p>Work that directly builds the Collective will be separately identified for internal membership purposes and will also appear in the overall contribution total.</p></div><aside><Clock3 size={27}/><b>HONEST RECORDS.<br />CLEAR CATEGORIES.</b><p>Participants attest to the time they personally contributed. Organizational confirmation will be limited to activities the Collective can reasonably verify.</p><span>MEMBERSHIP THRESHOLDS AND THE MEMBER PORTAL ARE IN DEVELOPMENT.</span></aside></section>
+    <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. Browse active community organizations below and contact them directly to ask about current opportunities.</p></div>
+    <OrganizationDirectory />
     <p className="disclaimer">Activity records describe contributions reported by participants and, where applicable, confirmed by the organization. They are not a guarantee that any government agency, benefits program, employer, or third party will accept an activity or hour for a particular purpose.</p>
   </PageShell>
 }
@@ -129,146 +132,32 @@ function Calendar() {
 }
 
 
-function Account({ session, authReady }: { session: Session | null; authReady: boolean }) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signup')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [displayName, setDisplayName] = useState('')
+function Account({ session, authReady, authError, go }: { session: Session | null; authReady: boolean; authError: string; go: (p: Page) => void }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [verificationId, setVerificationId] = useState<string | null>(null)
   const [verificationStatus, setVerificationStatus] = useState<string | null>(null)
-  const [verificationUrl, setVerificationUrl] = useState<string | null>(null)
-
   useEffect(() => {
-    if (!supabase || !session) return
+    if (!session) return
     let active = true
-    supabase.from('identity_verifications')
-      .select('id, status')
-      .eq('user_id', session.user.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) setMessage('Could not load verification status.')
-        if (data) {
-          setVerificationId(data.id)
-          setVerificationStatus(data.status)
-        }
-      })
+    api<{ verification: { status: string } | null }>('/api/identity/status', session)
+      .then(result => { if (active) setVerificationStatus(result.verification?.status ?? null) })
+      .catch(() => { if (active) setMessage('Could not load identity verification status.') })
     return () => { active = false }
   }, [session])
-
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!supabase) return
+  async function login() {
     setBusy(true)
-    setMessage('')
-    const result = mode === 'signup'
-      ? await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { display_name: displayName.trim() } },
-        })
-      : await supabase.auth.signInWithPassword({ email, password })
-    setBusy(false)
-    if (result.error) {
-      setMessage(result.error.message)
-      return
-    }
-    if (mode === 'signup' && !result.data.session) {
-      setMessage('Account created. Check your email for the confirmation link, then return here to sign in.')
-    } else {
-      setMessage('Signed in successfully.')
-    }
+    try { await beginLogin() } catch { setMessage('Sign-in could not be started. Please try again.'); setBusy(false) }
   }
-
-  async function startVerification() {
-    if (!supabase) return
-    setBusy(true)
-    setMessage('')
-    const { data, error } = await supabase.functions.invoke('credflare-verification', {
-      body: { action: 'start' },
-    })
-    setBusy(false)
-    if (data?.verification_id && !data?.verification_url) {
-      setVerificationId(data.verification_id)
-      setVerificationStatus(data.status ?? null)
-    }
-    if (error || !data?.verification_id || !data?.verification_url) {
-      setMessage(data?.error ?? error?.message ?? 'Could not start identity verification.')
-      return
-    }
-    setVerificationId(data.verification_id)
-    setVerificationStatus(data.status)
-    setVerificationUrl(data.verification_url)
-    setMessage('Your private verification link is ready. Open it to continue with Credflare.')
-  }
-
-  async function refreshVerification() {
-    if (!supabase || !verificationId) return
-    setBusy(true)
-    const { data, error } = await supabase.functions.invoke('credflare-verification', {
-      body: { action: 'status', verification_id: verificationId },
-    })
-    setBusy(false)
-    if (error || !data?.status) {
-      setMessage(data?.error ?? error?.message ?? 'Could not refresh verification status.')
-      return
-    }
-    setVerificationStatus(data.status)
-    setMessage('Verification status refreshed.')
-  }
-
-  async function signOut() {
-    if (!supabase) return
-    await supabase.auth.signOut()
-    setVerificationId(null)
-    setVerificationStatus(null)
-    setVerificationUrl(null)
-    setMessage('You have signed out.')
-  }
-
-  return <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS">
-    {!supabase ? <section className="account-panel"><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Supabase project settings have not been added to this deployment. No account data is being collected by this page.</p></section>
-      : !authReady ? <section className="account-panel"><p>Loading account session…</p></section>
-      : !session ? <section className="account-panel">
-        <Eyebrow>{mode === 'signup' ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK'}</Eyebrow>
-        <h2>{mode === 'signup' ? 'START HERE.' : 'SIGN IN.'}</h2>
-        <form className="account-form" onSubmit={submitAuth}>
-          {mode === 'signup' && <label>DISPLAY NAME<input required maxLength={120} autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>}
-          <label>EMAIL<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-          <label>PASSWORD<input type="password" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>
-          <button className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : mode === 'signup' ? 'CREATE ACCOUNT' : 'SIGN IN'} <ArrowUpRight size={16}/></button>
-        </form>
-        <button className="account-switch" onClick={() => { setMode(mode === 'signup' ? 'signin' : 'signup'); setMessage('') }}>
-          {mode === 'signup' ? 'Already have an account? Sign in.' : 'Need an account? Create one.'}
-        </button>
-        {message && <p className="account-message" role="status">{message}</p>}
-      </section>
-      : <section className="account-panel">
-        <Eyebrow>AUTHENTICATED ACCOUNT</Eyebrow>
-        <h2>YOU'RE IN.</h2>
-        <p>Signed in as <strong>{session.user.email}</strong>.</p>
-        <div className="verification-card">
-          <ShieldCheck size={28}/>
-          <div><b>IDENTITY VERIFICATION</b><p>{verificationStatus ? `Current case status: ${verificationStatus.replace('_', ' ')}.` : 'No identity verification case has been started.'}</p>
-            <small>Credflare identity verification is separate from account login. A completed case records an approval; it does not automatically grant membership or access to restricted functions.</small>
-          </div>
-        </div>
-        <div className="account-actions">
-          {!verificationId || verificationStatus === 'rejected' || verificationStatus === 'expired'
-            ? <button className="account-submit" disabled={busy} onClick={startVerification}>START VERIFICATION <ArrowUpRight size={16}/></button>
-            : <button className="account-submit" disabled={busy} onClick={refreshVerification}>REFRESH STATUS <ArrowUpRight size={16}/></button>}
-          {verificationUrl && <a className="verification-link" href={verificationUrl} target="_blank" rel="noreferrer">CONTINUE WITH CREDflare <ArrowUpRight size={15}/></a>}
-          <button className="account-switch" onClick={signOut}><LogOut size={15}/> SIGN OUT</button>
-        </div>
-        {message && <p className="account-message" role="status">{message}</p>}
-      </section>}
+  return <PageShell number="05" title={<>YOUR<br/><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS">
+    <section className="account-panel">
+      {!authConfigured ? <><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Account registration will open once secure sign-in is configured. No account data is being collected by this page.</p></>
+        : !authReady ? <p>Checking your sign-in…</p>
+        : !session ? <><h2>JOIN THE COLLECTIVE.</h2><p>Sign in or create an account using our secure login. An authenticator app is required by the production user pool.</p><button className="account-submit" disabled={busy} onClick={login}>SIGN IN / CREATE ACCOUNT <ArrowUpRight size={16}/></button></>
+        : <><h2>YOU'RE IN.</h2><div className="verification-card"><ShieldCheck size={28}/><div><b>IDENTITY VERIFICATION</b><p>{verificationStatus ? 'Current case status: '+verificationStatus.replaceAll('_',' ')+'.' : 'No identity verification case recorded.'}</p><small>Credflare identity proofing is separate from sign-in and membership. New verification cases are not yet enabled.</small></div></div><div className="account-actions"><button className="account-submit" onClick={()=>go('profile')}>YOUR VOLUNTEER PROFILE <ArrowUpRight size={16}/></button><button className="account-switch" onClick={signOut}><LogOut size={15}/> SIGN OUT</button></div></>}
+      {(message || authError) && <p role="status" className="account-message">{message || authError}</p>}
+    </section>
   </PageShell>
 }
-
 
 function ConfirmationSection({title,children}:{title:string;children:ReactNode}) { return <section className="legal-section"><h2>{title}</h2>{children}</section> }
 
@@ -312,18 +201,21 @@ export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [session, setSession] = useState<Session | null>(null)
   const [authReady, setAuthReady] = useState(false)
+  const [authError, setAuthError] = useState('')
   useEffect(() => {
-    if (!supabase) { setAuthReady(true); return }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setAuthReady(true)
-    })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setAuthReady(true)
-    })
-    return () => subscription.unsubscribe()
+    let active = true
+    const returning = new URLSearchParams(window.location.search).has('code') || new URLSearchParams(window.location.search).has('error')
+    if (returning) setPage('account')
+    completeLogin().then(result => { if (active) { setSession(result); if (result) setPage('account') } })
+      .catch(() => { if (active) { setAuthError('Sign-in was not completed. Please try again.'); setPage('account') } })
+      .finally(() => { if (active) setAuthReady(true) })
+    return () => { active = false }
   }, [])
+  useEffect(() => {
+    if (!session) return
+    const timer = window.setTimeout(() => { setSession(null); setPage('account'); setAuthError('Your session expired. Please sign in again.') }, Math.max(0, session.expiresAt-Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [session])
   const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady}/>}<Footer go={go}/></>
+  return <><Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile session={session}/> : page === 'forum' ? <CommunityForum session={session}/> : <Account session={session} authReady={authReady} authError={authError} go={go}/>}<Footer go={go}/></>
 }

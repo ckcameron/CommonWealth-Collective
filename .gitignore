@@ -5,3 +5,6 @@ dist/
 !.env.example
 .supabase/
 .DS_Store
+
+coverage/
+*.tsbuildinfo

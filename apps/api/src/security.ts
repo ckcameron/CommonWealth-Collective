@@ -46,3 +46,13 @@ export function validateParticipantDeclaration(value: string): boolean {
 export function sanitizeLogUrl(url: string): string {
   return url.split(/[?#]/, 1)[0] ?? ''
 }
+
+// Route templates (not raw request URLs) are matched exactly for public access.
+// Any newly added route is authenticated by default.
+const anonymousReads = new Set(['/api/public/announcements','/api/public/events','/api/public/organizations'])
+export function isAnonymousRead(method: string, route: string): boolean {
+  return (method === 'GET' || method === 'HEAD') && anonymousReads.has(route)
+}
+export function isPrivateAdminRoute(route: string): boolean {
+  return route === '/api/admin' || route.startsWith('/api/admin/')
+}
