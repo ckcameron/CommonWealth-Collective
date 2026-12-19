@@ -19,6 +19,7 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     await db.exec(sql(file))
   }
   await db.exec(sql('tests/workspace.sql'))
+  await db.exec(sql('tests/governance.sql'))
   await db.exec(`
     INSERT INTO app_users(cognito_sub,display_name) VALUES ('member','Volunteer');
     INSERT INTO member_roles(user_id,role) SELECT id,'member' FROM app_users;
