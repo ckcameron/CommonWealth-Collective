@@ -89,19 +89,6 @@ locals {
   }
 }
 
-variable "cognito_domain_prefix" {
-  description = "Unique managed-login domain prefix for this AWS account and environment."
-  type        = string
-}
-variable "cognito_callback_urls" {
-  description = "Exact HTTPS public-site root URLs; used for OAuth callback and logout."
-  type        = list(string)
-  validation {
-    condition     = length(var.cognito_callback_urls) > 0 && alltrue([for url in var.cognito_callback_urls : can(regex("^https://[a-zA-Z0-9.-]+(:[0-9]+)?/$", url))])
-    error_message = "Specify at least one HTTPS origin with a trailing slash and no query or fragment."
-  }
-}
-
 variable "aws_account_id" {
   description = "Explicitly verified target AWS account ID. All regional providers reject other accounts."
   type        = string

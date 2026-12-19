@@ -11,21 +11,22 @@
     "test:coverage": "c8 --all --include src/security.ts --check-coverage --lines 95 --functions 95 --branches 90 node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-rds": "^3.900.0",
     "@aws-sdk/rds-signer": "^3.900.0",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
     "aws-jwt-verify": "^5.1.0",
     "fastify": "^5.2.1",
-    "pg": "^8.13.1",
-    "@aws-sdk/client-rds": "^3.900.0"
+    "pg": "^8.13.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.11.10",
+    "c8": "^12.0.0",
     "tsx": "^4.19.2",
-    "typescript": "^7.0.2",
-    "c8": "^12.0.0"
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "glob": "^14.0.6",

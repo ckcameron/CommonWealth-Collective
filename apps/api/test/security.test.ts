@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isAnonymousRead, isPrivateAdminRoute,
+import {
   normalizeRoles, canReadAdminPortal, canManageAdmin, sanitizeLogUrl,
   validateTicketInput, validateMonth, validateParticipantDeclaration,
 } from '../src/security.js'
@@ -44,23 +44,4 @@ test('ticket validation handles omitted optional fields without accepting them',
 test('request log URL omits query and fragment data',()=>{
   assert.equal(sanitizeLogUrl('/api/profile?email=private@example.com&token=secret#fragment'),'/api/profile')
   assert.equal(sanitizeLogUrl('/health/live'),'/health/live')
-})
-
-
-test('only named public GET/HEAD routes bypass authentication', () => {
-  for (const route of ['/api/public/announcements', '/api/public/events', '/api/public/organizations']) {
-    assert.equal(isAnonymousRead('GET', route), true)
-    assert.equal(isAnonymousRead('HEAD', route), true)
-    assert.equal(isAnonymousRead('POST', route), false)
-  }
-  for (const route of ['/api/public/', '/api/public/events/extra', '/api/events', '/api/admin/dashboard', '/api/profile']) {
-    assert.equal(isAnonymousRead('GET', route), false)
-  }
-})
-test('admin route templates are private-only', () => {
-  assert.equal(isPrivateAdminRoute('/api/admin'), true)
-  assert.equal(isPrivateAdminRoute('/api/admin/dashboard'), true)
-  assert.equal(isPrivateAdminRoute('/api/admin/tickets/:ticketId'), true)
-  assert.equal(isPrivateAdminRoute('/api/administrator'), false)
-  assert.equal(isPrivateAdminRoute('/api/profile'), false)
 })

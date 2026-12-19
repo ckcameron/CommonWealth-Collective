@@ -1,0 +1,109 @@
+import { Fragment, useState, type FormEvent } from 'react'
+import { ArrowUpRight, LogOut, ShieldCheck } from 'lucide-react'
+import { confirmEmail, createPool, register, resendCode, signIn, type Challenge, type Login } from './lib/auth'
+
+const pool = createPool(import.meta.env.VITE_COGNITO_USER_POOL_ID, import.meta.env.VITE_COGNITO_CLIENT_ID)
+
+type Step = 'signin' | 'signup' | 'confirm' | Challenge
+
+function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
+  const [step, setStep] = useState<Step>('signin')
+  const [email, setEmail] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const challenge = typeof step === 'object' ? step : null
+  const title = step === 'signin' ? 'SIGN IN' : step === 'signup' ? 'CREATE ACCOUNT'
+    : step === 'confirm' ? 'CONFIRM EMAIL' : challenge?.setupKey ? 'SET UP MFA' : 'VERIFY SIGN-IN'
+
+  function show(next: Step, notice = '') {
+    setStep(next)
+    setMessage(notice)
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || !pool) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const password = String(fields.get('password') ?? '')
+    const code = String(fields.get('code') ?? '')
+    const username = email.trim()
+    const resend = (event.nativeEvent as SubmitEvent).submitter?.id === 'resend'
+    setBusy(true)
+    setMessage('')
+    try {
+      if (step === 'signup') {
+        const confirmed = await register(pool, username, password, String(fields.get('name')).trim())
+        if (confirmed) show('signin', 'Account created. Sign in to set up your authenticator.')
+        else show('confirm', 'Check your email for a confirmation code.')
+      } else if (step === 'confirm') {
+        if (resend) {
+          await resendCode(pool, username)
+          setMessage('Check your email for a new code.')
+        } else {
+          await confirmEmail(pool, username, code)
+          show('signin', 'Email confirmed. Sign in to set up your authenticator.')
+        }
+      } else if (step === 'signin') {
+        show(await signIn(pool, username, password))
+      } else {
+        const login = await step.verify(code)
+        // A late response after leaving the account page must not sign anyone in.
+        if (form.isConnected) onLogin(login)
+        else login.signOut()
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : ''
+      if (reason === 'UserNotConfirmedException') show('confirm', 'Confirm your email to finish signing up.')
+      else if (reason === 'LimitExceededException' || reason === 'TooManyRequestsException') setMessage('Too many attempts. Please wait before trying again.')
+      else if (challenge && reason === 'NotAuthorizedException') show('signin', 'The challenge expired. Sign in again.')
+      else if (resend) setMessage('Could not send a new code. Please wait and try again.')
+      else if (challenge || step === 'confirm') setMessage('Could not verify the code. Check the code and try again.')
+      else if (step === 'signup') setMessage('Could not create your account. Check the password requirements or try signing in.')
+      else setMessage('Could not sign in. Check your email and password and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="account-panel">
+    <h2>{title}.</h2>
+    {step === 'signup' && <p>Use at least 14 characters with an uppercase letter, a lowercase letter, a number and a symbol. You’ll need an authenticator app to sign in.</p>}
+    {step === 'confirm' && <p>Enter the code sent to {email}.</p>}
+    {challenge?.setupKey && <>
+      <p>In your authenticator app, add a time-based account for CommonWealth Collective using this private setup key. Keep the key secret.</p>
+      <p><code>{challenge.setupKey.match(/.{1,8}/g)?.map((part, index) => <Fragment key={index}>{part}<wbr/></Fragment>)}</code></p>
+    </>}
+    {challenge && <p>Enter the current six-digit code from your authenticator app.</p>}
+    <form key={title} className="account-form" onSubmit={submit}>
+      {step === 'signup' && <label>DISPLAY NAME<input name="name" required pattern=".*\S.*" maxLength={120} autoComplete="name" disabled={busy}/></label>}
+      {step === 'signin' || step === 'signup' ? <>
+        <label>EMAIL<input type="email" required autoComplete="username" maxLength={254} disabled={busy} value={email} onChange={e => setEmail(e.target.value)}/></label>
+        <label>PASSWORD<input name="password" type="password" required minLength={step === 'signup' ? 14 : undefined} maxLength={256} disabled={busy} autoComplete={step === 'signup' ? 'new-password' : 'current-password'}/></label>
+      </> : <label>{challenge ? 'AUTHENTICATOR CODE' : 'EMAIL CODE'}<input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} disabled={busy}/></label>}
+      <button type="submit" className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : challenge ? 'VERIFY' : title} <ArrowUpRight size={16}/></button>
+      {step === 'confirm' && <button type="submit" className="account-switch" disabled={busy} id="resend" formNoValidate>Send a new code</button>}
+    </form>
+    <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
+      {step === 'signin' ? 'Need an account? Create one.' : 'Back to sign in'}
+    </button>
+    {message && <p className="account-message" role="status">{message}</p>}
+  </section>
+}
+
+export function Account({ login, onChange }: { login: Login | null; onChange: (next: Login | null) => void }) {
+  if (!pool) return <section className="account-panel"><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Sign-in is unavailable on this site. No account data is being collected by this page.</p></section>
+  if (!login) return <SignIn onLogin={onChange}/>
+  return <section className="account-panel">
+    <h2>YOU’RE IN.</h2>
+    <p>Signed in as <strong>{login.session.email}</strong>. Refreshing or closing this page ends your session.</p>
+    <div className="verification-card">
+      <ShieldCheck size={28}/>
+      <div><b>IDENTITY VERIFICATION</b>
+        <p>Credflare identity verification is currently unavailable.</p>
+        <small>Signing in does not grant membership or verify your identity with Credflare.</small>
+      </div>
+    </div>
+    <button className="account-switch" onClick={() => { onChange(null); login.signOut() }}><LogOut size={15}/> SIGN OUT</button>
+  </section>
+}

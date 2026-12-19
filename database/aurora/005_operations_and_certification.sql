@@ -1,5 +1,5 @@
 -- Operational tables required by the API and private administration surface.
--- Apply after 004_policy_and_audit_hardening.sql using the migration principal.
+-- Apply after 005_certifications_reporting_tickets.sql using the migration principal.
 BEGIN;
 
 ALTER TABLE public.activities
@@ -93,8 +93,10 @@ CREATE TRIGGER monthly_certifications_immutable
   BEFORE UPDATE OR DELETE ON public.monthly_volunteer_certifications
   FOR EACH ROW EXECUTE FUNCTION app.prevent_certification_mutation();
 
+-- Keep the column order of the original view. Count submitted activities,
+-- but credit time only for the latest independent verification.
 CREATE OR REPLACE VIEW public.admin_volunteer_monthly_stats
-WITH (security_invoker=true) AS
+WITH (security_barrier=true, security_invoker=true) AS
 WITH latest_verification AS (
   SELECT DISTINCT ON (activity_id) activity_id,outcome,verified_minutes
   FROM public.activity_verifications
@@ -102,19 +104,22 @@ WITH latest_verification AS (
 )
 SELECT a.participant_id AS user_id,u.display_name,
        date_trunc('month',a.started_at)::date AS reporting_month,
+       count(*)::integer AS activity_count,
        sum(CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
                 WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0)
                 ELSE 0 END)::integer AS total_minutes,
        sum(CASE WHEN a.category='collective_building' THEN
           CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
                WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END
-          ELSE 0 END)::integer AS collective_building_minutes
+          ELSE 0 END)::integer AS collective_building_minutes,
+       count(*) FILTER (WHERE v.outcome IN ('confirmed','partially_confirmed'))::integer
+         AS activities_with_verification
 FROM public.activities a
 JOIN public.app_users u ON u.id=a.participant_id
-JOIN latest_verification v ON v.activity_id=a.id
+LEFT JOIN latest_verification v ON v.activity_id=a.id
 WHERE a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
-  AND v.outcome IN ('confirmed','partially_confirmed')
-GROUP BY a.participant_id,u.display_name,date_trunc('month',a.started_at)::date;
+GROUP BY a.participant_id,u.display_name,date_trunc('month',a.started_at)::date
+HAVING count(*) FILTER (WHERE v.outcome IN ('confirmed','partially_confirmed')) > 0;
 
 GRANT SELECT ON public.admin_volunteer_monthly_stats TO cw_api;
 COMMIT;

@@ -1,6 +1,11 @@
 # API feature contract and database migration order
 
-The Fastify service validates Cognito access tokens before all routes except health and explicitly allowlisted anonymous public reads. Each request is mapped to an internal user and runs in a transaction with transaction-local `app.cognito_sub`, `app.user_id`, and role context. Aurora RLS remains an independent authorization boundary.
+The API verifies Cognito access tokens on protected routes. Authenticated operations use transaction-local identity and database-derived roles. Only health checks and the three read-only public feeds below are anonymous.
+
+- `GET /api/public/announcements` returns the five most recent published notices inside their publication windows.
+- `GET /api/public/events` returns upcoming or ongoing published public events and a separate completed public archive.
+
+- `GET /api/public/organizations` returns active directory entries without volunteer links or contact records.
 
 ## Member routes
 
@@ -8,21 +13,19 @@ The Fastify service validates Cognito access tokens before all routes except hea
 |---|---|---|
 | GET | `/api/me` | Authenticated identity and roles |
 | GET / PUT | `/api/profile` | Profile, private contact, qualifying ledger total, active policy |
-| GET / POST | `/api/activities` | List and create drafts, or atomically create an affirmed completed activity |
+| GET / POST | `/api/activities` | List and create draft activity records |
 | POST | `/api/activities/:activityId/attest` | Submit the exact participant declaration |
 | GET | `/api/membership/policy` | Active approved policy, qualifying balance, latest application |
 | POST | `/api/membership/applications` | Submit only when the currently approved ledger threshold is met |
-| GET | `/api/identity/status` | Current account’s stored identity verification status |
-| GET / POST | `/api/organizations` | Active organization directory and private volunteer affiliations |
-| GET / POST | `/api/forum` | Read authorized categories/discussions and create posts |
-| GET / POST | `/api/forum/:postId/replies` | Read and create member replies |
+| GET | `/api/organizations` | Active organizations and the caller's own links |
+| PUT | `/api/organizations/:id` | Add a private volunteer association idempotently |
+| GET / POST | `/api/forum` | Authenticated volunteers can discuss events, help needed, and skills offered; formal membership is required for governance/development categories |
+| GET / POST | `/api/forum/:postId/replies` | Read and create replies to visible threads; locked categories reject new replies |
 | GET | `/api/events` | Authenticated published/completed event feed |
 
-## Anonymous public reads
-Only GET/HEAD on `/api/public/announcements`, `/api/public/events` and `/api/public/organizations` bypass authentication. They run in anonymous read-only transactions with explicit published/active filters. Member records, contacts and forums are not exposed.
-
 ## Reviewer and manager routes
-The public Nginx edge and the default API surface reject these routes with 404. Only the private admin host sets `API_SURFACE=private`. This is defense in depth, not a substitute for security groups, VPN, and role checks.
+
+The default API surface and public Nginx return 404 for administrative routes. Only the isolated admin host sets `API_SURFACE=private`; role checks and network restrictions still apply.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -47,20 +50,8 @@ The signature asset is not in the repository. Certificate issuance therefore rem
 
 ## Migration order
 
-Apply with the dedicated migration principal, not the runtime API role:
-
-1. `000_roles.sql`
-2. `001_schema.sql`
-3. `002_authorization.sql`
-4. `003_cognito_identity_mapping.sql`
-5. `004_policy_and_audit_hardening.sql`
-6. `005_operations_and_certification.sql`
-7. `006_collaboration_authorization.sql`
-8. `007_operational_audit_coverage.sql`
-9. `008_public_client_integrity.sql`
-
-Use the canonical sequence above; the conflicting alternative 005 was removed from the active tree. Verify the actual migration inventory before applying to any database; do not assume the numbered list above substitutes for a production migration ledger. Run migrations against an empty disposable Aurora-compatible PostgreSQL environment first, then run RLS role/ownership tests before any production application.
+Follow the [Aurora bootstrap order and role requirements](../database/aurora/README.md), including both 005 scripts. Always verify against a fresh, disposable database before applying changes to an existing system.
 
 ## Known gaps
 
-These routes are a backend implementation foundation, not a production-ready complete system. The public React app now uses Cognito and the same-origin API; end-to-end identity and Aurora tests remain outstanding. The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, Credflare API port, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.
+The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, Credflare API port, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.

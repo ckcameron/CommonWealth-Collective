@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+import Fastify from 'fastify'
+import type { Pool } from 'pg'
+import { registerCommunity } from '../src/community.js'
+
+const migrations = new URL('../../../database/aurora/', import.meta.url)
+const sql = (name: string) => readFileSync(new URL(name, migrations), 'utf8')
+
+test('community API with transaction-local identity on a reused PostgreSQL connection', async t => {
+  const db = new PGlite({ extensions: { pgcrypto } })
+  const app = Fastify()
+  t.after(async () => { await app.close(); await db.close() })
+  await db.exec('CREATE ROLE rds_iam NOLOGIN')
+  for (const file of readdirSync(migrations).filter(f => f.endsWith('.sql')).sort()) {
+    await db.exec(sql(file))
+  }
+  await db.exec(sql('tests/workspace.sql'))
+  await db.exec(`
+    INSERT INTO app_users(cognito_sub,display_name) VALUES ('member','Volunteer');
+    INSERT INTO member_roles(user_id,role) SELECT id,'member' FROM app_users;
+    INSERT INTO organizations(name) VALUES ('Garden');
+    INSERT INTO events(title,description,starts_at,ends_at,visibility,status)
+      SELECT audience||status,'description',now(),now()+interval '1 hour',audience,status FROM
+      (VALUES ('public','published'), ('public','completed'), ('public','draft'), ('members','published')) AS e(audience,status);
+    INSERT INTO announcements(title,body,published,created_by) SELECT 'Open','Test',true,id FROM app_users;
+    SET ROLE cw_api;
+  `)
+  const connection = { query: db.query.bind(db), release() {} }
+  const pool = { ...connection, async connect() { return connection } } as unknown as Pool
+  registerCommunity(app, pool, async header => {
+    if (header === 'Bearer volunteer') return { sub: 'volunteer' }
+    if (header === 'Bearer member') return { sub: 'member' }
+    throw new Error('No test identity')
+  })
+  app.get('/api/admin/example', async () => ({ private: true }))
+  const member = { authorization: 'Bearer member' }
+  const volunteer = { authorization: 'Bearer volunteer' }
+
+  await t.test('anonymous reads are limited to published public feeds', async () => {
+    for (const url of ['/api/profile','/api/forum','/api/activities','/api/organizations']) {
+      assert.equal((await app.inject({ url })).statusCode, 401)
+    }
+    assert.equal((await app.inject({ url:'/api/admin/example',headers:member })).statusCode,404)
+    assert.equal((await app.inject({ url:'/api/admin/example' })).statusCode,404)
+    assert.deepEqual((await app.inject({url:'/api/public/organizations'})).json().organizations.map((o:{name:string})=>o.name),['Garden'])
+    const { upcoming, past } = (await app.inject({ url: '/api/public/events' })).json()
+    assert.deepEqual(upcoming.map(e => e.title), ['publicpublished'])
+    assert.deepEqual(past.map(e => e.title), ['publiccompleted'])
+    const notices = (await app.inject({ url: '/api/public/announcements' })).json().announcements
+    assert.deepEqual(notices.map(n => n.title), ['Open'])
+    assert.equal('created_by' in notices[0], false)
+  })
+
+  await t.test('profile changes stay with the verified identity', async () => {
+    const url = '/api/profile'
+    const payload = { biography: 'Example', contact_email: 'member@example.org', profile_visibility: 'private' }
+    const save = await app.inject({ method: 'PUT', url, headers: member, payload })
+    assert.equal(save.statusCode, 204, save.body)
+    const own = await app.inject({ url, headers: member })
+    assert.equal(own.json().contact.contact_email, payload.contact_email, own.body)
+    assert.equal(own.headers['cache-control'], 'no-store')
+    const other = await app.inject({ url, headers: volunteer })
+    assert.equal(other.json().contact, null, other.body)
+    assert.equal(other.json().profile, null)
+  })
+
+  await t.test('links are idempotent and private', async () => {
+    const url = '/api/organizations'
+    const list = async headers => (await app.inject({ url, headers })).json().organizations
+    const [{ id }] = await list(member)
+    for (let i = 0; i < 2; i++) {
+      const save = await app.inject({ method: 'PUT', url: url + '/' + id, headers: member })
+      assert.equal(save.statusCode, 200, save.body)
+    }
+    assert.equal((await list(member))[0].linked, true)
+    assert.equal((await list(volunteer))[0].linked, false)
+  })
+
+  await t.test('volunteer community forums and members-only governance are isolated', async () => {
+    const url = '/api/forum'
+    const forum = async (headers:typeof member) => (await app.inject({ url, headers })).json()
+    const general=(await forum(volunteer)).categories
+    assert.deepEqual(general.map((c:{name:string})=>c.name),['Events','Help needed','Skills offered'])
+    const governance=(await forum(member)).categories.find((c:{name:string})=>c.name==='Collective structure & bylaws').id
+    const create=async(headers:typeof member,category_id:string)=>app.inject({method:'POST',url,headers,payload:{category_id,title:'Question',body:'Community discussion'}})
+    assert.equal((await create(volunteer,governance)).statusCode,404)
+    const privatePost=await create(member,governance)
+    assert.equal(privatePost.statusCode,201,privatePost.body)
+    const publicPost=await create(volunteer,general[0].id)
+    assert.equal(publicPost.statusCode,201,publicPost.body)
+    const privateId=privatePost.json().post.id, publicId=publicPost.json().post.id
+    assert.equal((await forum(volunteer)).posts.some((p:{id:string})=>p.id===privateId),false)
+    assert.equal((await app.inject({url:url+'/'+privateId+'/replies',headers:volunteer})).statusCode,404)
+    assert.equal((await app.inject({method:'POST',url:url+'/'+privateId+'/replies',headers:volunteer,payload:{body:'test'}})).statusCode,404)
+    const reply=await app.inject({method:'POST',url:url+'/'+publicId+'/replies',headers:member,payload:{body:'A reply'}})
+    assert.equal(reply.statusCode,201,reply.body)
+    assert.equal((await app.inject({url:url+'/'+publicId+'/replies',headers:volunteer})).json().replies[0].body,'A reply')
+  })
+
+  await t.test('only the participant may attest a completed draft, once', async () => {
+    const payload = {
+      title: 'Planting', description: 'Garden', category: 'community_action',
+      started_at: '2024-05-01T09:00:00Z', ended_at: '2024-05-01T10:00:00Z',
+    }
+    const draft = await app.inject({ method: 'POST', url: '/api/activities', headers: member, payload })
+    assert.equal(draft.statusCode, 201, draft.body)
+    const url = '/api/activities/' + draft.json().activity.id + '/attest'
+    const declaration = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
+    const attest = async headers => app.inject({ method: 'POST', url, headers, payload: { declaration } })
+    assert.equal((await attest(volunteer)).statusCode, 404)
+    assert.equal((await attest(member)).statusCode, 200)
+    assert.equal((await attest(member)).statusCode, 404)
+    const activities = (await app.inject({ url: '/api/activities', headers: member })).json().activities
+    assert.equal(activities[0].record_status, 'submitted')
+    assert.equal((await db.query('SELECT app.current_user_id() AS id')).rows[0].id, null)
+  })
+})

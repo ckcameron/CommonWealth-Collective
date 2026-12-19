@@ -3,8 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
-.supabase/
 .DS_Store
 
-coverage/
 *.tsbuildinfo
+coverage/

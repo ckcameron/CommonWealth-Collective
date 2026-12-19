@@ -3,16 +3,16 @@
 Responsive public-facing community site and volunteer/community data foundation.
 
 ## Front end
-- React, TypeScript, Vite, Lucide icons.
+- React 19, TypeScript, Vite, Lucide icons.
 - Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
 - The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: admin@commonwealthcollective.la; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.la.
 - Punk/zine-inspired visual system.
-- Local development: npm install && npm run dev; production build: npm run build.
+- Local development with Node 22.18+ or 24: `npm ci && npm run dev`. Run `npm test` and `npm run build` before review.
 
 ## Backend direction
 **Amazon Aurora PostgreSQL Global Database is the approved system of record.** Terraform under infra/aws/aurora-global provisions a proposed primary in us-west-2, regional secondaries in us-east-1 and us-east-2, cross-AZ Aurora instances, encryption, and Cognito authenticator MFA. The database-native schema and initial authorization policies are under database/aurora/.
 
-Amazon Cognito replaces Supabase Auth. Credflare remains identity proofing only. See [identity transition and Credflare verification](docs/supabase-and-identity.md).
+Amazon Cognito handles account login. See [authentication setup and verification](docs/identity.md). Credflare identity proofing is disabled.
 
 ## Private administration
 - Separate Cognito-authenticated admin SPA under `apps/admin`, served by Nginx on a dedicated private EC2 host.
@@ -34,12 +34,10 @@ Amazon Cognito replaces Supabase Auth. Credflare remains identity proofing only.
 - Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
 
 ## Deployment status
-Not deployed. The public React application uses Cognito managed login and same-origin Fastify API routes backed by Aurora. The public site no longer depends on Supabase; obsolete Supabase source files remain recoverable from Git history. Profile/contact, activity draft/affirmation, membership application, volunteer organizations, events and announcements, and discussion threads use the API. New Credflare cases remain disabled pending a validated server-side integration. No real data has been migrated and no live service has been deleted.
-
-Terraform contains three-region network, Aurora, compute and private admin foundations. Each root AWS provider requires an explicit target account ID. No account-specific infrastructure has been provisioned. The complete ECS services/load balancers, VPN, backup/archive and media/certification delivery pipelines remain launch gates.
+The public and private frontends use Cognito and the Fastify API. The public site reads public feeds through two anonymous endpoints. Profile, contribution, organization and member-forum operations require authentication. The API maps verified subjects to internal users in Aurora PostgreSQL. Local tests cover simulated Cognito, fresh PostgreSQL bootstrap and selected ownership boundaries. Live AWS integration and deployment are unverified. Do not collect production data.
 
 ## Launch gates
-Run tests in the verified replacement AWS account; apply the canonical Aurora migrations and test RLS for every role and ownership boundary; verify Cognito managed-login/MFA; port and test Credflare; complete private admin features, media and certification PDF/signature workflows; provision app networking, containers, WAF/load balancing, VPN, encrypted object storage, twice-daily backups and five-year archive; test AZ and regional failover plus backup restores; complete privacy/security review.
+Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, port and test Credflare, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.
 
 ## Governance decisions still required
 Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.

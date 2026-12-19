@@ -1,20 +1,24 @@
-import type { Session } from './auth'
+export type Session = { email: string; sub: string; accessToken: string }
 
-export async function api<T>(path: string, session: Session | null = null, options: RequestInit = {}): Promise<T> {
-  if (!path.startsWith('/api/') || path.includes('\\') || path.includes('..')) throw new Error('Invalid API route.')
-  const headers = new Headers(options.headers)
-  if (options.body) headers.set('Content-Type', 'application/json')
-  if (session) {
-    if (session.expiresAt <= Date.now()) throw new Error('Your session has expired. Sign in again.')
-    headers.set('Authorization', 'Bearer ' + session.accessToken)
+export async function api<T>(
+  session: Session | null, path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown,
+): Promise<T> {
+  if (!path.startsWith('/api/')) throw new Error('Invalid API path.')
+  const headers = new Headers({ Accept: 'application/json' })
+  if (session) headers.set('Authorization', 'Bearer ' + session.accessToken)
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  const response = await fetch(path, {
+    method, headers, body: JSON.stringify(body), redirect: 'error', cache: 'no-store',
+    credentials: 'omit', mode: 'same-origin',
+  })
+  if (response.status === 401) throw new Error('Your session has expired. Sign in again.')
+  if (response.status === 403) throw new Error('Your account does not have access to this feature.')
+  if (response.status === 429) throw new Error('Too many requests. Please wait and try again.')
+  if (response.status === 204) return undefined as T
+  if (response.status >= 500 || !response.headers.get('Content-Type')?.includes('application/json')) {
+    throw new Error('Service unavailable. Please try again later.')
   }
-  const res = await fetch(path, { ...options, headers, credentials: 'omit', cache: 'no-store', redirect: 'error' })
-  if (!res.ok) {
-    if (res.status === 401) throw new Error('Sign in again to continue.')
-    if (res.status === 403) throw new Error('You do not have access to this feature.')
-    const body = await res.json().catch(() => null) as {error?: unknown} | null
-    throw new Error(typeof body?.error === 'string' && res.status < 500 ? body.error : 'Service temporarily unavailable.')
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T
+  const data = await response.json()
+  if (!response.ok) throw new Error(typeof data?.error === 'string' ? data.error : 'Request failed.')
+  return data as T
 }
-export const participantDeclaration = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'

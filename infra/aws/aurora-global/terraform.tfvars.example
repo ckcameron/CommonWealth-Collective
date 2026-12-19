@@ -31,7 +31,3 @@ availability_zones_by_region = {
   secondary = ["us-east-1a", "us-east-1b"]
   tertiary  = ["us-east-2a", "us-east-2b"]
 }
-
-# Replace with the dedicated environment domain and callback.
-cognito_domain_prefix = "commonwealth-replace-with-unique-prefix"
-cognito_callback_urls = ["https://commonwealthcollective.la/"]

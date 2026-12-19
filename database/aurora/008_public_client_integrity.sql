@@ -36,7 +36,6 @@ CREATE POLICY forum_replies_insert ON public.forum_replies FOR INSERT WITH CHECK
 );
 
 -- A submitted record must contain a participant affirmation and be in the past.
--- A previously submitted row cannot silently become a draft via a direct query.
 ALTER TABLE public.activities ADD CONSTRAINT cw_activity_submission_affirmed
   CHECK (record_status NOT IN ('submitted') OR (
     participant_attested_at IS NOT NULL AND participant_legal_attestation IS NOT NULL

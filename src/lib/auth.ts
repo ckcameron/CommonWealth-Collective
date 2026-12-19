@@ -1,62 +1,115 @@
-// Public Cognito managed-login client. No password or refresh token is stored
-// in browser storage. The access token lives only in memory for this page.
-import { base64Url, pkceChallenge, validPending, parseTokenResponse, type Session } from "./oauth"
-export type { Session } from "./oauth"
-const pendingKey = 'cw.oauth.pending.v1'
-const rawDomain = import.meta.env.VITE_COGNITO_DOMAIN as string | undefined
-const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID as string | undefined
-const domain = (() => {
-  if (!rawDomain) return null
+import {
+  AuthenticationDetails, CognitoUser, CognitoUserAttribute, CognitoUserPool,
+  type CognitoUserSession, type ICognitoStorage,
+} from 'amazon-cognito-identity-js'
+import type { Session } from './api'
+
+export type Login = {
+  session: Session
+  expiresAt: number
+  signOut: () => void
+}
+
+export type Challenge = {
+  setupKey?: string
+  verify: (code: string) => Promise<Login>
+}
+
+// CognitoUser and CognitoUserPool each default to localStorage independently.
+// The live SDK user already holds its session. Never cache a second copy.
+const noCache: ICognitoStorage = {
+  getItem: () => null,
+  setItem() {},
+  removeItem() {},
+  clear() {},
+}
+
+export function createPool(UserPoolId?: string, ClientId?: string) {
+  if (!UserPoolId || !ClientId) return null
   try {
-    const url = new URL(rawDomain)
-    return url.protocol === 'https:' && url.href === url.origin + '/' ? url.origin : null
-  } catch { return null }
-})()
-export const authConfigured = Boolean(domain && clientId)
-const callbackUrl = () => window.location.origin + '/'
-
-export async function beginLogin(): Promise<void> {
-  if (!domain || !clientId) throw new Error('Account services are not configured.')
-  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)))
-  const state = base64Url(crypto.getRandomValues(new Uint8Array(32)))
-  const challenge = await pkceChallenge(verifier)
-  sessionStorage.setItem(pendingKey, JSON.stringify({ state, verifier, createdAt: Date.now() }))
-  const url = new URL('/oauth2/authorize', domain)
-  url.search = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: callbackUrl(),
-    scope: 'openid', state, code_challenge_method: 'S256', code_challenge: challenge }).toString()
-  window.location.assign(url)
+    return new CognitoUserPool({ UserPoolId, ClientId, Storage: noCache })
+  } catch {
+    return null
+  }
 }
 
-let callback: Promise<Session | null> | undefined
-// React StrictMode may mount twice; exchange any authorization code once.
-export function completeLogin(): Promise<Session | null> {
-  return callback ??= exchangeCallback()
+function userFor(Pool: CognitoUserPool, Username: string) {
+  return new CognitoUser({ Pool, Username, Storage: noCache })
 }
-async function exchangeCallback(): Promise<Session | null> {
-  const url = new URL(window.location.href)
-  if (!url.searchParams.has('code') && !url.searchParams.has('error')) return null
-  const code = url.searchParams.get('code'), state = url.searchParams.get('state')
-  const raw = sessionStorage.getItem(pendingKey)
-  sessionStorage.removeItem(pendingKey)
-  // Clean sensitive callback parameters before any subsequent navigation.
-  history.replaceState(null, '', url.pathname)
-  if (!domain || !clientId || !code || !raw) throw new Error('Sign-in was not completed. Please try again.')
-  let pending: unknown
-  try { pending = JSON.parse(raw) } catch { throw new Error('Invalid login transaction.') }
-  if (!validPending(pending, state, Date.now())) throw new Error('Sign-in transaction expired or did not match.')
-  const response = await fetch(new URL('/oauth2/token', domain), {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code,
-      redirect_uri: callbackUrl(), code_verifier: pending.verifier }),
-    cache: 'no-store', credentials: 'omit', redirect: 'error',
+
+export function register(pool: CognitoUserPool, email: string, password: string, name: string) {
+  const attributes = [
+    new CognitoUserAttribute({ Name: 'email', Value: email }),
+    new CognitoUserAttribute({ Name: 'name', Value: name }),
+  ]
+  return new Promise<boolean>((resolve, reject) => {
+    pool.signUp(email, password, attributes, [], (error, result) => {
+      if (error || !result) reject(error)
+      else resolve(result.userConfirmed)
+    })
   })
-  if (!response.ok) throw new Error('Sign-in could not be completed. Please try again.')
-  return parseTokenResponse(await response.json(), Date.now())
 }
-export function signOut(): void {
-  sessionStorage.removeItem(pendingKey)
-  if (!domain || !clientId) return
-  const url = new URL('/logout', domain)
-  url.search = new URLSearchParams({ client_id: clientId, logout_uri: callbackUrl() }).toString()
-  window.location.replace(url)
+
+export function confirmEmail(pool: CognitoUserPool, email: string, code: string) {
+  return new Promise<void>((resolve, reject) => {
+    userFor(pool, email).confirmRegistration(code, false, error => error ? reject(error) : resolve())
+  })
+}
+
+export function resendCode(pool: CognitoUserPool, email: string) {
+  return new Promise<void>((resolve, reject) => {
+    userFor(pool, email).resendConfirmationCode(error => error ? reject(error) : resolve())
+  })
+}
+
+export function signIn(pool: CognitoUserPool, email: string, password: string) {
+  const user = userFor(pool, email)
+  const details = new AuthenticationDetails({ Username: email, Password: password })
+
+  function challenge(setupKey?: string): Challenge {
+    return {
+      setupKey,
+      async verify(code) {
+        const result = await new Promise<CognitoUserSession>((resolve, reject) => {
+          const callbacks = { onSuccess: resolve, onFailure: reject }
+          if (setupKey) user.verifySoftwareToken(code, 'CommonWealth Collective', callbacks)
+          else user.sendMFACode(code, callbacks, 'SOFTWARE_TOKEN_MFA')
+        })
+        const access = result.getAccessToken()
+        const { sub, token_use } = access.payload
+        const expiresAt = access.getExpiration() * 1000
+        if (!result.isValid() || !Number.isFinite(expiresAt) || expiresAt <= Date.now() ||
+            token_use !== 'access' || typeof sub !== 'string' || !sub) {
+          user.signOut()
+          throw new Error('Invalid session')
+        }
+        return {
+          session: { email, sub, accessToken: access.getJwtToken() },
+          expiresAt,
+          // Passing a callback asks Cognito to revoke the refresh token as well.
+          signOut: () => user.signOut(() => {}),
+        }
+      },
+    }
+  }
+
+  return new Promise<Challenge>((resolve, reject) => {
+    function unsupported() {
+      user.signOut()
+      reject(new Error('Authenticator challenge required'))
+    }
+    user.authenticateUser(details, {
+      onFailure: reject,
+      onSuccess: unsupported,
+      mfaRequired: unsupported,
+      selectMFAType: unsupported,
+      newPasswordRequired: unsupported,
+      customChallenge: unsupported,
+      totpRequired: () => resolve(challenge()),
+      mfaSetup: () => user.associateSoftwareToken({
+        onFailure: reject,
+        associateSecretCode: key => key ? resolve(challenge(key)) : unsupported(),
+      }),
+    })
+  })
 }
