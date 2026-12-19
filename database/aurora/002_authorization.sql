@@ -70,6 +70,14 @@ CREATE POLICY meeting_notes_manage ON public.meeting_notes FOR ALL
 CREATE POLICY admin_audit_read ON public.admin_audit_log FOR SELECT
  USING(app.has_role('director') OR app.has_role('manager') OR app.has_role('admin'));
 
--- The application connection is not the schema owner and must not bypass RLS.
-ALTER ROLE cw_api NOBYPASSRLS;
+-- The migration principal owns the schema and need not administer login
+-- roles. Refuse an unsafe bootstrap role instead of trying to alter it.
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname='cw_api' AND (rolsuper OR rolbypassrls))
+     OR pg_has_role('cw_api', current_user, 'MEMBER') THEN
+    RAISE EXCEPTION 'cw_api must be separate from the migration principal and subject to RLS';
+  END IF;
+END
+$$;
 COMMIT;

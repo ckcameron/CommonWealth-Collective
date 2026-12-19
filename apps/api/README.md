@@ -10,7 +10,7 @@ This is the server-side boundary between Cognito, the React application, and Aur
 - IAM database authentication through the AWS RDS Signer.
 - TLS with a required trusted RDS CA bundle.
 - Transaction-scoped Cognito subject, internal user UUID, and database role context.
-- A minimal authenticated /api/me endpoint.
+- Public announcements and events, authenticated member workspaces, and role-restricted operations. See the [route contract](../../docs/api-feature-contract.md).
 
 ## Required environment
 
@@ -37,6 +37,6 @@ Do not accept user IDs or roles from request bodies, query strings, or headers. 
 
 ## Incomplete
 
-This is not yet a complete feature API. Profile editing, activity logging and verification, qualifying-hour ledger operations, forums, event/announcement management, media upload authorization, Credflare workflows, private admin endpoints, and audit views remain to be implemented. The React app still uses the Supabase client and must be migrated before Aurora cutover.
+Media upload authorization, Credflare proofing, signed PDF rendering and live Aurora integration tests remain outstanding. Run `npm ci && npm run test:coverage` in this directory for offline API, authorization and database checks.
 
 The API discovers the current writer Region from the Aurora Global Database control plane before generating each IAM token, while using the stable global writer endpoint as the token hostname. The ECS task role must have rds:DescribeGlobalClusters and rds-db:connect permissions for every regional cluster resource ID. This follows the current AWS-recommended pattern; discovery caching, cross-region network reachability, and a real failover still require integration testing.

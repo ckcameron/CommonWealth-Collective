@@ -1,22 +1,48 @@
 # Aurora database bootstrap
 
-Apply these scripts to a new Aurora PostgreSQL cluster using a dedicated schema-owner/bootstrap principal. Do not connect as cw_api to run DDL.
+## Fresh database
 
-1. 000_roles.sql — create the IAM-authenticated API role. Run with RDS IAM database authentication available; the principal must be allowed to grant rds_iam.
-2. 001_schema.sql — create the application tables, helper functions, baseline RLS, and table grants.
-3. 002_authorization.sql — add the remaining ownership, member, director, manager, and admin policies.
-4. 003_cognito_identity_mapping.sql — allow first-login mapping from a validated Cognito subject and narrow app_users updates.
-5. 004_policy_and_audit_hardening.sql — enforce consent-aware event media visibility and audit activity verification.
+Apply all nine scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
 
-The API must validate Cognito JWTs before beginning a database transaction. It then sets transaction-local context values, never session-global values:
+1. `000_roles.sql` creates the `cw_api` login and grants the RDS IAM role.
+2. `001_schema.sql` creates application tables, helper functions, baseline row-level security (RLS), and grants.
+3. `002_authorization.sql` adds ownership and role policies and checks that `cw_api` is subject to RLS.
+4. `003_cognito_identity_mapping.sql` permits first-login mapping for the verified subject.
+5. `004_policy_and_audit_hardening.sql` enforces media consent and audits activity verification.
+6. `005_certifications_reporting_tickets.sql` establishes the attestation constraint, settings, certificates, tickets, and reporting view.
+7. `005_operations_and_certification.sql` makes certificates immutable and updates monthly reporting to use the latest verification. Both files numbered 005 are required, in this order.
+8. `006_collaboration_authorization.sql` adds collaboration and moderation policies.
+9. `007_operational_audit_coverage.sql` extends operational audit coverage.
 
-- app.cognito_sub: verified Cognito sub claim.
-- app.user_id: UUID looked up by cognito_sub.
-- app.roles: server-derived role names (for observability/other helpers; role authorization is checked against member_roles).
+## Request identity
+
+The public events and announcements endpoints use the API login with no subject or role context. RLS limits these reads to published or completed public events and published announcements within their publication window.
+
+For authenticated routes, the API verifies a Cognito access token before starting a transaction. It sets these values on that transaction only.
+
+- `app.cognito_sub` comes from the verified subject claim.
+- `app.user_id` is the internal UUID mapped to that subject.
+- `app.roles` contains server-derived role names. Authorization checks use `member_roles` directly.
 
 Use SET LOCAL or set_config(..., true) inside the transaction, then run all statements on that same connection and transaction. Clear context automatically by committing/rolling back before returning the connection to the pool. Never accept these values from browser input.
 
-The API login must not own tables, be a superuser, or have BYPASSRLS. The schema owner and migration principal must not be used by the API. The app_user bootstrap path should only create a record for the verified Cognito subject currently in app.cognito_sub. Role assignment remains a separate trusted administrative process; no self-service role grants are provided.
+The API login must not own tables, be a superuser, or have BYPASSRLS. The schema owner and migration principal must not be used by the API. The `app_users` bootstrap path should only create a record for the verified Cognito subject currently in app.cognito_sub. Role assignment remains a separate trusted administrative process; no self-service role grants are provided.
+
+## Local smoke test
+
+Use a fresh, disposable PostgreSQL 16 instance with `pgcrypto` available. Run from this directory with the connection set to the empty test database as a local test superuser. The no-login placeholder below simulates only the existence of the RDS role. Never create it on Aurora.
+
+```sh
+set -e
+export LC_ALL=C
+psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE rds_iam NOLOGIN'
+for file in [0-9]*.sql; do
+  psql -X -v ON_ERROR_STOP=1 -f "$file"
+done
+psql -X -v ON_ERROR_STOP=1 -f tests/workspace.sql
+```
+
+The test switches to `cw_api` for application queries and rolls back its fixtures. It covers anonymous reads, subject mapping, profile and contact isolation, organization links, activity attestation, verified totals, forum access, and identity cleanup after rollback. It does not exercise AWS IAM authentication, Cognito, or regional failover.
 
 ## Required tests before production
 

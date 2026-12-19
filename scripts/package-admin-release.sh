@@ -11,14 +11,14 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/admin-src" "$WORK/api-src" "$WORK/release/admin" "$WORK/release/api" "$OUT_DIR"
 
-cp -a "$ROOT/apps/admin/index.html" "$ROOT/apps/admin/src" "$ROOT/apps/admin/package.json" "$ROOT/apps/admin/tsconfig.json" "$ROOT/apps/admin/vite.config.ts" "$WORK/admin-src/"
-cp -a "$ROOT/apps/api/src" "$ROOT/apps/api/package.json" "$ROOT/apps/api/tsconfig.json" "$WORK/api-src/"
+cp -a "$ROOT/apps/admin/index.html" "$ROOT/apps/admin/src" "$ROOT/apps/admin/package.json" "$ROOT/apps/admin/package-lock.json" "$ROOT/apps/admin/tsconfig.json" "$ROOT/apps/admin/vite.config.ts" "$WORK/admin-src/"
+cp -a "$ROOT/apps/api/src" "$ROOT/apps/api/package.json" "$ROOT/apps/api/package-lock.json" "$ROOT/apps/api/tsconfig.json" "$WORK/api-src/"
 
-npm --prefix "$WORK/admin-src" install --no-audit --no-fund
+npm --prefix "$WORK/admin-src" ci --no-audit --no-fund
 npm --prefix "$WORK/admin-src" run build
-npm --prefix "$WORK/api-src" install --no-audit --no-fund
+npm --prefix "$WORK/api-src" ci --no-audit --no-fund
 npm --prefix "$WORK/api-src" run build
-npm --prefix "$WORK/api-src" install --omit=dev --no-audit --no-fund
+npm --prefix "$WORK/api-src" ci --omit=dev --no-audit --no-fund
 
 cp -a "$WORK/admin-src/dist/." "$WORK/release/admin/"
 cp -a "$WORK/api-src/dist" "$WORK/release/api/"
