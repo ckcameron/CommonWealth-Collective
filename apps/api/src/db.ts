@@ -2,23 +2,26 @@ import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { Signer } from '@aws-sdk/rds-signer'
 import { RDSClient, DescribeGlobalClustersCommand } from '@aws-sdk/client-rds'
+import { readDatabaseTopology } from './db-config.js'
 
 const { Pool } = pg
 const host = required('DATABASE_HOST')
 const port = Number(process.env.DATABASE_PORT ?? '5432')
 const database = process.env.DATABASE_NAME ?? 'commonwealth'
 const user = process.env.DATABASE_USER ?? 'cw_api'
-const globalClusterId = required('AURORA_GLOBAL_CLUSTER_ID')
+const topology = readDatabaseTopology(process.env)
 const controlRegions = (process.env.RDS_CONTROL_REGIONS ?? 'us-west-2,us-east-1,us-east-2')
   .split(',').map(value => value.trim()).filter(Boolean)
 const useIam = (process.env.DATABASE_AUTH_MODE ?? 'iam') === 'iam'
 const caPath = process.env.DATABASE_SSL_CA
 if (!caPath) throw new Error('DATABASE_SSL_CA must point to the trusted Amazon RDS CA bundle')
 
-const rdsClients = controlRegions.map(region => ({ region, client: new RDSClient({ region }) }))
+const rdsClients = (topology.kind === 'global' ? controlRegions : []).map(region => ({ region, client: new RDSClient({ region }) }))
 let cachedWriterRegion: { region: string; expiresAt: number } | undefined
 
 async function discoverWriterRegion(): Promise<string> {
+  if (topology.kind === 'regional-test') return topology.region
+  const globalClusterId = topology.clusterId
   if (cachedWriterRegion && cachedWriterRegion.expiresAt > Date.now()) return cachedWriterRegion.region
   let lastError: unknown
   for (const entry of rdsClients) {
