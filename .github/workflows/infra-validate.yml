@@ -74,6 +74,13 @@ jobs:
           cfn-lint --regions us-east-1 --template infra/aws/audit/template.json
           cfn-guard validate --rules infra/aws/audit/security.guard --data infra/aws/audit/template.json --show-summary all
           python -m unittest discover -s infra/aws/audit -v
+      - name: Validate independent backup infrastructure
+        run: |
+          for template in recovery-plan archive-bucket logical-schedule; do
+            cfn-lint --regions us-west-2 --template "infra/aws/backup/${template}.json"
+            cfn-guard validate --rules infra/aws/backup/security.guard --data "infra/aws/backup/${template}.json" --show-summary all
+          done
+          python -m unittest discover -s infra/aws/backup -v
       - name: Test private host bootstrap safety
         run: python -m unittest discover -s infra/aws/admin-host -p 'test_bootstrap.py' -v
       - name: Test fail-closed deployment gate

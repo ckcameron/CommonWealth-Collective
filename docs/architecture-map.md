@@ -160,6 +160,7 @@ flowchart TD
 | [infra/nginx/](../infra/nginx/) | Separate public/container and private-admin reverse-proxy policy |
 | [infra/aws/application-test/](../infra/aws/application-test/) | Test image build, test network/runtime and release/smoke gates |
 | [infra/aws/aurora-test/](../infra/aws/aurora-test/) | Isolated Aurora test cluster |
+| [infra/aws/backup/](../infra/aws/backup/) | Native snapshot plan, independent archive bucket, scheduled private logical-dump worker; deployment pending |
 | [infra/aws/audit/](../infra/aws/audit/) | Shared control-plane and DNS audit infrastructure |
 | [infra/aws/network/](../infra/aws/network/) | Production regional VPC, subnet, route, security-group and endpoint foundation |
 | [infra/aws/aurora-global/](../infra/aws/aurora-global/) | Aurora Global Database, Cognito and regional workload IAM |
