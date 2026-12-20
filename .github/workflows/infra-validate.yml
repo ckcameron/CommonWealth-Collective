@@ -74,5 +74,7 @@ jobs:
           cfn-lint --regions us-east-1 --template infra/aws/audit/template.json
           cfn-guard validate --rules infra/aws/audit/security.guard --data infra/aws/audit/template.json --show-summary all
           python -m unittest discover -s infra/aws/audit -v
+      - name: Test private host bootstrap safety
+        run: python -m unittest discover -s infra/aws/admin-host -p 'test_bootstrap.py' -v
       - name: Test fail-closed deployment gate
         run: python -m unittest discover -s infra/aws/application-test -p 'test_release.py' -v
