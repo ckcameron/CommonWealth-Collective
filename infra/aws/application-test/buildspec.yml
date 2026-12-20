@@ -11,6 +11,9 @@ phases:
       - test "$AWS_DEFAULT_REGION" = us-west-2
       - test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
       - '[[ "${RELEASE_TAG:-}" =~ ^test-[a-f0-9]{12,64}$ ]]'
+      - test -s database/aurora/000_roles.sql
+      - test -s database/aurora/tests/workspace.sql
+      - test -s database/aurora/tests/governance.sql
       - npm ci
       - npm test
       - npm audit --audit-level=high
