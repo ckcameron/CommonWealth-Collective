@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "node --import tsx --test test/*.test.ts",
-    "test:coverage": "c8 --all --include src/security.ts --check-coverage --lines 95 --functions 95 --branches 90 node --import tsx --test test/*.test.ts"
+    "test:coverage": "c8 --all --include src/security.ts --include src/db-config.ts --include src/credflare.ts --check-coverage --lines 95 --functions 95 --branches 90 node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-rds": "^3.900.0",
