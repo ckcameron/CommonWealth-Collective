@@ -1,0 +1,78 @@
+digraph CommonWealth {
+  graph [
+    bgcolor="#111614", fontname="Helvetica", fontcolor="#f4f1e9",
+    pad="0.30", nodesep="0.30", ranksep="0.42",
+    rankdir=TB, newrank=true, splines=spline, outputorder=edgesfirst,
+    label=<<FONT POINT-SIZE="26" COLOR="#F4F1E9"><B>COMMONWEALTH COLLECTIVE</B></FONT><BR/><FONT POINT-SIZE="12" COLOR="#a8bbb3">SYSTEM MAP  /  SERVICE BOUNDARIES  /  PRODUCTION OUTSTATIONS</FONT>>,
+    labelloc=t, labeljust=l
+  ];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, margin="0.15,0.10", penwidth=1.5, fontcolor="#e9f1ed", color="#9aaca4", fillcolor="#1c2823"];
+  edge [color="#9fb8ac", fontcolor="#c6d6cd", fontname="Helvetica", fontsize=10, arrowsize=0.72, penwidth=1.4];
+
+  community [label=<<B>COMMUNITY</B><BR/><FONT POINT-SIZE="11">Volunteers · members · public</FONT>>, fillcolor="#26332e", color="#a2b8aa"];
+  board [label=<<B>GOVERNANCE</B><BR/><FONT POINT-SIZE="11">Directors · executive director</FONT>>, fillcolor="#26332e", color="#a2b8aa"];
+  {rank=same; community; board;}
+
+  dns [label=<<B>Route 53 · ACM</B><BR/><FONT POINT-SIZE="11">DNS zone live · certificate requested</FONT>>, fillcolor="#143b37", color="#59e1c0"];
+  edgefront [label=<<B>CloudFront → private ALB</B><BR/><FONT POINT-SIZE="11">Isolated preview runtime</FONT>>, fillcolor="#312944", color="#b697ff"];
+  vpn [label=<<B>SSM / VPN</B><BR/><FONT POINT-SIZE="11">Private access only · planned</FONT>>, fillcolor="#483722", color="#f1b762"];
+  release [label=<<B>CI/CD · RELEASE GATE</B><BR/><FONT POINT-SIZE="11">GitHub Actions · CodeBuild · ECR<BR/>Tests · scanned immutable images</FONT>>, fillcolor="#312944",color="#b697ff"];
+  {rank=same; dns; vpn;}
+  {rank=same; release; edgefront;}
+  community -> dns [label="resolve"];
+  dns -> edgefront [style=dashed,label="cutover pending"];
+  board -> vpn [label="approved access"];
+
+  subgraph cluster_public {
+    label="";
+    bgcolor="#1b1b27"; color="#7356ad"; style="rounded"; margin=14;
+    web [label=<<FONT COLOR="#b697ff" POINT-SIZE="11"><B>PUBLIC · ECS FARGATE</B></FONT><BR/><B>React / Vite + Nginx</B><BR/><FONT POINT-SIZE="11">src/ · infra/nginx/</FONT>>, fillcolor="#312944",color="#b697ff"];
+    publicapi [label=<<B>Fastify · public API</B><BR/><FONT POINT-SIZE="11">apps/api/ · public routes</FONT>>, fillcolor="#312944",color="#b697ff"];
+    web -> publicapi [label="same-origin HTTPS"];
+  }
+
+  subgraph cluster_private {
+    label="";
+    bgcolor="#211f1c"; color="#ad7738"; style="rounded"; margin=14;
+    admin [label=<<FONT COLOR="#f1b762" POINT-SIZE="11"><B>PRIVATE ADMIN · EC2</B></FONT><BR/><B>Admin SPA + Nginx</B><BR/><FONT POINT-SIZE="11">apps/admin/ · admin-host/</FONT>>, fillcolor="#312944",color="#b697ff"];
+    privateapi [label=<<B>Fastify · private API</B><BR/><FONT POINT-SIZE="11">Loopback only · no public route</FONT>>, fillcolor="#312944",color="#b697ff"];
+    admin -> privateapi [label="same-origin proxy"];
+  }
+  edgefront -> web [style=dashed];
+  release -> web [style=dashed,label="approved release"];
+  vpn -> admin [style=dashed, minlen=2];
+  {rank=same; web; admin;}
+  {rank=same; publicapi; privateapi;}
+
+  cognito [label=<<B>COGNITO</B><BR/><FONT POINT-SIZE="11">Test pool · TOTP MFA · access JWT</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+  cred [label=<<B>CREDFLARE</B><BR/><FONT POINT-SIZE="11">Hosted ID proofing · pending</FONT>>, fillcolor="#483722",color="#f1b762"];
+  db [shape=cylinder, label=<<B>AURORA POSTGRESQL</B><BR/><FONT POINT-SIZE="11">Private test DB · IAM · RLS<BR/>database/aurora/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+  {rank=same; cred; db; cognito;}
+  publicapi -> cred [style=dashed,label="consent + case"];
+  publicapi -> db [style=dashed,label="IAM + TLS"];
+  privateapi -> db [style=dashed,label="IAM + TLS"];
+  publicapi -> cognito [label="JWT validation"];
+  privateapi -> cognito [label="JWT validation"];
+  
+  subgraph cluster_regions {
+    label="";
+    bgcolor="#211f1c"; color="#ad7738"; style="rounded"; margin=14;
+    west [label=<<FONT COLOR="#f1b762" POINT-SIZE="11"><B>PRODUCTION · PRIMARY</B></FONT><BR/><B>us-west-2</B><BR/><FONT POINT-SIZE="11">Oregon · writer + AZ standby<BR/>ALB / ECS autoscaling</FONT>>,fillcolor="#483722",color="#f1b762"];
+    east [label=<<FONT COLOR="#f1b762" POINT-SIZE="11"><B>PRODUCTION · SECONDARY</B></FONT><BR/><B>us-east-1</B><BR/><FONT POINT-SIZE="11">N. Virginia · regional replica<BR/>ALB / ECS autoscaling</FONT>>,fillcolor="#483722",color="#f1b762"];
+    ohio [label=<<FONT COLOR="#f1b762" POINT-SIZE="11"><B>PRODUCTION · SECONDARY</B></FONT><BR/><B>us-east-2</B><BR/><FONT POINT-SIZE="11">Ohio · regional replica<BR/>ALB / ECS autoscaling</FONT>>,fillcolor="#483722",color="#f1b762"];
+    {rank=same; east; ohio;}
+    west -> east [style=dashed, label="async replication"];
+    west -> ohio [style=dashed, label="async replication"];
+  }
+  db -> west [style=dashed,label="separate production deployment"];
+
+  archive [label=<<B>RECOVERY &amp; ARCHIVE</B><BR/><FONT POINT-SIZE="11">Independent backups twice daily<BR/>Glacier 30 days · 5-year lifecycle</FONT>>,fillcolor="#483722",color="#f1b762"];
+  audit [label=<<B>SHARED AUDIT</B><BR/><FONT POINT-SIZE="11">CloudTrail · KMS · private S3<BR/>Route 53 query logging</FONT>>,fillcolor="#143b37",color="#59e1c0"];
+  west -> archive [style=dashed, label="backup workflow"];
+  ohio -> audit [style=dashed,label="control plane"];
+  {rank=same; archive; audit;}
+
+  legend [shape=plain, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="7" CELLPADDING="9"><TR><TD BGCOLOR="#143b37" COLOR="#59e1c0"><FONT COLOR="#f4f1e9"><B>TEAL</B> · provisioned test/shared</FONT></TD><TD BGCOLOR="#312944" COLOR="#b697ff"><FONT COLOR="#f4f1e9"><B>VIOLET</B> · code / integration</FONT></TD><TD BGCOLOR="#483722" COLOR="#f1b762"><FONT COLOR="#f4f1e9"><B>AMBER</B> · production gate</FONT></TD></TR><TR><TD COLSPAN="3" BORDER="0"><FONT COLOR="#a8bbb3" POINT-SIZE="11">Dashed paths are pending deployment or integration. Topology, not live health.</FONT></TD></TR></TABLE>>];
+  archive -> legend [style=invis];
+  audit -> legend [style=invis];
+}

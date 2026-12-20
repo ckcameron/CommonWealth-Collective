@@ -2,6 +2,14 @@
 
 Responsive public-facing community site and volunteer/community data foundation.
 
+## System map
+
+[![CommonWealth Collective system map: public ECS service, private admin host, Cognito, Credflare, Aurora, CI/CD, audit, and three production outstations](docs/diagrams/system-map.svg)](docs/diagrams/system-map.svg)
+
+**Teal** = provisioned shared/test infrastructure · **Violet** = implemented source / pending service integration · **Amber** = production target or incomplete launch gate. Dotted paths are not active production connections. This is an architecture map, not a live health dashboard.
+
+**[Explore the full outstation, codebase and release maps →](docs/architecture-map.md)** · [Editable diagram source](docs/diagrams/system-map.dot)
+
 ## Front end
 - React 19, TypeScript, Vite, Lucide icons.
 - Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
@@ -12,7 +20,7 @@ Responsive public-facing community site and volunteer/community data foundation.
 ## Backend direction
 **Amazon Aurora PostgreSQL Global Database is the approved system of record.** Terraform under infra/aws/aurora-global provisions a proposed primary in us-west-2, regional secondaries in us-east-1 and us-east-2, cross-AZ Aurora instances, encryption, and Cognito authenticator MFA. The database-native schema and initial authorization policies are under database/aurora/.
 
-Amazon Cognito handles account login. See [authentication setup and verification](docs/identity.md). Credflare identity proofing is disabled.
+Amazon Cognito handles account login. See [authentication setup and verification](docs/identity.md). A hosted Credflare adapter is implemented but identity proofing remains disabled until secure case persistence, consent, provider credentials, and live integration are verified.
 
 ## Private administration
 - Separate Cognito-authenticated admin SPA under `apps/admin`, served by Nginx on a dedicated private EC2 host.
@@ -27,14 +35,14 @@ Amazon Cognito handles account login. See [authentication setup and verification
 - Directors are read-only for private contacts and qualifying-hours records. Manager/admin actions are privileged and audited.
 - Qualifying membership time is a separate append-only ledger with actor and reason; it is not a participant-editable total and must not be inferred from unreviewed activity.
 - Forum access is member-only; moderator controls are manager/admin.
-- Admin must be a separately deployed private-network application behind VPN/internal ALB. It must not be a hidden public route or bundled into the public frontend.
+- Admin must be a separately deployed private-network application accessible only through AWS Systems Manager or approved VPN connectivity. It must not be a hidden public route or bundled into the public frontend.
 - Target AWS topology, encryption, retention, backup, regional failover, and post-quantum crypto-agility are documented in [production architecture](docs/production-architecture.md).
 - Feature boundaries are documented in [volunteer and admin features](docs/volunteer-and-admin-features.md).
 - Public-facing [website terms and privacy policy](docs/website-terms-and-privacy.md) are a draft and require formal organizational adoption and California counsel review before launch.
 - Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
 
 ## Deployment status
-The public and private frontends use Cognito and the Fastify API. The public site reads public feeds through two anonymous endpoints. Profile, contribution, organization and member-forum operations require authentication. The API maps verified subjects to internal users in Aurora PostgreSQL. Local tests cover simulated Cognito, fresh PostgreSQL bootstrap and selected ownership boundaries. Live AWS integration and deployment are unverified. Do not collect production data.
+The public and private frontends use Cognito and the Fastify API. The public site reads public feeds through two anonymous endpoints. Profile, contribution, organization and member-forum operations require authentication. The API maps verified subjects to internal users in Aurora PostgreSQL. Local tests cover simulated Cognito, fresh PostgreSQL bootstrap and selected ownership boundaries. The isolated Aurora PostgreSQL test database and Cognito/ECR/build foundation have been provisioned in us-west-2; database governance tests were exercised against the isolated Aurora instance. Shared Route 53 DNS, ACM certificate request, multi-region CloudTrail and encrypted audit storage are provisioned. The first CloudFront preview runtime failed on an invalid managed cache-policy ID and rolled back; the correction and preflight gate are under review. No preview URL is claimed live until readiness and HTTPS smoke tests pass. The production stack has not been provisioned. Do not collect production data.
 
 ## Launch gates
 Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, port and test Credflare, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.
