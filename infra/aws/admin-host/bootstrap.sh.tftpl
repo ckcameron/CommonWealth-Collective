@@ -7,15 +7,18 @@ aws secretsmanager get-secret-value --secret-id '${tls_private_key_secret_arn}' 
 chown root:root /etc/nginx/tls/admin-fullchain.pem /etc/nginx/tls/admin-private.key
 chmod 0644 /etc/nginx/tls/admin-fullchain.pem
 chmod 0600 /etc/nginx/tls/admin-private.key
-aws s3 cp 's3://${deployment_bundle_bucket}/${deployment_bundle_key}' /tmp/commonwealth-admin-release.tar.gz
-tar -xzf /tmp/commonwealth-admin-release.tar.gz -C /opt/commonwealth
+release_dir="$(mktemp -d /tmp/commonwealth-admin.XXXXXXXX)"
+trap 'rm -rf -- "$release_dir"' EXIT
+aws s3 cp 's3://${deployment_bundle_bucket}/${deployment_bundle_key}' "$release_dir/admin.tar.gz"
+printf '%s  %s\n' '${deployment_bundle_sha256}' "$release_dir/admin.tar.gz" | sha256sum --check --strict -
+tar --no-same-owner --no-same-permissions -xzf "$release_dir/admin.tar.gz" -C /opt/commonwealth
 test -f /opt/commonwealth/admin/index.html
 test -f /opt/commonwealth/api/dist/server.js
 test -f '${rds_ca_bundle_path}'
 cp -a /opt/commonwealth/admin/. /srv/commonwealth/admin/
 chown -R root:root /srv/commonwealth/admin
-find /srv/commonwealth/admin -type d -exec chmod 0755 {} \;
-find /srv/commonwealth/admin -type f -exec chmod 0644 {} \\;
+find /srv/commonwealth/admin -type d -exec chmod 0755 {} +
+find /srv/commonwealth/admin -type f -exec chmod 0644 {} +
 echo '${nginx_main_b64}' | base64 -d > /etc/nginx/nginx.conf
 echo '${nginx_admin_b64}' | base64 -d > /etc/nginx/conf.d/admin.conf
 rm -f /etc/nginx/conf.d/default.conf
