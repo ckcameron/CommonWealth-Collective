@@ -5,7 +5,7 @@ import rateLimit from '@fastify/rate-limit'
 import { registerCommunity } from './community.js'
 import { pool } from './db.js'
 import { verifyAccessToken } from './auth.js'
-import { canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput } from './security.js'
+import { canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner, participantDeclaration } from './security.js'
 
 const app = Fastify({
   logger: {
@@ -199,14 +199,21 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
   return withUserContext(user.cognitoSub, user.displayName, async (client) => {
     const access = await client.query<{role:string}>('SELECT role FROM public.member_roles WHERE user_id=app.current_user_id()')
     if (!access.rows.some(row => ['manager','admin'].includes(row.role))) return reply.code(403).send({error:'forbidden'})
-    const setting = await client.query<{setting_value: {name:string;title:string;signature_object_key:string|null;signature_sha256:string|null}}>(
+    if (!certificationIssuanceEnabled(process.env)) return reply.code(409).send({error:'official certification issuance is disabled'})
+    const setting = await client.query<{setting_value: unknown}>(
       "SELECT setting_value FROM public.organization_settings WHERE setting_key='monthly_certification_signer'")
     const signer = setting.rows[0]?.setting_value
-    if (!signer?.signature_object_key || !signer.signature_sha256) return reply.code(409).send({error:'founder signature asset and SHA-256 digest have not been configured; certificate issuance is disabled'})
+    if (!approvedCertificationSigner(signer, process.env)) return reply.code(409).send({error:'authorized signature asset and pinned SHA-256 digest have not been verified; certification issuance is disabled'})
     const monthStart = params.month + '-01'
+    const identity = await client.query<{status:string;completed_at:Date|null}>(`
+      SELECT status,completed_at FROM public.identity_verifications
+      WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1
+    `, [params.participantId])
+    if (identity.rows[0]?.status !== 'completed' || !identity.rows[0].completed_at)
+      return reply.code(409).send({error:'participant identity verification is not complete'})
     const aggregate = await client.query(`
       WITH verified AS (
-        SELECT a.id,a.title,a.started_at,a.ended_at,a.duration_minutes,a.category,a.participant_attested_at,
+        SELECT a.id,a.title,a.started_at,a.ended_at,a.duration_minutes,a.category,a.participant_attested_at,a.participant_legal_attestation,
           CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
                WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END::integer AS verified_minutes
         FROM public.activities a
@@ -214,31 +221,36 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
           WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1) v
           ON v.outcome IN ('confirmed','partially_confirmed')
         WHERE a.participant_id=$1 AND a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
+          AND a.participant_legal_attestation=$3
           AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
       )
       SELECT u.display_name,count(v.id)::integer AS activity_count,
         COALESCE(sum(v.verified_minutes),0)::integer AS total_minutes,
+        max(v.participant_attested_at) AS last_participant_attested_at,
         COALESCE(jsonb_agg(jsonb_build_object('activity_id',v.id,'title',v.title,'started_at',v.started_at,
           'ended_at',v.ended_at,'reported_minutes',v.duration_minutes,'verified_minutes',v.verified_minutes,
-          'category',v.category,'participant_attested_at',v.participant_attested_at) ORDER BY v.started_at)
+          'category',v.category,'participant_attested_at',v.participant_attested_at,
+          'participant_legal_attestation',v.participant_legal_attestation) ORDER BY v.started_at)
           FILTER (WHERE v.id IS NOT NULL),'[]'::jsonb) AS activity_snapshot
       FROM public.app_users u LEFT JOIN verified v ON true WHERE u.id=$1 GROUP BY u.id,u.display_name
-    `, [params.participantId,monthStart])
+    `, [params.participantId,monthStart,participantDeclaration])
     const row = aggregate.rows[0]
     if (!row) return reply.code(404).send({error:'participant not found'})
+    if (!row.last_participant_attested_at || !Number.isInteger(row.total_minutes) || row.total_minutes <= 0)
+      return reply.code(409).send({error:'no positive independently reviewed and participant-attested minutes in this reporting period'})
     const hours = Math.floor(row.total_minutes/60), minutes = row.total_minutes%60
-    const statement = `CommonWealth Collective affirms that ${row.display_name} volunteered with the organization for ${hours} hours and ${minutes} minutes during ${params.month}, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. Participant attestations and any separate third-party verifications are maintained as distinct records.`
+    const statement = `CommonWealth Collective affirms that ${row.display_name} volunteered with the organization for ${hours} hours and ${minutes} minutes during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
     const declaration = 'The participant legally affirmed that the submitted activity descriptions, dates, periods, and durations represent volunteer work personally performed and are true and complete to the best of their knowledge.'
     const result = await client.query(`
       INSERT INTO public.monthly_volunteer_certifications
         (participant_id,reporting_month,total_minutes,activity_count,certification_statement,
          participant_declaration,activity_snapshot,participant_attested_at,signer_name,signer_title,signature_object_key,
          signature_sha256,issued_by)
-      VALUES($1,$2::date,$3,$4,$5,$6,$7::jsonb,now(),$8,$9,$10,$11,app.current_user_id())
+      VALUES($1,$2::date,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,app.current_user_id())
       ON CONFLICT(participant_id,reporting_month) DO NOTHING
       RETURNING id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
-      JSON.stringify(row.activity_snapshot ?? []),signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
+      JSON.stringify(row.activity_snapshot ?? []),row.last_participant_attested_at,signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
     return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
   })
