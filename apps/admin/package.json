@@ -13,11 +13,11 @@
     "amazon-cognito-identity-js": "6.3.22"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "c8": "^12.0.0",
     "tsx": "^4.19.2",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.3"
   },
   "overrides": {
     "glob": "^14.0.6",

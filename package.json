@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "amazon-cognito-identity-js": "6.3.22",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.93.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -20,6 +20,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   }
 }
