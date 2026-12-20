@@ -13,22 +13,23 @@ digraph CommonWealth {
   board [label=<<B>GOVERNANCE</B><BR/><FONT POINT-SIZE="11">Directors · executive director</FONT>>, fillcolor="#26332e", color="#a2b8aa"];
   {rank=same; community; board;}
 
-  dns [label=<<B>Route 53 · ACM</B><BR/><FONT POINT-SIZE="11">DNS zone live · certificate requested</FONT>>, fillcolor="#143b37", color="#59e1c0"];
-  edgefront [label=<<B>CloudFront → private ALB</B><BR/><FONT POINT-SIZE="11">Isolated preview runtime</FONT>>, fillcolor="#312944", color="#b697ff"];
+  dns [label=<<B>Route 53 · ACM</B><BR/><FONT POINT-SIZE="11">Two zones created · DNS delegation pending</FONT>>, fillcolor="#143b37", color="#59e1c0"];
+  edgefront [label=<<B>CloudFront → private ALB</B><BR/><FONT POINT-SIZE="11">Isolated preview · HTTPS edge live</FONT>>, fillcolor="#143b37", color="#59e1c0"];
   vpn [label=<<B>SSM / VPN</B><BR/><FONT POINT-SIZE="11">Private access only · planned</FONT>>, fillcolor="#483722", color="#f1b762"];
   release [label=<<B>CI/CD · RELEASE GATE</B><BR/><FONT POINT-SIZE="11">GitHub Actions · CodeBuild · ECR<BR/>Tests · scanned immutable images</FONT>>, fillcolor="#312944",color="#b697ff"];
   {rank=same; dns; vpn;}
   {rank=same; release; edgefront;}
   community -> dns [label="resolve"];
-  dns -> edgefront [style=dashed,label="cutover pending"];
+  dns -> edgefront [style=dashed,label="custom DNS pending"];
+  community -> edgefront [label="preview URL"];
   board -> vpn [label="approved access"];
 
   subgraph cluster_public {
     label="";
     bgcolor="#1b1b27"; color="#7356ad"; style="rounded"; margin=14;
-    web [label=<<FONT COLOR="#b697ff" POINT-SIZE="11"><B>PUBLIC · ECS FARGATE</B></FONT><BR/><B>React / Vite + Nginx</B><BR/><FONT POINT-SIZE="11">src/ · infra/nginx/</FONT>>, fillcolor="#312944",color="#b697ff"];
-    publicapi [label=<<B>Fastify · public API</B><BR/><FONT POINT-SIZE="11">apps/api/ · public routes</FONT>>, fillcolor="#312944",color="#b697ff"];
-    web -> publicapi [label="same-origin HTTPS"];
+    web [label=<<FONT COLOR="#59e1c0" POINT-SIZE="11"><B>PUBLIC · ECS FARGATE</B></FONT><BR/><B>React / Vite + Nginx</B><BR/><FONT POINT-SIZE="11">src/ · infra/nginx/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+    publicapi [label=<<B>Fastify · public API</B><BR/><FONT POINT-SIZE="11">apps/api/ · public routes</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+    web -> publicapi [label="loopback proxy"];
   }
 
   subgraph cluster_private {
@@ -38,7 +39,7 @@ digraph CommonWealth {
     privateapi [label=<<B>Fastify · private API</B><BR/><FONT POINT-SIZE="11">Loopback only · no public route</FONT>>, fillcolor="#312944",color="#b697ff"];
     admin -> privateapi [label="same-origin proxy"];
   }
-  edgefront -> web [style=dashed];
+  edgefront -> web [label="private HTTP · preview"];
   release -> web [style=dashed,label="approved release"];
   vpn -> admin [style=dashed, minlen=2];
   {rank=same; web; admin;}
@@ -49,10 +50,10 @@ digraph CommonWealth {
   db [shape=cylinder, label=<<B>AURORA POSTGRESQL</B><BR/><FONT POINT-SIZE="11">Private test DB · IAM · RLS<BR/>database/aurora/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
   {rank=same; cred; db; cognito;}
   publicapi -> cred [style=dashed,label="consent + case"];
-  publicapi -> db [style=dashed,label="IAM + TLS"];
+  publicapi -> db [label="IAM + TLS"];
   privateapi -> db [style=dashed,label="IAM + TLS"];
-  publicapi -> cognito [label="JWT validation"];
-  privateapi -> cognito [label="JWT validation"];
+  publicapi -> cognito [style=dashed,label="JWT configured"];
+  privateapi -> cognito [style=dashed,label="JWT validation"];
   
   subgraph cluster_regions {
     label="";
@@ -66,7 +67,7 @@ digraph CommonWealth {
   }
   db -> west [style=dashed,label="separate production deployment"];
 
-  archive [label=<<B>RECOVERY &amp; ARCHIVE</B><BR/><FONT POINT-SIZE="11">Independent backups twice daily<BR/>Glacier 30 days · 5-year lifecycle</FONT>>,fillcolor="#483722",color="#f1b762"];
+  archive [label=<<B>RECOVERY &amp; ARCHIVE</B><BR/><FONT POINT-SIZE="11">Backup code ready · jobs inactive<BR/>Glacier 30 days · 5-year lifecycle</FONT>>,fillcolor="#483722",color="#f1b762"];
   audit [label=<<B>SHARED AUDIT</B><BR/><FONT POINT-SIZE="11">CloudTrail · KMS · private S3<BR/>Route 53 query logging</FONT>>,fillcolor="#143b37",color="#59e1c0"];
   west -> archive [style=dashed, label="backup workflow"];
   ohio -> audit [style=dashed,label="control plane"];

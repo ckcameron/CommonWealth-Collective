@@ -37,8 +37,8 @@ The `compute` Terraform root provisions:
 
 ## Deployment status
 
-No AWS resources have been applied. The Terraform is an infrastructure definition only. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
+The production Terraform roots remain unapplied. Separately deployed CloudFormation test and shared infrastructure include the isolated Aurora test cluster, Cognito/ECR/build foundation, CloudFront private VPC origin, ALB, ECS test service, public Route 53 zones, and encrypted CloudTrail/DNS audit foundation. The isolated test stack passed 15/15 anonymous HTTPS smoke checks. Custom hostname delegation, certificate issuance, production deployment, independent backups and restore verification remain pending. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
 
 
 ## Account isolation
-All four Terraform roots require the verified 12-digit `aws_account_id` input; every regional AWS provider is configured with `allowed_account_ids`. Verify the actual execution identity with `aws sts get-caller-identity` before initialization/plan and use isolated, account-specific state locations. Do not reuse another account's Terraform state. Examples deliberately contain an invalid placeholder. No AWS changes are authorized until the replacement account is selected and verified.
+All four Terraform roots require the verified 12-digit `aws_account_id` input; every regional AWS provider is configured with `allowed_account_ids`. Verify the actual execution identity with `aws sts get-caller-identity` before initialization/plan and use isolated, account-specific state locations. Do not reuse another account's Terraform state. Examples deliberately contain an invalid placeholder. Always verify the intended AWS account before applying; do not reuse another account's state or deploy production without its approved cost and launch gates.
