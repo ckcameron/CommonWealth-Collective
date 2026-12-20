@@ -1,0 +1,91 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Twice-daily Aurora native recovery points with independent vault copy. Deploy only after approved cluster, role, encryption and cross-account copy review.",
+  "Parameters": {
+    "DatabaseClusterArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:rds:[a-z0-9-]+:[0-9]{12}:cluster:[A-Za-z0-9-]+",
+      "Description": "Exact Aurora writer cluster ARN"
+    },
+    "BackupRoleArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+",
+      "Description": "Existing narrowly scoped AWS Backup role"
+    },
+    "SourceVaultName": {
+      "Type": "String",
+      "AllowedPattern": "[A-Za-z0-9_-]{2,50}",
+      "Description": "Existing encrypted source backup vault"
+    },
+    "DestinationVaultArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:backup:[a-z0-9-]+:[0-9]{12}:backup-vault:[A-Za-z0-9_-]+",
+      "Description": "Existing independently controlled destination vault in approved account and region"
+    }
+  },
+  "Resources": {
+    "Plan": {
+      "Type": "AWS::Backup::BackupPlan",
+      "Properties": {
+        "BackupPlan": {
+          "BackupPlanName": "commonwealth-aurora-twice-daily",
+          "BackupPlanRule": [
+            {
+              "RuleName": "aurora-snapshots-every-12h",
+              "TargetBackupVault": {
+                "Ref": "SourceVaultName"
+              },
+              "ScheduleExpression": "cron(0 0,12 * * ? *)",
+              "ScheduleExpressionTimezone": "Etc/UTC",
+              "StartWindowMinutes": 60,
+              "CompletionWindowMinutes": 480,
+              "Lifecycle": {
+                "DeleteAfterDays": 35
+              },
+              "CopyActions": [
+                {
+                  "DestinationBackupVaultArn": {
+                    "Ref": "DestinationVaultArn"
+                  },
+                  "Lifecycle": {
+                    "DeleteAfterDays": 35
+                  }
+                }
+              ],
+              "RecoveryPointTags": {
+                "Project": "CommonwealthCollective",
+                "Purpose": "ApplicationRecovery"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Selection": {
+      "Type": "AWS::Backup::BackupSelection",
+      "Properties": {
+        "BackupPlanId": {
+          "Ref": "Plan"
+        },
+        "BackupSelection": {
+          "SelectionName": "commonwealth-aurora-exact-cluster",
+          "IamRoleArn": {
+            "Ref": "BackupRoleArn"
+          },
+          "Resources": [
+            {
+              "Ref": "DatabaseClusterArn"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "BackupPlanId": {
+      "Value": {
+        "Ref": "Plan"
+      }
+    }
+  }
+}
