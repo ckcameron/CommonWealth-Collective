@@ -4,6 +4,7 @@ credentials for the explicitly selected test account; never starts a deployment.
 """
 import argparse
 import json
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -38,6 +39,24 @@ def verify_scan(repository, result, account):
     return f"{account}.dkr.ecr.{REGION}.amazonaws.com/{repository}@{digest}"
 
 
+def verify_cloudfront_policies(cache, origin):
+    """Reject missing, wrong or caching-enabled policies before creating any resources."""
+    c = cache["CachePolicy"]["CachePolicyConfig"]
+    o = origin["OriginRequestPolicy"]["OriginRequestPolicyConfig"]
+    if c.get("Name") != "Managed-CachingDisabled" or any(
+        type(c.get(k)) is not int or c[k] != 0 for k in ("MinTTL", "DefaultTTL", "MaxTTL")
+    ):
+        raise ValueError("CloudFront cache policy must disable caching")
+    h = o.get("HeadersConfig", {})
+    if (o.get("Name") != "Managed-AllViewerExceptHostHeader"
+            or h.get("HeaderBehavior") != "allExcept"
+            or sorted(x.lower() for x in h.get("Headers", {}).get("Items", [])) != ["host"]
+            or o.get("CookiesConfig", {}).get("CookieBehavior") != "all"
+            or o.get("QueryStringsConfig", {}).get("QueryStringBehavior") != "all"):
+        raise ValueError("CloudFront origin policy must forward authorization, cookies and query strings, except Host")
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", required=True)
@@ -47,6 +66,12 @@ def main():
         parser.error("Supply an explicit 12-digit account and test release tag")
     if aws("sts", "get-caller-identity")["Account"] != args.account:
         raise ValueError("AWS credential account mismatch")
+    runtime = json.loads(Path(__file__).with_name("runtime.json").read_text())
+    behavior = runtime["Resources"]["Distribution"]["Properties"]["DistributionConfig"]["DefaultCacheBehavior"]
+    verify_cloudfront_policies(
+        aws("cloudfront", "get-cache-policy", "--id", behavior["CachePolicyId"]),
+        aws("cloudfront", "get-origin-request-policy", "--id", behavior["OriginRequestPolicyId"]),
+    )
     images = {}
     for repository in REPOSITORIES:
         result = aws("ecr", "describe-image-scan-findings", "--repository-name", repository,
