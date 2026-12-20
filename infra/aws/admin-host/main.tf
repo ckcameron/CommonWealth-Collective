@@ -8,6 +8,7 @@ locals {
   user_data = templatefile("${path.module}/bootstrap.sh.tftpl", {
     deployment_bundle_bucket   = var.deployment_bundle_bucket
     deployment_bundle_key      = var.deployment_bundle_key
+    deployment_bundle_sha256   = var.deployment_bundle_sha256
     tls_certificate_secret_arn = var.tls_certificate_secret_arn
     tls_private_key_secret_arn = var.tls_private_key_secret_arn
     nginx_main_b64             = base64encode(file("${path.module}/../../nginx/nginx.conf"))
@@ -26,16 +27,21 @@ locals {
 
 resource "aws_security_group" "admin_host" {
   name        = local.name
-  description = "Private administration host; TLS ingress from approved VPN clients only."
+  description = "Private administration host; optional TLS ingress from approved VPN clients only."
   vpc_id      = var.vpc_id
 
-  ingress {
-    description = "HTTPS from approved VPN clients"
-    protocol    = "tcp"
-    from_port   = 443
-    to_port     = 443
-    cidr_blocks = var.vpn_client_cidrs
-  }
+  # Explicit [] revokes all previously configured ingress in SSM-only mode.
+  ingress = length(var.vpn_client_cidrs) == 0 ? [] : [{
+    description      = "HTTPS from approved VPN clients"
+    protocol         = "tcp"
+    from_port        = 443
+    to_port          = 443
+    cidr_blocks      = var.vpn_client_cidrs
+    ipv6_cidr_blocks = []
+    prefix_list_ids  = []
+    security_groups  = []
+    self             = false
+  }]
 
   egress {
     description     = "HTTPS to private AWS interface endpoints only"
