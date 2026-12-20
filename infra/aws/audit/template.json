@@ -1,0 +1,343 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Commonwealth control-plane audit and encrypted DNS logging destination. Deploy only in us-east-1; does not change records or attach query logging to the existing zone.",
+  "Parameters": {
+    "PublicHostedZoneId": {
+      "Type": "String",
+      "AllowedPattern": "^Z[A-Z0-9]+$",
+      "Description": "Existing public zone ID without /hostedzone/ prefix"
+    }
+  },
+  "Rules": {
+    "DeployInUSEast1": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "AWS::Region"
+              },
+              "us-east-1"
+            ]
+          },
+          "AssertDescription": "Route 53 query log group must live in us-east-1."
+        }
+      ]
+    }
+  },
+  "Resources": {
+    "AuditKey": {
+      "Type": "AWS::KMS::Key",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Description": "Commonwealth CloudTrail and Route 53 security logs",
+        "EnableKeyRotation": true,
+        "PendingWindowInDays": 30,
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "EnableAccountIAM",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+                }
+              },
+              "Action": "kms:*",
+              "Resource": "*"
+            },
+            {
+              "Sid": "AllowSpecificTrailEncrypt",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": [
+                "kms:GenerateDataKey*"
+              ],
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/commonwealth-control-plane"
+                  }
+                },
+                "StringLike": {
+                  "kms:EncryptionContext:aws:cloudtrail:arn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/commonwealth-control-plane"
+                  }
+                }
+              }
+            },
+            {
+              "Sid": "DescribeForSpecificTrail",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": "kms:DescribeKey",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/commonwealth-control-plane"
+                  }
+                }
+              }
+            },
+            {
+              "Sid": "AllowDNSLogEncryption",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": {
+                  "Fn::Sub": "logs.${AWS::Region}.amazonaws.com"
+                }
+              },
+              "Action": [
+                "kms:Encrypt",
+                "kms:Decrypt",
+                "kms:ReEncrypt*",
+                "kms:GenerateDataKey*",
+                "kms:DescribeKey"
+              ],
+              "Resource": "*",
+              "Condition": {
+                "ArnEquals": {
+                  "kms:EncryptionContext:aws:logs:arn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "TrailBucket": {
+      "Type": "AWS::S3::Bucket",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "aws:kms",
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "AuditKey",
+                    "Arn"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicPolicy": true,
+          "RestrictPublicBuckets": true
+        },
+        "OwnershipControls": {
+          "Rules": [
+            {
+              "ObjectOwnership": "BucketOwnerEnforced"
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "FiveYearRetention",
+              "Status": "Enabled",
+              "Transitions": [
+                {
+                  "StorageClass": "GLACIER",
+                  "TransitionInDays": 30
+                }
+              ],
+              "ExpirationInDays": 1827,
+              "NoncurrentVersionTransitions": [
+                {
+                  "StorageClass": "GLACIER",
+                  "TransitionInDays": 30
+                }
+              ],
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1827
+              },
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+              }
+            }
+          ],
+          "TransitionDefaultMinimumObjectSize": "varies_by_storage_class"
+        }
+      }
+    },
+    "TrailBucketPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "TrailBucket"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "EnforceTLS",
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "TrailBucket",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${TrailBucket.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            },
+            {
+              "Sid": "CloudTrailAclCheck",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": "s3:GetBucketAcl",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "TrailBucket",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/commonwealth-control-plane"
+                  }
+                }
+              }
+            },
+            {
+              "Sid": "CloudTrailWrite",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "cloudtrail.amazonaws.com"
+              },
+              "Action": "s3:PutObject",
+              "Resource": {
+                "Fn::Sub": "${TrailBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/commonwealth-control-plane"
+                  },
+                  "s3:x-amz-acl": "bucket-owner-full-control"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ManagementTrail": {
+      "Type": "AWS::CloudTrail::Trail",
+      "DependsOn": [
+        "TrailBucketPolicy"
+      ],
+      "Properties": {
+        "TrailName": "commonwealth-control-plane",
+        "S3BucketName": {
+          "Ref": "TrailBucket"
+        },
+        "KMSKeyId": {
+          "Fn::GetAtt": [
+            "AuditKey",
+            "Arn"
+          ]
+        },
+        "IsLogging": true,
+        "IsMultiRegionTrail": true,
+        "IncludeGlobalServiceEvents": true,
+        "EnableLogFileValidation": true,
+        "EventSelectors": [
+          {
+            "IncludeManagementEvents": true,
+            "ReadWriteType": "All"
+          }
+        ]
+      }
+    },
+    "DNSLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "LogGroupName": "/aws/route53/commonwealthcollective.la",
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "AuditKey",
+            "Arn"
+          ]
+        },
+        "RetentionInDays": 30
+      }
+    },
+    "DNSLogDeliveryPolicy": {
+      "Type": "AWS::Logs::ResourcePolicy",
+      "DependsOn": [
+        "DNSLogGroup"
+      ],
+      "Properties": {
+        "PolicyName": "commonwealth-route53-query-delivery",
+        "PolicyDocument": {
+          "Fn::Sub": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"route53.amazonaws.com\"}, \"Action\": [\"logs:CreateLogStream\", \"logs:PutLogEvents\"], \"Resource\": \"arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la:*\", \"Condition\": {\"StringEquals\": {\"aws:SourceAccount\": \"${AWS::AccountId}\"}, \"ArnLike\": {\"aws:SourceArn\": \"arn:${AWS::Partition}:route53:::hostedzone/${PublicHostedZoneId}\"}}}]}"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "TrailArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ManagementTrail",
+          "Arn"
+        ]
+      }
+    },
+    "TrailBucketName": {
+      "Value": {
+        "Ref": "TrailBucket"
+      }
+    },
+    "DNSLogGroupArn": {
+      "Value": {
+        "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la"
+      }
+    },
+    "AuditKeyArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "AuditKey",
+          "Arn"
+        ]
+      }
+    }
+  }
+}
