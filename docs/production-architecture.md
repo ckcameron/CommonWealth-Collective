@@ -56,18 +56,23 @@ Use a crypto-agility design rather than claiming that all current AWS services a
 
 ## Current implementation status
 
-Committed:
-- Terraform for an encrypted Aurora PostgreSQL Global Database across us-west-2, us-east-1, and us-east-2, including a second-AZ warm standby in each region.
-- Cognito user pool with mandatory authenticator-app MFA.
-- Aurora-native schema baseline, Cognito subject mapping, application DB role using IAM authentication, initial RLS policies, and an ECS task role scoped to all regional database clusters.
-- Fastify API with Cognito JWT verification, IAM database authentication, dynamic global-writer region discovery, transaction-local RLS context, and initial member/admin feature routes. API/database integration and role/ownership RLS tests have not yet been run against Aurora.
+See the [system, outstation, and codebase maps](architecture-map.md) for the component relationships and explicit deployment legend.
 
-Not yet implemented or deployed:
-- No AWS account resources have been provisioned. Terraform consumes pre-existing VPC subnets, security groups, and KMS keys; it does not create them.
-- No ECS services, public ALB/WAF, private admin service/VPN, S3 media buckets, backup vault, twice-daily backup orchestration, or five-year Glacier archive lifecycle has been deployed.
-- Live Aurora and Cognito integration tests, ECS deployment, the media pipeline and full private-admin UI coverage remain incomplete.
-- SQL migrations and RLS policies have not been applied or tested against Aurora.
-- Credflare Sandbox has not been tested end-to-end.
-- No post-quantum end-to-end path is currently deployed.
+**Provisioned shared/test resources:**
+- Isolated us-west-2 Aurora PostgreSQL Serverless v2 test database, IAM authentication, database-native schema and RLS. Governance regression tests have been exercised on the isolated database.
+- Invitation-only test Cognito pool requiring authenticator-app MFA; private source bucket, on-demand CodeBuild, and encrypted immutable ECR repositories for the public web and API.
+- Public Route 53 hosted zone; ACM certificate requested for the production apex/www domain. DNS validation records exist but issuance and registrar delegation must be verified before cutover.
+- Shared multi-region CloudTrail management-event trail, KMS-encrypted S3 audit bucket with 30-day Glacier and five-year lifecycle, and KMS-encrypted Route 53 query log destination. CloudTrail has reported successful log delivery.
 
-Do not apply the Terraform until account access, network resources, KMS keys, regional engine-version availability, costs, and the operational recovery plan are reviewed. Do not cut over production data until API authorization, RLS, Cognito MFA, Credflare, failover, and backup restore tests pass.
+**Implemented in source, not yet verified end-to-end:**
+- Fastify API with Cognito JWT verification, IAM database authentication, dynamic global-writer region discovery, transaction-local RLS context, and public/member/admin routes.
+- An isolated CloudFront VPC-origin/ALB/ECS test runtime template, immutable release gate, and credential-free HTTPS smoke-test utility. The first runtime creation failed on a managed-policy ID; the corrected ID was retrieved from AWS and regression tests were added. Do not consider it available until CloudFormation, ECS readiness, and HTTPS smoke checks pass.
+- Hosted Credflare identity-proofing adapter. Secure consent, case persistence, routing, credentials and end-to-end sandbox verification are pending.
+
+**Production launch gates:**
+- Three-region Aurora Global Database and cross-AZ standby, regional Fargate services and autoscaling, WAF, end-to-end TLS, a private EC2 administrator instance and SSM/VPN access.
+- Production Cognito MFA enrollment and end-to-end account authorization, approved membership policy, signed monthly certifications using the actual authorized founder signature, and media/meeting workflows.
+- Independent twice-daily application backup jobs and archival/export/restore workflow. The audit-log lifecycle is not a substitute for database backups.
+- Data privacy, legal and governance approvals, operational failover and restore exercises, and post-quantum end-to-end interoperability validation.
+
+Do not collect real volunteer data on the isolated test stack. Do not apply the production Terraform until its costs, region choices, and operational recovery plan are reviewed. Do not cut over production data until authorization, Cognito MFA, Credflare, failover, and backup restore tests pass.
