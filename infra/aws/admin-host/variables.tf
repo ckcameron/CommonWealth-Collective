@@ -32,11 +32,12 @@ variable "private_admin_subnet_cidr" {
   }
 }
 variable "vpn_client_cidrs" {
-  description = "Only VPN/client CIDRs may reach the private admin host on TLS."
+  description = "Approved VPN client CIDRs; leave empty for SSM-only access with no ingress."
   type        = list(string)
+  default     = []
   validation {
-    condition     = length(var.vpn_client_cidrs) > 0 && alltrue([for cidr in var.vpn_client_cidrs : can(cidrnetmask(cidr)) && cidr != "0.0.0.0/0"])
-    error_message = "At least one valid VPN client CIDR is required; public ingress is not permitted."
+    condition     = alltrue([for cidr in var.vpn_client_cidrs : try(cidrnetmask(cidr) != "0.0.0.0", false)])
+    error_message = "Supply valid IPv4 VPN CIDRs; a default route or unrestricted ingress is prohibited."
   }
 }
 variable "vpc_endpoint_security_group_id" {
@@ -87,6 +88,14 @@ variable "deployment_bundle_bucket" {
 }
 variable "deployment_bundle_key" {
   type = string
+}
+variable "deployment_bundle_sha256" {
+  description = "SHA-256 of the independently approved release archive, verified at bootstrap before extraction."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.deployment_bundle_sha256))
+    error_message = "Supply the lowercase 64-character SHA-256 digest of the approved archive."
+  }
 }
 variable "tls_certificate_secret_arn" {
   type = string
