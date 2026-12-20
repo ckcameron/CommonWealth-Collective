@@ -79,6 +79,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Package isolated preview build inputs
+        run: bash scripts/package-preview-release.sh HEAD "$RUNNER_TEMP/preview-source"
       - name: Package admin host release bundle
         run: |
           bash scripts/package-admin-release.sh "$RUNNER_TEMP/release"

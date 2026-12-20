@@ -16,7 +16,7 @@ Check the actual AWS account and region before applying. Use CloudFormation
 pre-deployment validation and inspect operation events. Stateful resources
 are retained on deletion; the pool also has deletion protection.
 
-For each release, package an audited snapshot of tracked application source
+For each release, run `bash scripts/package-preview-release.sh COMMIT OUTPUT_DIR` from a verified checkout. It packages the exact tracked revision, checks archive integrity and rejects missing SQL regression fixtures, keys, environment files, symlinks and dependency trees. Do not assemble source ZIPs manually. Package an audited snapshot of tracked application source
 (exclude .git, node_modules, dist, .env, credentials, private signing assets and
 volunteer information). Include both lockfiles and the buildspec. Upload it
 under source/<release>.zip to the private source bucket and start the project
