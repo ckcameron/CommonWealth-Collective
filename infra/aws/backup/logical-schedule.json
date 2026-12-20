@@ -1,0 +1,83 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Twice-daily launch of a dedicated private logical dump task; disabled by default until tested.",
+  "Parameters": {
+    "ClusterArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:ecs:[a-z0-9-]+:[0-9]{12}:cluster/[A-Za-z0-9_-]+",
+      "Description": "Existing production private ECS cluster"
+    },
+    "TaskDefinitionArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:ecs:[a-z0-9-]+:[0-9]{12}:task-definition/[A-Za-z0-9_-]+:[0-9]+",
+      "Description": "Exact reviewed immutable backup task definition revision"
+    },
+    "SchedulerRoleArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+",
+      "Description": "Existing scheduler role limited to this exact task and ECS cluster"
+    },
+    "SubnetIds": {
+      "Type": "List<AWS::EC2::Subnet::Id>"
+    },
+    "SecurityGroupId": {
+      "Type": "AWS::EC2::SecurityGroup::Id"
+    },
+    "ScheduleState": {
+      "Type": "String",
+      "Default": "DISABLED",
+      "AllowedValues": [
+        "DISABLED",
+        "ENABLED"
+      ]
+    }
+  },
+  "Resources": {
+    "Schedule": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "Name": "commonwealth-aurora-logical-dump",
+        "ScheduleExpression": "cron(0 0,12 * * ? *)",
+        "ScheduleExpressionTimezone": "Etc/UTC",
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "State": {
+          "Ref": "ScheduleState"
+        },
+        "Target": {
+          "Arn": {
+            "Ref": "ClusterArn"
+          },
+          "RoleArn": {
+            "Ref": "SchedulerRoleArn"
+          },
+          "EcsParameters": {
+            "TaskDefinitionArn": {
+              "Ref": "TaskDefinitionArn"
+            },
+            "TaskCount": 1,
+            "LaunchType": "FARGATE",
+            "NetworkConfiguration": {
+              "AwsvpcConfiguration": {
+                "AssignPublicIp": "DISABLED",
+                "Subnets": {
+                  "Ref": "SubnetIds"
+                },
+                "SecurityGroups": [
+                  {
+                    "Ref": "SecurityGroupId"
+                  }
+                ]
+              }
+            }
+          },
+          "RetryPolicy": {
+            "MaximumRetryAttempts": 0,
+            "MaximumEventAgeInSeconds": 3600
+          }
+        }
+      }
+    }
+  }
+}
