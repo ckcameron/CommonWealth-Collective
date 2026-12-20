@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   normalizeRoles, canReadAdminPortal, canManageAdmin, sanitizeLogUrl,
   validateTicketInput, validateMonth, validateParticipantDeclaration,
+  certificationIssuanceEnabled, approvedCertificationSigner,
 } from '../src/security.js'
 
 test('normalizes only known roles and removes duplicates', () => {
@@ -44,4 +45,45 @@ test('ticket validation handles omitted optional fields without accepting them',
 test('request log URL omits query and fragment data',()=>{
   assert.equal(sanitizeLogUrl('/api/profile?email=private@example.com&token=secret#fragment'),'/api/profile')
   assert.equal(sanitizeLogUrl('/health/live'),'/health/live')
+})
+
+const approvedHash = 'a'.repeat(64)
+const certificationEnv = {
+  DEPLOYMENT_ENVIRONMENT: 'production',
+  API_SURFACE: 'private',
+  CERTIFICATION_ISSUANCE_ENABLED: 'true',
+  CERTIFICATION_APPROVED_SIGNATURE_SHA256: approvedHash,
+}
+const authorizedSigner = {
+  name: 'CK Cameron', title: 'Founder and Executive Director',
+  signature_asset_status: 'verified', signature_object_key: 'signatures/founder.png',
+  signature_sha256: approvedHash,
+}
+test('official certifications require explicit production/private enablement and an approved digest', () => {
+  assert.equal(certificationIssuanceEnabled(certificationEnv), true)
+  for (const env of [
+    {}, { ...certificationEnv, DEPLOYMENT_ENVIRONMENT: 'test' },
+    { ...certificationEnv, API_SURFACE: 'public' },
+    { ...certificationEnv, CERTIFICATION_ISSUANCE_ENABLED: 'false' },
+    { ...certificationEnv, CERTIFICATION_APPROVED_SIGNATURE_SHA256: '' },
+    { ...certificationEnv, CERTIFICATION_APPROVED_SIGNATURE_SHA256: undefined },
+    { ...certificationEnv, CERTIFICATION_APPROVED_SIGNATURE_SHA256: 'z'.repeat(64) },
+  ]) assert.equal(certificationIssuanceEnabled(env), false)
+})
+test('signature metadata must match the independently pinned verified digest', () => {
+  assert.equal(approvedCertificationSigner(authorizedSigner, certificationEnv), true)
+  for (const signer of [
+    null, 'signature', {},
+    { ...authorizedSigner, name: '' }, { ...authorizedSigner, name: 'n'.repeat(201) },
+    { ...authorizedSigner, title: undefined }, { ...authorizedSigner, title: ' ' },
+    { ...authorizedSigner, title: 't'.repeat(201) },
+    { ...authorizedSigner, signature_asset_status: 'not_configured' },
+    { ...authorizedSigner, signature_sha256: 'b'.repeat(64) },
+    { ...authorizedSigner, signature_object_key: null },
+    { ...authorizedSigner, signature_object_key: 'https://external.example/image.png' },
+    { ...authorizedSigner, signature_object_key: 'signatures/../image.png' },
+    { ...authorizedSigner, signature_object_key: 'signatures/./image.png' },
+    { ...authorizedSigner, signature_object_key: 'signatures//image.png' },
+  ]) assert.equal(approvedCertificationSigner(signer, certificationEnv), false)
+  assert.equal(approvedCertificationSigner(authorizedSigner, {...certificationEnv, DEPLOYMENT_ENVIRONMENT:'test'}), false)
 })
