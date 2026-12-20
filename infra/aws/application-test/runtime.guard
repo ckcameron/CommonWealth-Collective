@@ -32,6 +32,6 @@ let edges = Resources.*[ Type == 'AWS::CloudFront::Distribution' ]
 rule edge_https_no_cache when %edges !empty {
   %edges.Properties.DistributionConfig.DefaultCacheBehavior {
     ViewerProtocolPolicy == 'https-only'
-    CachePolicyId == '413f2d5d-6df8-44a3-9df3-4b5a84be39ad'
+    CachePolicyId == '4135ea2d-6df8-44a3-9df3-4b5a84be39ad'
   }
 }
