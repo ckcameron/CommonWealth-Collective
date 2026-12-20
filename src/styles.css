@@ -119,3 +119,10 @@
 @media(max-width:700px){.work-requirements-position{padding:58px 7vw}}
 
 .test-environment-notice{padding:.6rem 1rem;background:#e8ef65;color:#11110f;text-align:center;font-weight:700;font-size:.85rem}
+
+/* Navigation links remain shareable and keyboard-operable without changing
+   the site's original visual hierarchy. */
+.wordmark,.nav-link,.nav-join{text-decoration:none;color:inherit}
+.nav-link{color:#c5c0b6}.nav-join{color:white}
+.footer-links a{font:10px 'DM Mono';color:#d1cdc4;text-decoration:none;text-align:left}
+.footer-links a:hover{text-decoration:underline;color:var(--yellow)}

@@ -1,4 +1,6 @@
 import unittest
+import json
+from pathlib import Path
 from check_release import verify_scan, verify_cloudfront_policies
 
 class ReleaseGateTests(unittest.TestCase):
@@ -37,6 +39,35 @@ class CloudFrontPolicyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_cloudfront_policies(c,o)
 
+class TemporaryDomainTests(unittest.TestCase):
+    def test_domain_is_isolated_and_cert_is_required(self):
+        d=json.loads(Path(__file__).with_name("runtime.json").read_text())
+        params=d["Parameters"]
+        self.assertEqual(params["PreviewHostname"]["AllowedValues"],
+                         ["","commonwealthcollective.chickenkiller.com"])
+        self.assertEqual(params["PreviewHostedZoneId"]["Default"],"")
+        sentinel = params["PreviewCertificateArn"]["Default"]
+        self.assertTrue(sentinel.startswith("arn:aws:acm:us-east-1:000000000000:"))
+        rule=d["Rules"]["CustomPreviewRequirements"]["Assertions"][0]["Assert"]
+        self.assertEqual(rule["Fn::Not"][0]["Fn::Equals"][1],sentinel)
+        self.assertEqual(len(d["Rules"]["CustomPreviewRequirements"]["Assertions"]),2)
+        distribution=d["Resources"]["Distribution"]["Properties"]["DistributionConfig"]
+        actual=distribution["ViewerCertificate"]["Fn::If"]
+        self.assertEqual(actual[0],"CustomPreview")
+        self.assertEqual(actual[1]["MinimumProtocolVersion"],"TLSv1.3_2025")
+        self.assertEqual(actual[1]["AcmCertificateArn"],{"Ref":"PreviewCertificateArn"})
+        self.assertEqual(actual[2],{"CloudFrontDefaultCertificate":True})
+        ingress=d["Resources"]["LoadBalancerGroup"]["Properties"]["SecurityGroupIngress"][0]["Fn::If"]
+        self.assertEqual(ingress[0],"HasManagedOriginGroup")
+        self.assertEqual(ingress[1]["SourceSecurityGroupId"],{"Ref":"CloudFrontOriginServiceGroup"})
+        self.assertEqual(ingress[2]["SourcePrefixListId"],{"Ref":"CloudFrontPrefixList"})
+        for name,typ in [("PreviewAliasV4","A"),("PreviewAliasV6","AAAA")]:
+            record=d["Resources"][name]
+            self.assertEqual(record["Condition"],"CustomPreview")
+            self.assertEqual(record["Properties"]["Type"],typ)
+            self.assertEqual(record["Properties"]["Name"],{"Ref":"PreviewHostname"})
+            self.assertEqual(record["Properties"]["HostedZoneId"],{"Ref":"PreviewHostedZoneId"})
+            self.assertEqual(record["Properties"]["AliasTarget"]["DNSName"],{"Fn::GetAtt":["Distribution","DomainName"]})
 
 if __name__ == "__main__":
     unittest.main()

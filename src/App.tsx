@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type MouseEvent } from 'react'
 import type { Login } from './lib/auth'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
 import { Account } from './Account'
@@ -7,7 +7,7 @@ import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents }
 import { TermsPrivacy } from './TermsPrivacy'
 import { People } from './People'
 
-type Page = 'home' | 'about' | 'people' | 'volunteer' | 'membership' | 'calendar' | 'account' | 'profile' | 'forum' | 'terms' | 'confirmation'
+import { pageForPath, pagePaths, pageTitles, type Page } from './lib/routes'
 
 const nav: { id: Page; label: string }[] = [
   { id: 'about', label: 'ABOUT' },
@@ -22,17 +22,23 @@ const nav: { id: Page; label: string }[] = [
   { id: 'account', label: 'ACCOUNT' },
 ]
 
-function Header({ page, go }: { page: Page; go: (p: Page) => void }) {
+function follow(event: MouseEvent<HTMLAnchorElement>, page: Page, go: (p: Page) => void) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  go(page)
+}
+
+function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
   return <header className="site-header">
-    <button className="wordmark" onClick={() => go('home')} aria-label="CommonWealth Collective home">
+    <a href={pagePaths.home} className="wordmark" onClick={event => follow(event, 'home', go)} aria-label="CommonWealth Collective home">
       <span className="wordmark-mark">CW<span>✳</span></span>
       <span className="wordmark-name">COMMONWEALTH<br />COLLECTIVE</span>
-    </button>
+    </a>
     <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle navigation">{open ? <X /> : <Menu />}</button>
     <nav className={open ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
-      {nav.map(item => <button key={item.id} className={page === item.id ? 'nav-link active' : 'nav-link'} onClick={() => { go(item.id); setOpen(false) }}>{item.label}</button>)}
-      <button className="nav-join" onClick={() => { go('account'); setOpen(false) }}>ACCOUNT / SIGN IN <ArrowUpRight size={15} /></button>
+      {nav.map(item => <a key={item.id} href={pagePaths[item.id]} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'nav-link active' : 'nav-link'} onClick={event => follow(event, item.id, p => { go(p); setOpen(false) })}>{item.label}</a>)}
+      <a href={pagePaths.account} className="nav-join" onClick={event => follow(event, 'account', p => { go(p); setOpen(false) })}>ACCOUNT / SIGN IN <ArrowUpRight size={15} /></a>
     </nav>
   </header>
 }
@@ -40,7 +46,7 @@ function Header({ page, go }: { page: Page; go: (p: Page) => void }) {
 function Footer({ go }: { go: (p: Page) => void }) {
   return <footer className="footer">
     <div className="footer-top"><div><div className="footer-brand">COMMONWEALTH<br /><span>COLLECTIVE.</span></div><p>Shared power. Common future.</p></div>
-      <div className="footer-links"><button onClick={() => go('about')}>About</button><button onClick={() => go('volunteer')}>Get involved</button><button onClick={() => go('membership')}>Membership</button><button onClick={() => go('calendar')}>Calendar</button><button onClick={() => go('terms')}>Terms & privacy</button><button onClick={() => go('confirmation')}>Volunteer confirmation</button><a href="mailto:admin@commonwealthcollective.la">Contact</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
+      <div className="footer-links"><a href={pagePaths.about} onClick={event => follow(event, 'about', go)}>About</a><a href={pagePaths.volunteer} onClick={event => follow(event, 'volunteer', go)}>Get involved</a><a href={pagePaths.membership} onClick={event => follow(event, 'membership', go)}>Membership</a><a href={pagePaths.calendar} onClick={event => follow(event, 'calendar', go)}>Calendar</a><a href={pagePaths.terms} onClick={event => follow(event, 'terms', go)}>Terms & privacy</a><a href={pagePaths.confirmation} onClick={event => follow(event, 'confirmation', go)}>Volunteer confirmation</a><a href="mailto:admin@commonwealthcollective.la">Contact</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
       <div className="footer-note">A community is something<br />we make together.</div></div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} COMMONWEALTH COLLECTIVE</span><span>BE EXCELLENT TO EACH OTHER.</span><span>INDEPENDENTLY ORGANIZED · LOS ANGELES</span></div>
   </footer>
@@ -171,7 +177,7 @@ function PageShell({ children, number, title, kicker }: { children: ReactNode; n
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>('home')
+  const [page, setPage] = useState<Page | null>(() => pageForPath(window.location.pathname))
   const [login, setLogin] = useState<Login | null>(null)
   const session = login?.session ?? null
   useEffect(() => {
@@ -185,6 +191,19 @@ export default function App() {
       document.removeEventListener('visibilitychange', checkExpiry)
     }
   }, [login])
-  const go = (p: Page) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }
-  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
+  useEffect(() => {
+    const onHistory = () => setPage(pageForPath(window.location.pathname))
+    window.addEventListener('popstate', onHistory)
+    return () => window.removeEventListener('popstate', onHistory)
+  }, [])
+  useEffect(() => {
+    document.title = (page ? pageTitles[page] : 'Page not found') + ' | CommonWealth Collective'
+  }, [page])
+  const go = (p: Page) => {
+    const path = pagePaths[p]
+    if (window.location.pathname !== path) window.history.pushState(null, '', path)
+    setPage(p)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }
+  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === null ? <PageShell number="—" title={<>PAGE NOT FOUND<span>.</span></>} kicker="NOT FOUND"><section className="section-pad"><p>This page does not exist.</p><a href={pagePaths.home} onClick={event => follow(event, 'home', go)}>Return home</a></section></PageShell> : page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
 }

@@ -46,10 +46,11 @@ def get(opener, origin, path):
 def run(origin):
     url = urlsplit(origin)
     if (url.scheme != "https" or not url.hostname or
-            not url.hostname.endswith(".cloudfront.net") or url.username or
+            not (url.hostname.endswith(".cloudfront.net") or
+                 url.hostname == "commonwealthcollective.chickenkiller.com") or url.username or
             url.password or url.port or url.path not in ("", "/") or
             url.query or url.fragment):
-        raise ValueError("Supply the HTTPS CloudFront preview origin only")
+        raise ValueError("Supply the HTTPS CloudFront or approved temporary preview origin only")
     origin = "https://" + url.hostname
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context()))
     checks = []
