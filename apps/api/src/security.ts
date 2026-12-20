@@ -38,11 +38,43 @@ export function validateMonth(value: string): boolean {
   return year >= 2000 && year <= 2200
 }
 
+export const participantDeclaration = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
+
 export function validateParticipantDeclaration(value: string): boolean {
-  const required = 'I declare that the activity described in this entry is an accurate account of volunteer service I personally performed, and that the dates, periods of time, activities, and duration claimed are true and complete to the best of my knowledge. I understand that this is my own statement and that submitting it constitutes my personal affirmation of the facts stated.'
-  return value === required
+  return value === participantDeclaration
 }
 
 export function sanitizeLogUrl(url: string): string {
   return url.split(/[?#]/, 1)[0] ?? ''
+}
+
+/** A genuine issuance path is intentionally disabled by default, including
+ * all isolated/staging deployments. The configured digest must be pinned
+ * independently of the mutable organization setting. */
+export function certificationIssuanceEnabled(env: NodeJS.ProcessEnv): boolean {
+  return env.DEPLOYMENT_ENVIRONMENT === 'production'
+    && env.API_SURFACE === 'private'
+    && env.CERTIFICATION_ISSUANCE_ENABLED === 'true'
+    && /^[a-f0-9]{64}$/.test(env.CERTIFICATION_APPROVED_SIGNATURE_SHA256 ?? '')
+}
+
+export type CertificationSigner = {
+  name: string
+  title: string
+  signature_object_key: string
+  signature_sha256: string
+  signature_asset_status: 'verified'
+}
+
+export function approvedCertificationSigner(value: unknown, env: NodeJS.ProcessEnv): value is CertificationSigner {
+  if (!certificationIssuanceEnabled(env) || !value || typeof value !== 'object') return false
+  const signer = value as Partial<CertificationSigner>
+  if (typeof signer.name !== 'string' || !signer.name.trim() || signer.name.length > 200
+      || typeof signer.title !== 'string' || !signer.title.trim() || signer.title.length > 200
+      || signer.signature_asset_status !== 'verified'
+      || signer.signature_sha256 !== env.CERTIFICATION_APPROVED_SIGNATURE_SHA256
+      || typeof signer.signature_object_key !== 'string'
+      || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,1023}$/.test(signer.signature_object_key)
+      || signer.signature_object_key.split('/').some(part => !part || part === '.' || part === '..')) return false
+  return true
 }
