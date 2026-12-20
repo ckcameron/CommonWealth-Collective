@@ -1,0 +1,580 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CommonWealth Collective isolated Aurora PostgreSQL Serverless v2 test environment (us-west-2 only)",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Dedicated non-production VPC",
+          "must": [
+            "No internet gateway or NAT gateway",
+            "no production resources"
+          ]
+        }
+      },
+      "Properties": {
+        "CidrBlock": "10.254.0.0/16",
+        "EnableDnsHostnames": true,
+        "EnableDnsSupport": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "SubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Database subnet in a distinct availability zone",
+          "must": [
+            "No public IP auto-assignment"
+          ]
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.254.10.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            0,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "SubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Database subnet in a distinct availability zone",
+          "must": [
+            "No public IP auto-assignment"
+          ]
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.254.20.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            1,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "IsolatedRouteTable": {
+      "Type": "AWS::EC2::RouteTable",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Explicit local-only routes",
+          "must": [
+            "No default route to public networks"
+          ]
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "AssociationA": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Attach isolated route table",
+          "must": [
+            "Keep database subnets isolated"
+          ]
+        }
+      },
+      "Properties": {
+        "SubnetId": {
+          "Ref": "SubnetA"
+        },
+        "RouteTableId": {
+          "Ref": "IsolatedRouteTable"
+        }
+      }
+    },
+    "AssociationB": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Attach isolated route table",
+          "must": [
+            "Keep database subnets isolated"
+          ]
+        }
+      },
+      "Properties": {
+        "SubnetId": {
+          "Ref": "SubnetB"
+        },
+        "RouteTableId": {
+          "Ref": "IsolatedRouteTable"
+        }
+      }
+    },
+    "DatabaseSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Deny direct inbound SQL; constrain egress",
+          "must": [
+            "No ingress rules",
+            "No 0.0.0.0/0 egress"
+          ]
+        }
+      },
+      "Properties": {
+        "GroupDescription": "Isolated Aurora test; no inbound database connections",
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "SecurityGroupIngress": [],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "10.254.0.0/16",
+            "Description": "Allow only private HTTPS inside test VPC; no internet route"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "DatabaseKey": {
+      "Type": "AWS::KMS::Key",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Encrypt DB storage and generated master secret",
+          "must": [
+            "Rotation enabled",
+            "Retain key for encrypted snapshots"
+          ]
+        }
+      },
+      "Properties": {
+        "Description": "CommonWealth test Aurora storage and Secrets Manager customer managed key",
+        "EnableKeyRotation": true,
+        "PendingWindowInDays": 30,
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "AccountIAMDelegation",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
+                }
+              },
+              "Action": "kms:*",
+              "Resource": "*"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "DatabaseSubnetGroup": {
+      "Type": "AWS::RDS::DBSubnetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Two-AZ DB subnet group",
+          "must": [
+            "Only dedicated isolated subnets"
+          ]
+        }
+      },
+      "Properties": {
+        "DBSubnetGroupDescription": "CommonWealth test isolated database subnets",
+        "SubnetIds": [
+          {
+            "Ref": "SubnetA"
+          },
+          {
+            "Ref": "SubnetB"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "DatabaseParameters": {
+      "Type": "AWS::RDS::DBClusterParameterGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Enforce TLS on any later direct PostgreSQL access",
+          "must": [
+            "rds.force_ssl=1"
+          ]
+        }
+      },
+      "Properties": {
+        "Description": "Require TLS for Aurora PostgreSQL test",
+        "Family": "aurora-postgresql16",
+        "Parameters": {
+          "rds.force_ssl": "1"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    },
+    "Database": {
+      "Type": "AWS::RDS::DBCluster",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Cost-bounded test writer; IAM-authorized Data API for controlled migration/testing without a public SQL endpoint",
+          "must": [
+            "Storage and secret encrypted under customer-managed KMS key",
+            "No user supplied password",
+            "IAM authentication enabled",
+            "Only test data; 7-day backup retention and snapshot on deletion"
+          ]
+        },
+        "cfn-lint": {
+          "config": {
+            "ignore_checks": [
+              "E3690"
+            ]
+          }
+        }
+      },
+      "Properties": {
+        "DBClusterIdentifier": "commonwealth-test",
+        "Engine": "aurora-postgresql",
+        "EngineVersion": "16.16",
+        "EngineMode": "provisioned",
+        "DatabaseName": "commonwealth",
+        "MasterUsername": "cw_admin",
+        "ManageMasterUserPassword": true,
+        "MasterUserSecret": {
+          "KmsKeyId": {
+            "Fn::GetAtt": [
+              "DatabaseKey",
+              "Arn"
+            ]
+          }
+        },
+        "StorageEncrypted": true,
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "DatabaseKey",
+            "Arn"
+          ]
+        },
+        "EnableIAMDatabaseAuthentication": true,
+        "EnableHttpEndpoint": true,
+        "DBSubnetGroupName": {
+          "Ref": "DatabaseSubnetGroup"
+        },
+        "DBClusterParameterGroupName": {
+          "Ref": "DatabaseParameters"
+        },
+        "VpcSecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "DatabaseSecurityGroup",
+              "GroupId"
+            ]
+          }
+        ],
+        "ServerlessV2ScalingConfiguration": {
+          "MinCapacity": 0,
+          "MaxCapacity": 2,
+          "SecondsUntilAutoPause": 300
+        },
+        "BackupRetentionPeriod": 7,
+        "CopyTagsToSnapshot": true,
+        "DeletionProtection": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      },
+      "DeletionPolicy": "Snapshot",
+      "UpdateReplacePolicy": "Snapshot"
+    },
+    "Writer": {
+      "Type": "AWS::RDS::DBInstance",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Single serverless writer for non-production testing",
+          "must": [
+            "Not publicly accessible",
+            "No production HA claim"
+          ]
+        }
+      },
+      "Properties": {
+        "DBClusterIdentifier": {
+          "Ref": "Database"
+        },
+        "DBInstanceClass": "db.serverless",
+        "Engine": "aurora-postgresql",
+        "AvailabilityZone": {
+          "Fn::GetAtt": [
+            "SubnetA",
+            "AvailabilityZone"
+          ]
+        },
+        "PubliclyAccessible": false,
+        "AutoMinorVersionUpgrade": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "ClusterIdentifier": {
+      "Value": {
+        "Ref": "Database"
+      }
+    },
+    "ClusterArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Database",
+          "DBClusterArn"
+        ]
+      }
+    },
+    "VpcId": {
+      "Value": {
+        "Ref": "Vpc"
+      }
+    },
+    "WriterId": {
+      "Value": {
+        "Ref": "Writer"
+      }
+    }
+  }
+}

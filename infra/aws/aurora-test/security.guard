@@ -1,0 +1,72 @@
+# Test-only policy. IAM-authorized Data API is the sole SQL path.
+let clusters = Resources.*[ Type == "AWS::RDS::DBCluster" ]
+let instances = Resources.*[ Type == "AWS::RDS::DBInstance" ]
+let subnets = Resources.*[ Type == "AWS::EC2::Subnet" ]
+let security_groups = Resources.*[ Type == "AWS::EC2::SecurityGroup" ]
+let keys = Resources.*[ Type == "AWS::KMS::Key" ]
+let parameters = Resources.*[ Type == "AWS::RDS::DBClusterParameterGroup" ]
+
+rule test_cluster_encrypted_managed_credentials {
+    %clusters !empty
+    %clusters {
+        Properties.StorageEncrypted == true
+        Properties.KmsKeyId exists
+        Properties.ManageMasterUserPassword == true
+        Properties.MasterUserPassword !exists
+        Properties.MasterUserSecret.KmsKeyId exists
+        Properties.EnableIAMDatabaseAuthentication == true
+        Properties.EnableHttpEndpoint == true
+        Properties.BackupRetentionPeriod >= 7
+        Properties.CopyTagsToSnapshot == true
+        Properties.ServerlessV2ScalingConfiguration.MinCapacity == 0
+        Properties.ServerlessV2ScalingConfiguration.MaxCapacity == 2
+        DeletionPolicy == "Snapshot"
+        UpdateReplacePolicy == "Snapshot"
+    }
+}
+
+rule instances_private {
+    %instances !empty
+    %instances {
+        Properties.PubliclyAccessible == false
+        Properties.DBInstanceClass == "db.serverless"
+    }
+}
+
+rule test_network_isolated {
+    %subnets !empty
+    %subnets {
+        Properties.MapPublicIpOnLaunch == false
+    }
+    Resources.*[ Type == "AWS::EC2::InternetGateway" ] empty
+    Resources.*[ Type == "AWS::EC2::NatGateway" ] empty
+    Resources.*[ Type == "AWS::EC2::Route" ] empty
+    Resources.*[ Type == "AWS::EC2::SecurityGroupIngress" ] empty
+    %security_groups !empty
+    %security_groups {
+        Properties.SecurityGroupIngress empty
+        Properties.SecurityGroupEgress !empty
+        Properties.SecurityGroupEgress[*] {
+            CidrIp == "10.254.0.0/16"
+            IpProtocol == "tcp"
+            FromPort == 443
+            ToPort == 443
+        }
+    }
+}
+
+rule test_key_rotation_and_retention {
+    %keys !empty
+    %keys {
+        Properties.EnableKeyRotation == true
+        DeletionPolicy == "Retain"
+        UpdateReplacePolicy == "Retain"
+    }
+}
+
+rule test_database_tls {
+    %parameters !empty
+    %parameters {
+        Properties.Parameters."rds.force_ssl" == "1"
+    }
+}
