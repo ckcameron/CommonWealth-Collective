@@ -12,7 +12,7 @@ The server records the authenticated participant, timestamp, activity snapshot, 
 
 The issued monthly certificate uses this organization statement, with computed values inserted:
 
-> CommonWealth Collective affirms that **[participant display name]** volunteered with the organization for **[X hours and Y minutes]** during **[month and year]**, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. The total represents the sum of the activity periods recorded for that month. Participant attestations and any separate third-party verifications are maintained as distinct records.
+> CommonWealth Collective affirms that **[participant display name]** volunteered with the organization for **[X hours and Y minutes]** during **[month and year]**, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. The total represents positively verified, participant-attested time for that month, excluding unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.
 
 This is an affirmation about the organization's records, not a guarantee that a government agency will accept the certificate or that every activity was independently verified. Never describe participant-attested time as independently verified. Show verified and participant-attested totals separately in administrative reporting.
 
@@ -21,7 +21,9 @@ Signer block:
 - Founder and Executive Director
 - CK Cameron's user-authorized actual signature image, to be stored as a private encrypted object-storage asset
 
-CK Cameron has explicitly authorized use of the signature image supplied as signature(2).pdf. The PDF was discussed in the prior conversation, but its binary attachment is not currently available to the repository integration in this session. The asset must be extracted from the supplied PDF, uploaded through a manager-only, audited workflow to encrypted private object storage, and its object key and SHA-256 digest stored in the certification snapshot. Never generate, trace, or simulate the handwritten signature. Do not issue a signed certificate while the actual asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, and immutable activity snapshot.
+CK Cameron has explicitly authorized use of the actual signature image. A usable standalone signature asset has not yet been verified; the image must be supplied directly, uploaded through a manager-only, audited workflow to encrypted private object storage, and its object key and SHA-256 digest stored in the certification snapshot. Never generate, trace, or simulate the handwritten signature. Do not issue a signed certificate while the actual asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, actual latest participant-attestation timestamp, and immutable activity snapshot including each exact participant declaration. A completed identity verification is required. Do not produce a zero-hour certification.
+
+The private API fails closed unless DEPLOYMENT_ENVIRONMENT is production, API_SURFACE is private, CERTIFICATION_ISSUANCE_ENABLED is explicitly true and CERTIFICATION_APPROVED_SIGNATURE_SHA256 pins the approved digest independently from the mutable signer setting. The signer setting must mark the asset verified and match the pinned digest. These are additional release guards, not a replacement for fetching and verifying the private S3 object bytes and generating a signed PDF; keep issuance disabled until that pipeline is implemented and tested.
 
 ## Admin reporting
 
