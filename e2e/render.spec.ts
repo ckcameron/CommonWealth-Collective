@@ -1,0 +1,49 @@
+import { test, expect, type Page } from '@playwright/test'
+
+async function isolate(page: Page) {
+  // These are rendered production bundles, not an SSR or dev-server
+  // simulation. Stub only public API data and third-party image/font requests.
+  const errors: Error[] = []
+  page.on('pageerror', error => errors.push(error))
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.hostname !== '127.0.0.1') return route.abort()
+    if (url.pathname === '/api/public/announcements') return route.fulfill({ json: { announcements: [] } })
+    if (url.pathname === '/api/public/events') return route.fulfill({ json: { upcoming: [], past: [] } })
+    if (url.pathname === '/api/public/organizations') return route.fulfill({ json: { organizations: [] } })
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 401, json: { error: 'Unauthorized' } })
+    return route.continue()
+  })
+  return errors
+}
+
+test('production public bundle executes and renders the homepage', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/')
+  await expect(page.locator('.hero h1')).toContainText('WE MAKE')
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'TEST ENVIRONMENT' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('public confirmation has a bookmarkable URL and working history', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/volunteer-confirmation')
+  await expect(page.locator('.page-hero h1')).toContainText('VOLUNTEER')
+  await expect(page.locator('.legal-contact a')).toHaveAttribute('href', 'mailto:ck@commonwealthcollective.la')
+  await page.getByRole('navigation').getByRole('link', { name: 'ABOUT', exact: true }).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/about')
+  await page.goBack()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/volunteer-confirmation')
+  await expect(page.locator('.page-hero h1')).toContainText('CONFIRMATION')
+  expect(errors).toEqual([])
+})
+
+test('private admin bundle executes and renders authentication without credentials', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4174/')
+  await expect(page.locator('.login h1')).toContainText('ADMIN')
+  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByLabel('Password')).toBeVisible()
+  expect(errors).toEqual([])
+})
