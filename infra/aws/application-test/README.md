@@ -76,3 +76,9 @@ aliases track the distribution; CloudFront requires TLS 1.3 for this custom
 hostname. The default initial preview uses CloudFront's default certificate.
 The preview remains invitation-only, synthetic-data-only, and no-index.
 This stack does not modify commonwealthcollective.la.
+
+After CloudFront reports the VPC origin deployed, use the exact
+`CloudFront-VPCOrigins-Service-SG` ID from the runtime VPC as the
+`CloudFrontOriginServiceGroup` parameter. This replaces the bootstrap
+regional CloudFront prefix-list ingress with the service-managed SG.
+Verify origin reachability after the change and roll back if necessary.

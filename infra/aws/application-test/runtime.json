@@ -70,13 +70,19 @@
     },
     "PreviewCertificateArn": {
       "Type": "String",
-      "Default": "",
-      "AllowedPattern": "^$|^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[a-f0-9-]{36}$"
+      "Default": "arn:aws:acm:us-east-1:000000000000:certificate/00000000-0000-0000-0000-000000000000",
+      "AllowedPattern": "^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[a-f0-9-]{36}$"
     },
     "PreviewHostedZoneId": {
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^Z[A-Z0-9]+$"
+    },
+    "CloudFrontOriginServiceGroup": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^sg-[a-f0-9]+$",
+      "Description": "CloudFront-managed service security group in the runtime VPC; use after origin deployment."
     }
   },
   "Resources": {
@@ -361,12 +367,25 @@
         },
         "SecurityGroupIngress": [
           {
-            "IpProtocol": "tcp",
-            "FromPort": 80,
-            "ToPort": 80,
-            "SourcePrefixListId": {
-              "Ref": "CloudFrontPrefixList"
-            }
+            "Fn::If": [
+              "HasManagedOriginGroup",
+              {
+                "IpProtocol": "tcp",
+                "FromPort": 80,
+                "ToPort": 80,
+                "SourceSecurityGroupId": {
+                  "Ref": "CloudFrontOriginServiceGroup"
+                }
+              },
+              {
+                "IpProtocol": "tcp",
+                "FromPort": 80,
+                "ToPort": 80,
+                "SourcePrefixListId": {
+                  "Ref": "CloudFrontPrefixList"
+                }
+              }
+            ]
           }
         ],
         "SecurityGroupEgress": [
@@ -1196,7 +1215,7 @@
                   {
                     "Ref": "PreviewCertificateArn"
                   },
-                  ""
+                  "arn:aws:acm:us-east-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"
                 ]
               }
             ]
@@ -1228,6 +1247,18 @@
           "Fn::Equals": [
             {
               "Ref": "PreviewHostname"
+            },
+            ""
+          ]
+        }
+      ]
+    },
+    "HasManagedOriginGroup": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "CloudFrontOriginServiceGroup"
             },
             ""
           ]

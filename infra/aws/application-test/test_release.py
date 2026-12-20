@@ -45,8 +45,11 @@ class TemporaryDomainTests(unittest.TestCase):
         params=d["Parameters"]
         self.assertEqual(params["PreviewHostname"]["AllowedValues"],
                          ["","commonwealthcollective.chickenkiller.com"])
-        for key in ["PreviewCertificateArn","PreviewHostedZoneId"]:
-            self.assertEqual(params[key]["Default"],"")
+        self.assertEqual(params["PreviewHostedZoneId"]["Default"],"")
+        sentinel = params["PreviewCertificateArn"]["Default"]
+        self.assertTrue(sentinel.startswith("arn:aws:acm:us-east-1:000000000000:"))
+        rule=d["Rules"]["CustomPreviewRequirements"]["Assertions"][0]["Assert"]
+        self.assertEqual(rule["Fn::Not"][0]["Fn::Equals"][1],sentinel)
         self.assertEqual(len(d["Rules"]["CustomPreviewRequirements"]["Assertions"]),2)
         distribution=d["Resources"]["Distribution"]["Properties"]["DistributionConfig"]
         actual=distribution["ViewerCertificate"]["Fn::If"]
@@ -54,6 +57,10 @@ class TemporaryDomainTests(unittest.TestCase):
         self.assertEqual(actual[1]["MinimumProtocolVersion"],"TLSv1.3_2025")
         self.assertEqual(actual[1]["AcmCertificateArn"],{"Ref":"PreviewCertificateArn"})
         self.assertEqual(actual[2],{"CloudFrontDefaultCertificate":True})
+        ingress=d["Resources"]["LoadBalancerGroup"]["Properties"]["SecurityGroupIngress"][0]["Fn::If"]
+        self.assertEqual(ingress[0],"HasManagedOriginGroup")
+        self.assertEqual(ingress[1]["SourceSecurityGroupId"],{"Ref":"CloudFrontOriginServiceGroup"})
+        self.assertEqual(ingress[2]["SourcePrefixListId"],{"Ref":"CloudFrontPrefixList"})
         for name,typ in [("PreviewAliasV4","A"),("PreviewAliasV6","AAAA")]:
             record=d["Resources"][name]
             self.assertEqual(record["Condition"],"CustomPreview")
