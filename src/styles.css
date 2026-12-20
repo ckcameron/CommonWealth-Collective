@@ -117,3 +117,5 @@
 .work-requirements-position h2 em{font-style:normal;color:#b51f1b}
 .work-requirements-position p{max-width:900px;font-size:15px;line-height:1.85;margin:18px 0;color:#292722}
 @media(max-width:700px){.work-requirements-position{padding:58px 7vw}}
+
+.test-environment-notice{padding:.6rem 1rem;background:#e8ef65;color:#11110f;text-align:center;font-weight:700;font-size:.85rem}

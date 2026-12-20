@@ -2,6 +2,7 @@ import { Fragment, useState, type FormEvent } from 'react'
 import { ArrowUpRight, LogOut, ShieldCheck } from 'lucide-react'
 import { confirmEmail, createPool, register, resendCode, signIn, type Challenge, type Login } from './lib/auth'
 
+const isolatedTest = import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test'
 const pool = createPool(import.meta.env.VITE_COGNITO_USER_POOL_ID, import.meta.env.VITE_COGNITO_CLIENT_ID)
 
 type Step = 'signin' | 'signup' | 'confirm' | Challenge
@@ -22,7 +23,7 @@ function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !pool) return
+    if (busy || !pool || (isolatedTest && step === 'signup')) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const password = String(fields.get('password') ?? '')
@@ -84,9 +85,10 @@ function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
       <button type="submit" className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : challenge ? 'VERIFY' : title} <ArrowUpRight size={16}/></button>
       {step === 'confirm' && <button type="submit" className="account-switch" disabled={busy} id="resend" formNoValidate>Send a new code</button>}
     </form>
-    <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
+    {(!isolatedTest || step !== 'signin') && <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
       {step === 'signin' ? 'Need an account? Create one.' : 'Back to sign in'}
-    </button>
+    </button>}
+    {isolatedTest && <p>Test access is invitation-only. Do not enter real volunteer information.</p>}
     {message && <p className="account-message" role="status">{message}</p>}
   </section>
 }

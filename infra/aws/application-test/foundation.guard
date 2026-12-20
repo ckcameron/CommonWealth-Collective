@@ -1,0 +1,43 @@
+let buckets = Resources.*[ Type == 'AWS::S3::Bucket' ]
+rule source_bucket_private when %buckets !empty {
+  %buckets {
+    DeletionPolicy == 'Retain'
+    UpdateReplacePolicy == 'Retain'
+    Properties.PublicAccessBlockConfiguration {
+      BlockPublicAcls == true
+      BlockPublicPolicy == true
+      IgnorePublicAcls == true
+      RestrictPublicBuckets == true
+    }
+    Properties.VersioningConfiguration.Status == 'Enabled'
+    Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.SSEAlgorithm IN ['AES256','aws:kms']
+    Properties.OwnershipControls.Rules[*].ObjectOwnership == 'BucketOwnerEnforced'
+  }
+}
+let ecr = Resources.*[ Type == 'AWS::ECR::Repository' ]
+rule repositories_hardened when %ecr !empty {
+  %ecr {
+    Properties.ImageTagMutability == 'IMMUTABLE'
+    Properties.ImageScanningConfiguration.ScanOnPush == true
+    Properties.EncryptionConfiguration.EncryptionType == 'KMS'
+  }
+}
+let pools = Resources.*[ Type == 'AWS::Cognito::UserPool' ]
+rule invitation_only_mfa when %pools !empty {
+  %pools {
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly == true
+    Properties.MfaConfiguration == 'ON'
+    Properties.EnabledMfas[*] == 'SOFTWARE_TOKEN_MFA'
+    Properties.Policies.PasswordPolicy.MinimumLength >= 14
+    Properties.DeletionProtection == 'ACTIVE'
+  }
+}
+let clients = Resources.*[ Type == 'AWS::Cognito::UserPoolClient' ]
+rule secretless_client when %clients !empty {
+  %clients {
+    Properties.GenerateSecret == false
+    Properties.PreventUserExistenceErrors == 'ENABLED'
+    Properties.EnableTokenRevocation == true
+    Properties.ExplicitAuthFlows[*] IN ['ALLOW_USER_SRP_AUTH','ALLOW_REFRESH_TOKEN_AUTH']
+  }
+}

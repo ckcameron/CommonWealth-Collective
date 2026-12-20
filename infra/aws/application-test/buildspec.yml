@@ -1,0 +1,32 @@
+version: 0.2
+env:
+  shell: bash
+phases:
+  install:
+    runtime-versions:
+      nodejs: 22
+  pre_build:
+    commands:
+      - set -euo pipefail
+      - test "$AWS_DEFAULT_REGION" = us-west-2
+      - test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+      - '[[ "${RELEASE_TAG:-}" =~ ^test-[a-f0-9]{12,64}$ ]]'
+      - npm ci
+      - npm test
+      - npm audit --audit-level=high
+      - npm --prefix apps/api ci
+      - npm --prefix apps/api run test:coverage
+      - npm --prefix apps/api audit --audit-level=high
+      - export REGISTRY="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com"
+      - aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+  build:
+    commands:
+      - set -euo pipefail
+      - docker build --pull -f Dockerfile.web --build-arg VITE_DEPLOYMENT_ENVIRONMENT=test --build-arg VITE_COGNITO_USER_POOL_ID="$COGNITO_POOL_ID" --build-arg VITE_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" -t "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG" .
+      - docker build --pull -t "$REGISTRY/$API_REPOSITORY:$RELEASE_TAG" apps/api
+      - docker run --rm --entrypoint nginx "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG" -t
+      - docker push "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG"
+      - docker push "$REGISTRY/$API_REPOSITORY:$RELEASE_TAG"
+  post_build:
+    commands:
+      - docker logout "$REGISTRY"

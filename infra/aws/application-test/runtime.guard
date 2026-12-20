@@ -1,0 +1,37 @@
+let groups = Resources.*[ Type == 'AWS::EC2::SecurityGroup' Properties.SecurityGroupIngress exists ]
+rule no_public_ingress when %groups !empty {
+  %groups.Properties.SecurityGroupIngress[*] {
+    CidrIp !exists OR CidrIp != '0.0.0.0/0'
+    CidrIpv6 !exists OR CidrIpv6 != '::/0'
+  }
+}
+let services = Resources.*[ Type == 'AWS::ECS::Service' ]
+rule ecs_private when %services !empty {
+  %services.Properties.NetworkConfiguration.AwsvpcConfiguration.AssignPublicIp == 'DISABLED'
+  %services.Properties.DeploymentConfiguration.DeploymentCircuitBreaker.Enable == true
+  %services.Properties.DeploymentConfiguration.DeploymentCircuitBreaker.Rollback == true
+}
+let balances = Resources.*[ Type == 'AWS::ElasticLoadBalancingV2::LoadBalancer' ]
+rule private_load_balancer when %balances !empty {
+  %balances.Properties.Scheme == 'internal'
+}
+let subnets = Resources.*[ Type == 'AWS::EC2::Subnet' ]
+rule no_auto_public_addresses when %subnets !empty {
+  %subnets.Properties.MapPublicIpOnLaunch == false
+}
+let tasks = Resources.*[ Type == 'AWS::ECS::TaskDefinition' ]
+rule task_nonroot when %tasks !empty {
+  %tasks.Properties.NetworkMode == 'awsvpc'
+  %tasks.Properties.ContainerDefinitions[*] {
+    User != 'root'
+    User != '0'
+    LinuxParameters.Capabilities.Drop[*] == 'ALL'
+  }
+}
+let edges = Resources.*[ Type == 'AWS::CloudFront::Distribution' ]
+rule edge_https_no_cache when %edges !empty {
+  %edges.Properties.DistributionConfig.DefaultCacheBehavior {
+    ViewerProtocolPolicy == 'https-only'
+    CachePolicyId == '413f2d5d-6df8-44a3-9df3-4b5a84be39ad'
+  }
+}

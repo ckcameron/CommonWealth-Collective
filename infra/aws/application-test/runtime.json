@@ -1,0 +1,1049 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CommonWealth isolated application runtime: private Fargate task, internal ALB, CloudFront HTTPS test preview, test-only Aurora access. No production traffic or admin endpoint.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC::Id"
+    },
+    "DatabaseSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup::Id"
+    },
+    "DatabaseHost": {
+      "Type": "String",
+      "AllowedPattern": "[a-z0-9.-]+\\.us-west-2\\.rds\\.amazonaws\\.com"
+    },
+    "DatabaseResourceId": {
+      "Type": "String",
+      "AllowedPattern": "cluster-[A-Z0-9]+"
+    },
+    "CloudFrontPrefixList": {
+      "Type": "String",
+      "AllowedPattern": "pl-[a-f0-9]+"
+    },
+    "AzA": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "AzB": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "PublicSubnetCidr": {
+      "Type": "String",
+      "Default": "10.254.30.0/24"
+    },
+    "PrivateSubnetACidr": {
+      "Type": "String",
+      "Default": "10.254.40.0/24"
+    },
+    "PrivateSubnetBCidr": {
+      "Type": "String",
+      "Default": "10.254.50.0/24"
+    },
+    "CognitoPoolId": {
+      "Type": "String",
+      "AllowedPattern": "us-west-2_[A-Za-z0-9]+"
+    },
+    "CognitoClientId": {
+      "Type": "String",
+      "AllowedPattern": "[a-z0-9]+"
+    },
+    "ApiImage": {
+      "Type": "String",
+      "AllowedPattern": "[0-9]{12}\\.dkr\\.ecr\\.us-west-2\\.amazonaws\\.com/commonwealth-test-application-api@sha256:[a-f0-9]{64}"
+    },
+    "WebImage": {
+      "Type": "String",
+      "AllowedPattern": "[0-9]{12}\\.dkr\\.ecr\\.us-west-2\\.amazonaws\\.com/commonwealth-test-application-publicweb@sha256:[a-f0-9]{64}"
+    }
+  },
+  "Resources": {
+    "Gateway": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {},
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "CloudFront private VPC origin prerequisite and NAT egress",
+          "must": "Never add a default route to the database subnets"
+        }
+      }
+    },
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "InternetGatewayId": {
+          "Ref": "Gateway"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Attach gateway only for runtime",
+          "must": "Database route tables untouched"
+        }
+      }
+    },
+    "PublicSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "AvailabilityZone": {
+          "Ref": "AzA"
+        },
+        "CidrBlock": {
+          "Ref": "PublicSubnetCidr"
+        },
+        "MapPublicIpOnLaunch": false
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Dedicated runtime subnet",
+          "must": "No auto-assigned public addresses; no existing DB subnet modification"
+        }
+      }
+    },
+    "PrivateASubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "AvailabilityZone": {
+          "Ref": "AzA"
+        },
+        "CidrBlock": {
+          "Ref": "PrivateSubnetACidr"
+        },
+        "MapPublicIpOnLaunch": false
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Dedicated runtime subnet",
+          "must": "No auto-assigned public addresses; no existing DB subnet modification"
+        }
+      }
+    },
+    "PrivateBSubnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "AvailabilityZone": {
+          "Ref": "AzB"
+        },
+        "CidrBlock": {
+          "Ref": "PrivateSubnetBCidr"
+        },
+        "MapPublicIpOnLaunch": false
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Dedicated runtime subnet",
+          "must": "No auto-assigned public addresses; no existing DB subnet modification"
+        }
+      }
+    },
+    "PublicRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "NAT-only public route table",
+          "must": "No application tasks in this subnet"
+        }
+      }
+    },
+    "PublicDefaultRoute": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PublicRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Gateway"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "NAT gateway internet egress",
+          "must": "Only public NAT subnet"
+        }
+      },
+      "DependsOn": "GatewayAttachment"
+    },
+    "PublicAssociation": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicSubnet"
+        },
+        "RouteTableId": {
+          "Ref": "PublicRoutes"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Associate new NAT subnet",
+          "must": "No existing route changes"
+        }
+      }
+    },
+    "NatAddress": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc"
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One test NAT address",
+          "must": "Test-only; production requires resilient egress"
+        }
+      }
+    },
+    "Nat": {
+      "Type": "AWS::EC2::NatGateway",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PublicSubnet"
+        },
+        "AllocationId": {
+          "Fn::GetAtt": [
+            "NatAddress",
+            "AllocationId"
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private runtime egress for ECR, Cognito and logs",
+          "must": "Single NAT for test only"
+        }
+      },
+      "DependsOn": "PublicDefaultRoute"
+    },
+    "PrivateRoutes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Shared runtime-only private route table",
+          "must": "Database route tables untouched"
+        }
+      }
+    },
+    "PrivateDefaultRoute": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "NatGatewayId": {
+          "Ref": "Nat"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Runtime outbound access through NAT",
+          "must": "No public address on ECS tasks"
+        }
+      }
+    },
+    "PrivateAAssociation": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PrivateASubnet"
+        },
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Associate isolated runtime subnet",
+          "must": "No existing route changes"
+        }
+      }
+    },
+    "PrivateBAssociation": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "PrivateBSubnet"
+        },
+        "RouteTableId": {
+          "Ref": "PrivateRoutes"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Associate isolated runtime subnet",
+          "must": "No existing route changes"
+        }
+      }
+    },
+    "TaskGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Test public application task; inbound only from internal ALB",
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "TLS to ECR, CloudWatch, Cognito through NAT"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "DestinationSecurityGroupId": {
+              "Ref": "DatabaseSecurityGroup"
+            },
+            "Description": "TLS to test Aurora"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Restrict task traffic",
+          "must": "No public ingress; TLS-only external egress and scoped PostgreSQL"
+        }
+      }
+    },
+    "LoadBalancerGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "CloudFront VPC origin only",
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "SourcePrefixListId": {
+              "Ref": "CloudFrontPrefixList"
+            }
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8081,
+            "ToPort": 8081,
+            "DestinationSecurityGroupId": {
+              "Ref": "TaskGroup"
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only CloudFront VPC origin can reach ALB; no public address",
+          "must": "Narrow to the CloudFront service-managed SG after origin provisioning"
+        }
+      }
+    },
+    "TaskIngress": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "TaskGroup"
+        },
+        "SourceSecurityGroupId": {
+          "Ref": "LoadBalancerGroup"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 8081,
+        "ToPort": 8081,
+        "Description": "Internal ALB only"
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Permit proxy ingress from ALB",
+          "must": "No API direct access"
+        }
+      }
+    },
+    "DatabaseIngress": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Ref": "DatabaseSecurityGroup"
+        },
+        "SourceSecurityGroupId": {
+          "Ref": "TaskGroup"
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "Description": "Test application only"
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Add narrow scoped DB access only",
+          "must": "Do not allow public IPs or administrator roles"
+        }
+      }
+    },
+    "LoadBalancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "Type": "application",
+        "Scheme": "internal",
+        "IpAddressType": "ipv4",
+        "SecurityGroups": [
+          {
+            "Ref": "LoadBalancerGroup"
+          }
+        ],
+        "Subnets": [
+          {
+            "Ref": "PrivateASubnet"
+          },
+          {
+            "Ref": "PrivateBSubnet"
+          }
+        ],
+        "LoadBalancerAttributes": [
+          {
+            "Key": "routing.http.drop_invalid_header_fields.enabled",
+            "Value": "true"
+          },
+          {
+            "Key": "routing.http.desync_mitigation_mode",
+            "Value": "strictest"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private two-AZ ALB; origin isolated from internet",
+          "must": "HTTP inside private VPC only; test synthetic data only. Production requires origin TLS"
+        }
+      }
+    },
+    "Targets": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "TargetType": "ip",
+        "Protocol": "HTTP",
+        "Port": 8081,
+        "HealthCheckPath": "/readyz",
+        "HealthCheckIntervalSeconds": 30,
+        "HealthCheckTimeoutSeconds": 10,
+        "HealthyThresholdCount": 2,
+        "UnhealthyThresholdCount": 3,
+        "TargetGroupAttributes": [
+          {
+            "Key": "deregistration_delay.timeout_seconds",
+            "Value": "30"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Route only to database-ready web tasks",
+          "must": "Readiness checks verify Aurora connectivity"
+        }
+      }
+    },
+    "Listener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "LoadBalancerArn": {
+          "Ref": "LoadBalancer"
+        },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "DefaultActions": [
+          {
+            "Type": "forward",
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private preview origin only",
+          "must": "No HTTP/real volunteer data on public internet"
+        }
+      }
+    },
+    "VpcOrigin": {
+      "Type": "AWS::CloudFront::VpcOrigin",
+      "Properties": {
+        "VpcOriginEndpointConfig": {
+          "Arn": {
+            "Ref": "LoadBalancer"
+          },
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-origin"
+          },
+          "HTTPPort": 80,
+          "HTTPSPort": 443,
+          "OriginProtocolPolicy": "http-only",
+          "IpAddressType": "ipv4"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Private origin network attachment",
+          "must": "Test only; origin TLS is a production gate"
+        }
+      },
+      "DependsOn": [
+        "Listener",
+        "GatewayAttachment"
+      ]
+    },
+    "NoIndex": {
+      "Type": "AWS::CloudFront::ResponseHeadersPolicy",
+      "Properties": {
+        "ResponseHeadersPolicyConfig": {
+          "Name": {
+            "Fn::Sub": "${AWS::StackName}-noindex"
+          },
+          "CustomHeadersConfig": {
+            "Items": [
+              {
+                "Header": "X-Robots-Tag",
+                "Value": "noindex, nofollow",
+                "Override": true
+              }
+            ]
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Keep previews out of search indexes",
+          "must": "Not an access-control substitute"
+        }
+      }
+    },
+    "Distribution": {
+      "Type": "AWS::CloudFront::Distribution",
+      "Properties": {
+        "DistributionConfig": {
+          "Enabled": true,
+          "Comment": "CommonWealth isolated synthetic test preview",
+          "Origins": [
+            {
+              "Id": "private-origin",
+              "DomainName": {
+                "Fn::GetAtt": [
+                  "LoadBalancer",
+                  "DNSName"
+                ]
+              },
+              "VpcOriginConfig": {
+                "VpcOriginId": {
+                  "Fn::GetAtt": [
+                    "VpcOrigin",
+                    "Id"
+                  ]
+                },
+                "OriginReadTimeout": 30
+              }
+            }
+          ],
+          "DefaultCacheBehavior": {
+            "TargetOriginId": "private-origin",
+            "ViewerProtocolPolicy": "https-only",
+            "AllowedMethods": [
+              "GET",
+              "HEAD",
+              "OPTIONS",
+              "PUT",
+              "PATCH",
+              "POST",
+              "DELETE"
+            ],
+            "CachedMethods": [
+              "GET",
+              "HEAD"
+            ],
+            "CachePolicyId": "413f2d5d-6df8-44a3-9df3-4b5a84be39ad",
+            "OriginRequestPolicyId": "b689b0a8-53d0-40ab-baf2-68738e2966ac",
+            "ResponseHeadersPolicyId": {
+              "Ref": "NoIndex"
+            },
+            "Compress": false
+          },
+          "ViewerCertificate": {
+            "CloudFrontDefaultCertificate": true
+          },
+          "HttpVersion": "http2and3",
+          "PriceClass": "PriceClass_100"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "HTTPS preview URL using default CloudFront hostname",
+          "must": "No cached authorized responses; no DNS or production volunteer use"
+        }
+      }
+    },
+    "Cluster": {
+      "Type": "AWS::ECS::Cluster",
+      "Properties": {
+        "ClusterSettings": [
+          {
+            "Name": "containerInsights",
+            "Value": "enabled"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Separate test compute",
+          "must": "No production tasks"
+        }
+      }
+    },
+    "Logs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/ecs/${AWS::StackName}"
+        },
+        "RetentionInDays": 30
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Test container logs",
+          "must": "Application logs omit credentials and query strings"
+        }
+      }
+    },
+    "ExecutionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PullAndLog",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:GetAuthorizationToken"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:BatchCheckLayerAvailability",
+                    "ecr:GetDownloadUrlForLayer",
+                    "ecr:BatchGetImage"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/commonwealth-test-application-api"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/commonwealth-test-application-publicweb"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/${AWS::StackName}:log-stream:*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Pull the two test images and write scoped logs",
+          "must": "No DB or deployment access"
+        }
+      }
+    },
+    "TaskRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ecs-tasks.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "ConnectTestDatabase",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "rds-db:connect"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DatabaseResourceId}/cw_api"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "IAM database authentication as restricted cw_api",
+          "must": "No master access or AWS IAM write operations"
+        }
+      }
+    },
+    "Task": {
+      "Type": "AWS::ECS::TaskDefinition",
+      "Properties": {
+        "RequiresCompatibilities": [
+          "FARGATE"
+        ],
+        "NetworkMode": "awsvpc",
+        "Cpu": "512",
+        "Memory": "1024",
+        "RuntimePlatform": {
+          "CpuArchitecture": "X86_64",
+          "OperatingSystemFamily": "LINUX"
+        },
+        "ExecutionRoleArn": {
+          "Fn::GetAtt": [
+            "ExecutionRole",
+            "Arn"
+          ]
+        },
+        "TaskRoleArn": {
+          "Fn::GetAtt": [
+            "TaskRole",
+            "Arn"
+          ]
+        },
+        "ContainerDefinitions": [
+          {
+            "Name": "api",
+            "Image": {
+              "Ref": "ApiImage"
+            },
+            "Essential": true,
+            "User": "65532:65532",
+            "PortMappings": [
+              {
+                "ContainerPort": 8080,
+                "Protocol": "tcp"
+              }
+            ],
+            "ReadonlyRootFilesystem": true,
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-group": {
+                  "Ref": "Logs"
+                },
+                "awslogs-region": {
+                  "Ref": "AWS::Region"
+                },
+                "awslogs-stream-prefix": "api"
+              }
+            },
+            "LinuxParameters": {
+              "Capabilities": {
+                "Drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "Environment": [
+              {
+                "Name": "DEPLOYMENT_ENVIRONMENT",
+                "Value": "test"
+              },
+              {
+                "Name": "DATABASE_TOPOLOGY",
+                "Value": "regional-test"
+              },
+              {
+                "Name": "DATABASE_REGION",
+                "Value": "us-west-2"
+              },
+              {
+                "Name": "DATABASE_HOST",
+                "Value": {
+                  "Ref": "DatabaseHost"
+                }
+              },
+              {
+                "Name": "DATABASE_NAME",
+                "Value": "commonwealth"
+              },
+              {
+                "Name": "DATABASE_USER",
+                "Value": "cw_api"
+              },
+              {
+                "Name": "DATABASE_AUTH_MODE",
+                "Value": "iam"
+              },
+              {
+                "Name": "DATABASE_POOL_MAX",
+                "Value": "4"
+              },
+              {
+                "Name": "API_SURFACE",
+                "Value": "public"
+              },
+              {
+                "Name": "COGNITO_USER_POOL_ID",
+                "Value": {
+                  "Ref": "CognitoPoolId"
+                }
+              },
+              {
+                "Name": "COGNITO_APP_CLIENT_ID",
+                "Value": {
+                  "Ref": "CognitoClientId"
+                }
+              },
+              {
+                "Name": "APP_ORIGINS",
+                "Value": {
+                  "Fn::Sub": "https://${Distribution.DomainName}"
+                }
+              },
+              {
+                "Name": "SITE_ADMIN_EMAIL",
+                "Value": "admin@commonwealthcollective.la"
+              }
+            ]
+          },
+          {
+            "Name": "web",
+            "Image": {
+              "Ref": "WebImage"
+            },
+            "Essential": true,
+            "User": "101:101",
+            "PortMappings": [
+              {
+                "ContainerPort": 8081,
+                "Protocol": "tcp"
+              }
+            ],
+            "LogConfiguration": {
+              "LogDriver": "awslogs",
+              "Options": {
+                "awslogs-group": {
+                  "Ref": "Logs"
+                },
+                "awslogs-region": {
+                  "Ref": "AWS::Region"
+                },
+                "awslogs-stream-prefix": "web"
+              }
+            },
+            "LinuxParameters": {
+              "Capabilities": {
+                "Drop": [
+                  "ALL"
+                ]
+              }
+            },
+            "DependsOn": [
+              {
+                "ContainerName": "api",
+                "Condition": "START"
+              }
+            ]
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Run web proxy plus Aurora API by immutable digest",
+          "must": "Non-root, task-scoped IAM, public API rejects admin; writable web /tmp required for Nginx"
+        }
+      }
+    },
+    "Service": {
+      "Type": "AWS::ECS::Service",
+      "Properties": {
+        "Cluster": {
+          "Ref": "Cluster"
+        },
+        "TaskDefinition": {
+          "Ref": "Task"
+        },
+        "DesiredCount": 1,
+        "LaunchType": "FARGATE",
+        "PlatformVersion": "LATEST",
+        "DeploymentConfiguration": {
+          "DeploymentCircuitBreaker": {
+            "Enable": true,
+            "Rollback": true
+          },
+          "MaximumPercent": 200,
+          "MinimumHealthyPercent": 100
+        },
+        "HealthCheckGracePeriodSeconds": 120,
+        "LoadBalancers": [
+          {
+            "ContainerName": "web",
+            "ContainerPort": 8081,
+            "TargetGroupArn": {
+              "Ref": "Targets"
+            }
+          }
+        ],
+        "NetworkConfiguration": {
+          "AwsvpcConfiguration": {
+            "AssignPublicIp": "DISABLED",
+            "SecurityGroups": [
+              {
+                "Ref": "TaskGroup"
+              }
+            ],
+            "Subnets": [
+              {
+                "Ref": "PrivateASubnet"
+              },
+              {
+                "Ref": "PrivateBSubnet"
+              }
+            ]
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One low-cost ECS task, rolling deploys",
+          "must": "Test environment not HA; no public IP; no admin service"
+        }
+      },
+      "DependsOn": [
+        "Listener",
+        "DatabaseIngress",
+        "TaskIngress",
+        "PrivateDefaultRoute"
+      ]
+    }
+  },
+  "Outputs": {
+    "PreviewUrl": {
+      "Value": {
+        "Fn::Sub": "https://${Distribution.DomainName}"
+      }
+    },
+    "DistributionId": {
+      "Value": {
+        "Ref": "Distribution"
+      }
+    },
+    "TaskSecurityGroup": {
+      "Value": {
+        "Ref": "TaskGroup"
+      }
+    },
+    "Cluster": {
+      "Value": {
+        "Ref": "Cluster"
+      }
+    },
+    "Service": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Service",
+          "Name"
+        ]
+      }
+    },
+    "LoadBalancerGroup": {
+      "Value": {
+        "Ref": "LoadBalancerGroup"
+      }
+    }
+  }
+}

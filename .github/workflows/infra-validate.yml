@@ -44,3 +44,30 @@ jobs:
         run: terraform init -backend=false
       - name: Validate configuration
         run: terraform validate
+
+  cloudformation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format for this repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned CloudFormation validators
+        run: |
+          python -m pip install 'cfn-lint==1.64.0'
+          curl --fail --location --silent --show-error             https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.2.1/cfn-guard-v3-x86_64-linux-latest.tar.gz             -o "${RUNNER_TEMP}/cfn-guard.tar.gz"
+          echo "8c66efb19c63e6c2bf26b9a41bbcf2f85baa8a937b01d350940194faaf64cf1d  ${RUNNER_TEMP}/cfn-guard.tar.gz" | sha256sum -c -
+          tar -xf "${RUNNER_TEMP}/cfn-guard.tar.gz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/cfn-guard-v3-x86_64-linux-latest" >> "$GITHUB_PATH"
+      - name: Validate CloudFormation templates and policy
+        run: |
+          for stage in foundation runtime; do
+            cfn-lint --regions us-west-2 --template "infra/aws/application-test/${stage}.json"
+            cfn-guard validate --rules "infra/aws/application-test/${stage}.guard" --data "infra/aws/application-test/${stage}.json" --show-summary all
+          done
+      - name: Test fail-closed deployment gate
+        run: python -m unittest discover -s infra/aws/application-test -p 'test_release.py' -v
