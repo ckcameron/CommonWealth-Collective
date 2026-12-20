@@ -23,7 +23,22 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - name: Build public test bundle
+        run: npm run build
+        env:
+          VITE_DEPLOYMENT_ENVIRONMENT: test
+          VITE_COGNITO_USER_POOL_ID: us-west-2_example
+          VITE_COGNITO_CLIENT_ID: exampleclientid
+      - run: npm ci --prefix apps/admin
+      - name: Build private admin test bundle
+        run: npm run build --prefix apps/admin
+        env:
+          VITE_COGNITO_USER_POOL_ID: us-west-2_example
+          VITE_COGNITO_CLIENT_ID: exampleclientid
+      - name: Install pinned Chromium runtime
+        run: npx playwright install --with-deps chromium
+      - name: Render production bundles in Chromium
+        run: npm run test:browser
       - run: npm audit --audit-level=moderate
 
   admin:
