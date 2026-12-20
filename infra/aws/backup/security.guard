@@ -1,0 +1,33 @@
+let buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+let keys = Resources.*[ Type == "AWS::KMS::Key" ]
+let plans = Resources.*[ Type == "AWS::Backup::BackupPlan" ]
+let selections = Resources.*[ Type == "AWS::Backup::BackupSelection" ]
+let schedules = Resources.*[ Type == "AWS::Scheduler::Schedule" ]
+rule private_archive when %buckets !empty {
+    %buckets.DeletionPolicy == "Retain"
+    %buckets.Properties.PublicAccessBlockConfiguration.BlockPublicAcls == true
+    %buckets.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy == true
+    %buckets.Properties.PublicAccessBlockConfiguration.IgnorePublicAcls == true
+    %buckets.Properties.PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+    %buckets.Properties.VersioningConfiguration.Status == "Enabled"
+    %buckets.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.SSEAlgorithm == "aws:kms"
+    %buckets.Properties.LifecycleConfiguration.Rules[*].Transitions[*].StorageClass == "GLACIER"
+    %buckets.Properties.LifecycleConfiguration.Rules[*].Transitions[*].TransitionInDays == 30
+    %buckets.Properties.LifecycleConfiguration.Rules[*].ExpirationInDays == 1827
+}
+rule rotating_keys when %keys !empty {
+    %keys.DeletionPolicy == "Retain"
+    %keys.Properties.EnableKeyRotation == true
+}
+rule frequent_independent_recovery when %plans !empty {
+    %plans.Properties.BackupPlan.BackupPlanRule[*].ScheduleExpression == "cron(0 0,12 * * ? *)"
+    %plans.Properties.BackupPlan.BackupPlanRule[*].CopyActions[*].DestinationBackupVaultArn exists
+}
+rule exact_cluster_selection when %selections !empty {
+    %selections.Properties.BackupSelection.Resources[*].Ref == "DatabaseClusterArn"
+}
+rule private_scheduled_task when %schedules !empty {
+    %schedules.Properties.ScheduleExpression == "cron(0 0,12 * * ? *)"
+    %schedules.Properties.Target.EcsParameters.NetworkConfiguration.AwsvpcConfiguration.AssignPublicIp == "DISABLED"
+    Parameters.ScheduleState.Default == "DISABLED"
+}
