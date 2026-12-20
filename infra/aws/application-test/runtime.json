@@ -58,6 +58,25 @@
     "WebImage": {
       "Type": "String",
       "AllowedPattern": "[0-9]{12}\\.dkr\\.ecr\\.us-west-2\\.amazonaws\\.com/commonwealth-test-application-publicweb@sha256:[a-f0-9]{64}"
+    },
+    "PreviewHostname": {
+      "Type": "String",
+      "Default": "",
+      "AllowedValues": [
+        "",
+        "commonwealthcollective.chickenkiller.com"
+      ],
+      "Description": "Optional delegated temporary preview hostname, never the production domain."
+    },
+    "PreviewCertificateArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[a-f0-9-]{36}$"
+    },
+    "PreviewHostedZoneId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^Z[A-Z0-9]+$"
     }
   },
   "Resources": {
@@ -601,10 +620,36 @@
             "Compress": false
           },
           "ViewerCertificate": {
-            "CloudFrontDefaultCertificate": true
+            "Fn::If": [
+              "CustomPreview",
+              {
+                "AcmCertificateArn": {
+                  "Ref": "PreviewCertificateArn"
+                },
+                "SslSupportMethod": "sni-only",
+                "MinimumProtocolVersion": "TLSv1.3_2025"
+              },
+              {
+                "CloudFrontDefaultCertificate": true
+              }
+            ]
           },
           "HttpVersion": "http2and3",
-          "PriceClass": "PriceClass_100"
+          "PriceClass": "PriceClass_100",
+          "Aliases": {
+            "Fn::If": [
+              "CustomPreview",
+              [
+                {
+                  "Ref": "PreviewHostname"
+                }
+              ],
+              {
+                "Ref": "AWS::NoValue"
+              }
+            ]
+          },
+          "IPV6Enabled": true
         }
       },
       "Metadata": {
@@ -891,7 +936,15 @@
               {
                 "Name": "APP_ORIGINS",
                 "Value": {
-                  "Fn::Sub": "https://${Distribution.DomainName}"
+                  "Fn::If": [
+                    "CustomPreview",
+                    {
+                      "Fn::Sub": "https://${PreviewHostname},https://${Distribution.DomainName}"
+                    },
+                    {
+                      "Fn::Sub": "https://${Distribution.DomainName}"
+                    }
+                  ]
                 }
               },
               {
@@ -1009,12 +1062,78 @@
         "TaskIngress",
         "PrivateDefaultRoute"
       ]
+    },
+    "PreviewAliasV4": {
+      "Type": "AWS::Route53::RecordSet",
+      "Condition": "CustomPreview",
+      "Properties": {
+        "HostedZoneId": {
+          "Ref": "PreviewHostedZoneId"
+        },
+        "Name": {
+          "Ref": "PreviewHostname"
+        },
+        "Type": "A",
+        "AliasTarget": {
+          "DNSName": {
+            "Fn::GetAtt": [
+              "Distribution",
+              "DomainName"
+            ]
+          },
+          "HostedZoneId": "Z2FDTNDATAQYW2",
+          "EvaluateTargetHealth": false
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only route the delegated preview hostname to the deployed HTTPS distribution",
+          "must": "ACM must already be issued; no production zone records"
+        }
+      }
+    },
+    "PreviewAliasV6": {
+      "Type": "AWS::Route53::RecordSet",
+      "Condition": "CustomPreview",
+      "Properties": {
+        "HostedZoneId": {
+          "Ref": "PreviewHostedZoneId"
+        },
+        "Name": {
+          "Ref": "PreviewHostname"
+        },
+        "Type": "AAAA",
+        "AliasTarget": {
+          "DNSName": {
+            "Fn::GetAtt": [
+              "Distribution",
+              "DomainName"
+            ]
+          },
+          "HostedZoneId": "Z2FDTNDATAQYW2",
+          "EvaluateTargetHealth": false
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only route the delegated preview hostname to the deployed HTTPS distribution",
+          "must": "ACM must already be issued; no production zone records"
+        }
+      }
     }
   },
   "Outputs": {
     "PreviewUrl": {
       "Value": {
-        "Fn::Sub": "https://${Distribution.DomainName}"
+        "Fn::If": [
+          "CustomPreview",
+          {
+            "Fn::Sub": "https://${PreviewHostname}"
+          },
+          {
+            "Fn::Sub": "https://${Distribution.DomainName}"
+          }
+        ]
       }
     },
     "DistributionId": {
@@ -1044,6 +1163,76 @@
       "Value": {
         "Ref": "LoadBalancerGroup"
       }
+    },
+    "CloudFrontDomainName": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Distribution",
+          "DomainName"
+        ]
+      }
+    }
+  },
+  "Rules": {
+    "CustomPreviewRequirements": {
+      "RuleCondition": {
+        "Fn::Not": [
+          {
+            "Fn::Equals": [
+              {
+                "Ref": "PreviewHostname"
+              },
+              ""
+            ]
+          }
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "PreviewCertificateArn"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Supply the issued us-east-1 ACM certificate for the preview hostname."
+        },
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "PreviewHostedZoneId"
+                  },
+                  ""
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Supply the delegated Route 53 preview zone ID."
+        }
+      ]
+    }
+  },
+  "Conditions": {
+    "CustomPreview": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "PreviewHostname"
+            },
+            ""
+          ]
+        }
+      ]
     }
   }
 }

@@ -62,3 +62,17 @@ responses, readiness, 404 on administrative routes (even authenticated),
 401 on other protected routes, and database network isolation. Narrow the
 ALB ingress from the AWS CloudFront prefix list to the CloudFront-managed
 private-origin security group after creation. Do not expose admin endpoints.
+
+## Temporary DNS preview
+
+The optional `PreviewHostname` can only be the approved delegated
+`commonwealthcollective.chickenkiller.com` hostname. First create a separate
+public Route 53 child zone, delegate it at the parent DNS provider, and
+validate a non-exportable ACM certificate in us-east-1. Supply the **issued**
+certificate ARN and delegated hosted-zone ID along with the exact hostname
+on a reviewed update change set. Do not point the hostname at the
+distribution before the certificate is deployed. The conditional A and AAAA
+aliases track the distribution; CloudFront requires TLS 1.3 for this custom
+hostname. The default initial preview uses CloudFront's default certificate.
+The preview remains invitation-only, synthetic-data-only, and no-index.
+This stack does not modify commonwealthcollective.la.
