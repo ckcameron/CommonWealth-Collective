@@ -1,0 +1,19 @@
+let launch = Resources.*[ Type == 'AWS::EC2::LaunchTemplate' ]
+let subnet = Resources.*[ Type == 'AWS::EC2::Subnet' ]
+let routes = Resources.*[ Type == 'AWS::EC2::Route' ]
+let logs = Resources.*[ Type == 'AWS::Logs::LogGroup' ]
+rule admin_isolation {
+    %launch !empty
+    %launch.Properties.LaunchTemplateData.MetadataOptions.HttpTokens == 'required'
+    %launch.Properties.LaunchTemplateData.MetadataOptions.HttpPutResponseHopLimit == 1
+    %launch.Properties.LaunchTemplateData.NetworkInterfaces[*].AssociatePublicIpAddress == false
+    %launch.Properties.LaunchTemplateData.BlockDeviceMappings[*].Ebs.Encrypted == true
+    %launch.Properties.LaunchTemplateData.KeyName !exists
+    %subnet.Properties.MapPublicIpOnLaunch == false
+    %routes empty
+    Resources.AdminSg.Properties.SecurityGroupIngress !exists
+    %logs.Properties.RetentionInDays >= 1827
+    %logs.DeletionPolicy == 'Retain'
+    Resources.AdminTunnel.Properties.Content.properties.portNumber == '443'
+    Resources.AdminTunnel.Properties.Content.properties.localPortNumber == '8443'
+}

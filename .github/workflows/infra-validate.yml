@@ -85,3 +85,8 @@ jobs:
         run: python -m unittest discover -s infra/aws/admin-host -p 'test_bootstrap.py' -v
       - name: Test fail-closed deployment gate
         run: python -m unittest discover -s infra/aws/application-test -p 'test_release.py' -v
+      - name: Validate isolated regional admin host
+        run: |
+          cfn-lint --regions us-west-2 --template infra/aws/admin-test/host.json
+          cfn-guard validate --rules infra/aws/admin-test/host.guard --data infra/aws/admin-test/host.json --show-summary all
+          python -m unittest discover -s infra/aws/admin-test -v
