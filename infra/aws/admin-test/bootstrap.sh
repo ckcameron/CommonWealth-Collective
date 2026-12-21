@@ -125,10 +125,13 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CW'
 {"file_path":"/var/log/commonwealth-bootstrap.log","log_group_name":"/commonwealth/${AWS::StackName}/bootstrap","log_stream_name":"{instance_id}"}
 ]}}}}
 CW
+# cloud-init creates files with cloud_log_t; standard policy labels are
+# required before the unprivileged service starts. Never disable enforcement.
+restorecon -RF /var/log/commonwealth /opt/commonwealth /etc/commonwealth /etc/systemd/system/commonwealth-api.service
 systemctl daemon-reload
 nginx -t
 systemctl enable --now commonwealth-api nginx
 /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json -s
-curl --fail --silent --show-error --retry 12 --retry-connrefused --cacert /etc/nginx/tls/admin-fullchain.pem https://localhost/ >/dev/null
-curl --fail --silent --show-error --retry 12 --retry-connrefused http://127.0.0.1:8080/health/ready
+curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 --cacert /etc/nginx/tls/admin-fullchain.pem https://localhost/ >/dev/null
+curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-connrefused --max-time 15 http://127.0.0.1:8080/health/ready
 echo 'Admin bootstrap completed'

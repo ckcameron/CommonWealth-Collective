@@ -37,6 +37,9 @@ class AdminHostTests(unittest.TestCase):
         for v in ("API_SURFACE=private","CERTIFICATION_ISSUANCE_ENABLED=false","HOST=127.0.0.1","DEPLOYMENT_ENVIRONMENT=test","DATABASE_AUTH_MODE=iam","setenforce 1"):
             self.assertIn(v,s)
         self.assertNotIn("DATABASE_PASSWORD",s)
+        self.assertIn("restorecon -RF /var/log/commonwealth /opt/commonwealth /etc/commonwealth",s)
+        self.assertLess(s.index("restorecon -RF /var/log/commonwealth"),s.index("systemctl enable --now commonwealth-api"))
+        self.assertIn("--retry-delay 5",s)
         subprocess.run(["bash","-n"],input=s,text=True,check=True)
         config=(ROOT/"nginx-admin.conf").read_text()
         self.assertIn("listen 127.0.0.1:443 ssl", config)
