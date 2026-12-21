@@ -145,3 +145,24 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
       - run: npm audit --audit-level=moderate
+
+  origin-tls:
+    runs-on: ubuntu-latest
+    steps:
+      - run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Check non-root task TLS and reject cleartext
+        run: |
+          set -euo pipefail
+          docker build -f Dockerfile.web --build-arg VITE_DEPLOYMENT_ENVIRONMENT=test --build-arg VITE_COGNITO_USER_POOL_ID=us-west-2_Example --build-arg VITE_COGNITO_CLIENT_ID=exampleclientid -t cw-origin:ci .
+          docker run --rm --cap-drop ALL cw-origin:ci nginx -t
+          docker run -d --name origin --cap-drop ALL -p 127.0.0.1:18443:8081 cw-origin:ci
+          trap 'docker logs origin; docker rm -f origin' EXIT
+          for attempt in {1..20}; do
+            docker cp origin:/tmp/origin-tls/cert.pem /tmp/leaf.pem 2>/dev/null && test -s /tmp/leaf.pem && break
+            sleep 1
+          done
+          curl --noproxy '*' --retry 5 --retry-connrefused --fail --cacert /tmp/leaf.pem --resolve task.internal:18443:127.0.0.1 https://task.internal:18443/ -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18443/)" = 400

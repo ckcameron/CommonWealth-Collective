@@ -46,9 +46,26 @@ Fargate charges. It consumes test database networking parameters, the two
 scanned image digests, and the foundation's Cognito IDs. It creates a separate
 NAT subnet and two private runtime subnets, never modifies the existing DB
 route tables, and allows PostgreSQL from the task security group only.
-CloudFront VPC origin terminates HTTPS at the public edge and connects
-via the private ALB. The private origin hop is HTTP in this synthetic-data
-preview; production must use a verified HTTPS origin certificate.
+The regional template starts two tasks with AZ rebalancing. CPU (60%) and
+memory (70%) target tracking scale the service between two and six tasks.
+One NAT gateway remains a regional test dependency.
+
+Delegate the preview zone first. Pass its ID as OriginZoneId and use
+origin.commonwealthcollective.chickenkiller.com for OriginHostname. The stack
+requests a regional DNS-validated ACM certificate for the internal ALB and
+creates the matching alias. The public DNS alias resolves to private addresses.
+Keep the us-east-1 viewer certificate separate. CloudFront requires HTTPS to
+the ALB. The ALB uses HTTPS for both health checks and web requests. Each
+new task generates its own local key. ALB does not validate target certificates,
+so the target SG must remain restricted to the ALB. Only the in-task API
+connection uses loopback HTTP.
+
+Do not switch the live target protocol against old HTTP-only containers.
+Use the new web image and a parallel HTTPS target group and listener during
+migration. Verify the new targets in distinct AZs before switching CloudFront,
+then retire the old listener after edge propagation. Review replacements and
+keep the old service available for rollback. This file describes the final
+regional configuration, not a zero-downtime in-place migration.
 
 Before executing any runtime change set run the release gate:
     python infra/aws/application-test/check_release.py --account ACCOUNT_ID --tag test-RELEASE_HASH

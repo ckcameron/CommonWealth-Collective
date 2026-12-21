@@ -14,10 +14,11 @@ RUN npm run build
 
 FROM nginx:mainline-alpine-slim
 # Apply distribution updates before the runtime image is scanned.
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 COPY --from=build /app/dist/ /usr/share/nginx/html/
 COPY infra/nginx/container.conf /etc/nginx/nginx.conf
 USER 101:101
 EXPOSE 8081
-ENTRYPOINT []
+# Each task generates its own key after dropping privileges. No key is in an image layer.
+ENTRYPOINT ["/bin/sh", "-ec", "umask 077; mkdir -p -m 700 /tmp/origin-tls; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 365 -subj /CN=task.internal -addext subjectAltName=DNS:task.internal -keyout /tmp/origin-tls/key.pem -out /tmp/origin-tls/cert.pem; exec \"$@\"", "--"]
 CMD ["nginx", "-g", "daemon off;"]
