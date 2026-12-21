@@ -5,7 +5,7 @@ import rateLimit from '@fastify/rate-limit'
 import { registerCommunity } from './community.js'
 import { pool } from './db.js'
 import { verifyAccessToken } from './auth.js'
-import { canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner, participantDeclaration } from './security.js'
+import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner, participantDeclaration } from './security.js'
 
 const app = Fastify({
   logger: {
@@ -421,16 +421,15 @@ app.post('/api/admin/web-conferences',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
  const b=request.body as {title?:string;starts_at?:string;ends_at?:string;provider?:string;join_url?:string;visibility?:string}
  const s=Date.parse(b.starts_at??''),e=Date.parse(b.ends_at??'')
- let parsed:URL|undefined;try{parsed=new URL(b.join_url??'')}catch{}
+ const normalized = normalizeConferenceUrl(b.join_url)
  if((b.title??'').trim().length<1||(b.title??'').length>180||!Number.isFinite(s)||!Number.isFinite(e)||e<=s||
-   !['members','directors','manager'].includes(b.visibility??'members')||!parsed||parsed.protocol!=='https:'||
-   !['zoom.us','meet.google.com','teams.microsoft.com','whereby.com'].some(host=>parsed!.hostname===host||parsed!.hostname.endsWith('.'+host)))
+   !['members','directors','manager'].includes(b.visibility??'members')||!normalized)
   return reply.code(400).send({error:'invalid conference details or unsupported provider URL'})
  return withUserContext(u.cognitoSub,u.displayName,async(db,id,roles)=>{
   if(!roles.some(r=>['manager','admin'].includes(r)))return reply.code(403).send({error:'forbidden'})
   const r=await db.query(`INSERT INTO public.web_conferences(title,starts_at,ends_at,provider,join_url,visibility,created_by)
    VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,title,starts_at,ends_at,provider,visibility`,
-   [b.title!.trim(),new Date(s).toISOString(),new Date(e).toISOString(),b.provider??parsed!.hostname,parsed!.toString(),b.visibility??'members',id])
+   [b.title!.trim(),new Date(s).toISOString(),new Date(e).toISOString(),new URL(normalized!).hostname,normalized,b.visibility??'members',id])
   return reply.code(201).send({conference:r.rows[0]})
  })
 })

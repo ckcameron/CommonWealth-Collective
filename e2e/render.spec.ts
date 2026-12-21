@@ -47,3 +47,22 @@ test('private admin bundle executes and renders authentication without credentia
   await expect(page.getByLabel('Password')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('anonymous homepage exposes meeting and announcement sections without private data', async ({ page }) => {
+  const errors = await isolate(page)
+  const requests: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/member/meetings') requests.push(request.url())
+  })
+  await page.goto('http://127.0.0.1:4173/')
+  await expect(page.getByText('No announcements have been published yet.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'WEEKLY MEMBER MEETINGS.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in to view member meetings' })).toBeVisible()
+  await expect(page.locator('.member-meetings a[target="_blank"]')).toHaveCount(0)
+  await page.getByRole('navigation').getByRole('link', { name: 'MEMBERSHIP', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'WEEKLY MEMBER MEETINGS.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sign in to view member meetings' }).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/account')
+  expect(requests).toEqual([])
+  expect(errors).toEqual([])
+})

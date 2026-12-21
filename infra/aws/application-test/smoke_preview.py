@@ -95,6 +95,7 @@ def run(origin):
     check("/api/me", 401)
     check("/api/activities", 401)
     check("/api/forum", 401)
+    check("/api/member/meetings", 401, lambda h, b: "no-store" in h.get("cache-control", "").lower())
     check("/api/admin/dashboard", 404)
     check("/api/admin", 404)
     check("/.env", 404)
