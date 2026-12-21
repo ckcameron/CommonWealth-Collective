@@ -1,3 +1,4 @@
+import { signatureImage, certificateDocument } from './certificate.js'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
@@ -189,7 +190,7 @@ app.get('/api/admin/tickets', async (request, reply) => {
   })
 })
 
-app.post('/api/admin/certifications/:month/:participantId', async (request, reply) => {
+app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:participantId',handler: async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
   const params = request.params as { month: string; participantId: string }
@@ -204,6 +205,20 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
       "SELECT setting_value FROM public.organization_settings WHERE setting_key='monthly_certification_signer'")
     const signer = setting.rows[0]?.setting_value
     if (!approvedCertificationSigner(signer, env)) return reply.code(409).send({error:'authorized signature asset and pinned SHA-256 digest have not been verified; certification issuance is disabled'})
+    if (signer.name !== 'CK Cameron' || signer.title !== 'Founder and Executive Director')
+      return reply.code(409).send({error:'unexpected signer identity'})
+    const image = await signatureImage(env.CERTIFICATION_SIGNATURE_FILE, signer.signature_sha256)
+    if (!image) return reply.code(409).send({error:'signature file missing or digest mismatch'})
+    if (request.method !== 'POST') {
+      const existing=await client.query(`
+        SELECT id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
+        FROM public.monthly_volunteer_certifications WHERE participant_id=$1 AND reporting_month=$2::date
+        AND status='issued' AND signature_sha256=$3 AND signer_name=$4 AND signer_title=$5
+      `,[params.participantId,params.month+'-01',signer.signature_sha256,signer.name,signer.title])
+      const record=existing.rows[0]
+      if(!record)return reply.code(404).send({error:'matching issued certificate not found'})
+      return {certification:record,document:certificateDocument(record,image)}
+    }
     const monthStart = params.month + '-01'
     const identity = await client.query<{status:string;completed_at:Date|null}>(`
       SELECT status,completed_at FROM public.identity_verifications
@@ -238,8 +253,13 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
     if (!row) return reply.code(404).send({error:'participant not found'})
     if (!row.last_participant_attested_at || !Number.isInteger(row.total_minutes) || row.total_minutes <= 0)
       return reply.code(409).send({error:'no positive independently reviewed and participant-attested minutes in this reporting period'})
+    const input=(request.body as {confirmedName?:unknown}|undefined)?.confirmedName
+    const name=typeof input==='string'?input.trim():''
+    if (!name || name.length>120 || name.toLowerCase()==='new member' || /[\p{Cc}\p{Cf}]/u.test(name) ||
+        (row.display_name.trim().toLowerCase()!=='new member' && row.display_name.trim()!==name))
+      return reply.code(409).send({error:'a confirmed participant name is required'})
     const hours = Math.floor(row.total_minutes/60), minutes = row.total_minutes%60
-    const statement = `CommonWealth Collective affirms that ${row.display_name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
+    const statement = `CommonWealth Collective affirms that ${name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
     const declaration = 'The participant legally affirmed that the submitted activity descriptions, dates, periods, and durations represent volunteer work personally performed and are true and complete to the best of their knowledge.'
     const result = await client.query(`
       INSERT INTO public.monthly_volunteer_certifications
@@ -252,9 +272,10 @@ app.post('/api/admin/certifications/:month/:participantId', async (request, repl
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
       JSON.stringify(row.activity_snapshot ?? []),row.last_participant_attested_at,signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
-    return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot})
+    return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot,
+      document:certificateDocument(result.rows[0],image)})
   })
-})
+}})
 
 
 /* Member-facing API. Every query runs with transaction-local RLS identity. */

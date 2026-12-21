@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
@@ -26,8 +30,14 @@ test('first login through reviewed monthly certificate in a disposable database'
     return { sub: token }
   }
   // This fixture exists only in memory. No environment variables, AWS calls or signature files.
+  const dir=mkdtempSync(join(tmpdir(),'cw-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=join(dir,'fixture.png')
+  // One transparent pixel. No real artwork or production data in tests.
+  const fixture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+  const digest=createHash('sha256').update(fixture).digest('hex')
   const env = { LOG_LEVEL:'silent', API_SURFACE:'private', DEPLOYMENT_ENVIRONMENT:'test',
-    CERTIFICATION_ISSUANCE_ENABLED:'true', CERTIFICATION_APPROVED_SIGNATURE_SHA256:'a'.repeat(64) }
+    CERTIFICATION_ISSUANCE_ENABLED:'true', CERTIFICATION_APPROVED_SIGNATURE_SHA256:digest, CERTIFICATION_SIGNATURE_FILE:file }
   const site=await buildApp(pool,verify,{...env,API_SURFACE:'public'})
   const admin=await buildApp(pool,verify,env)
   t.after(async()=>{await site.close(); await admin.close()})
@@ -58,19 +68,30 @@ test('first login through reviewed monthly certificate in a disposable database'
   env.DEPLOYMENT_ENVIRONMENT='production'
   assert.match((await call('manager',issue,409,{})).error,/signature/)
   await db.exec(`RESET ROLE;
-    UPDATE organization_settings SET setting_value=jsonb_build_object('name','TEST ONLY','title','Founder and Executive Director',
-      'signature_asset_status','verified','signature_object_key','fixture/never-published','signature_sha256',repeat('a',64))
+    UPDATE organization_settings SET setting_value=jsonb_build_object('name','CK Cameron','title','Founder and Executive Director',
+      'signature_asset_status','verified','signature_object_key','fixture/never-published','signature_sha256','${digest}')
       WHERE setting_key='monthly_certification_signer';
     SET ROLE cw_api;`)
+  writeFileSync(file,Buffer.concat([fixture,Buffer.from('changed')]))
+  assert.match((await call('manager',issue,409,{})).error,/digest mismatch/)
+  writeFileSync(file,fixture)
   assert.match((await call('manager',issue,409,{})).error,/identity/)
   await db.exec(`RESET ROLE;
     INSERT INTO identity_verifications(user_id,provider_case_id,status,completed_at)
       SELECT id,'fixture','completed',now() FROM app_users WHERE cognito_sub='volunteer';
     SET ROLE cw_api;`)
-  const {certification,activitySnapshot}=await call('manager',issue,201,{})
+  assert.match((await call('manager',issue,409,{})).error,/participant name/)
+  const confirmed={confirmedName:'Volunteer <test>'}
+  const {certification,activitySnapshot,document}=await call('manager',issue,201,confirmed)
+  assert.ok(document.includes(fixture.toString('base64')))
+  assert.ok(document.includes('Volunteer &lt;test&gt;'))
+  assert.ok(document.includes('Founder and Executive Director'))
   assert.equal(certification.total_minutes,90)
   assert.equal(certification.activity_count,1)
   assert.equal(activitySnapshot[0].activity_id,activity.id)
   assert.match(certification.certification_statement,/1 hour and 30 minutes/)
-  assert.match((await call('manager',issue,409,{})).error,/already exists/)
+  assert.match((await call('manager',issue,409,confirmed)).error,/already exists/)
+  await call('director',issue,403)
+  await call('manager',issue,404,undefined,site)
+  assert.equal((await call('manager',issue,200)).document,document)
 })

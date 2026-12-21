@@ -45,7 +45,10 @@ function totpView(error='') {
 async function api(path:string, init:RequestInit={}) {
   const response=await fetch(path,{...init,headers:{'Authorization':`Bearer ${accessToken}`,'Content-Type':'application/json',...(init.headers??{})},credentials:'omit',mode:'same-origin',redirect:'error',cache:'no-store'})
   if(response.status===401){accessToken='';loginView('Your session expired. Sign in again.');throw new Error('Session expired')}
-  if(!response.ok) throw new Error(`Request failed (${response.status})`)
+  if(!response.ok){
+    const detail=response.status===409?(await response.json().catch(()=>null))?.error:null
+    throw new Error(typeof detail==='string'?detail:'Request failed ('+response.status+')')
+  }
   return response.json()
 }
 async function loadDashboard() {
@@ -65,9 +68,36 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   <section class="columns"><article class="panel"><p class="eyebrow">MONTHLY LEADERS</p><table><thead><tr><th>VOLUNTEER</th><th>TIME</th></tr></thead><tbody>${table(data.monthlyLeaders??[])}</tbody></table></article><article class="panel"><p class="eyebrow">ALL-TIME LEADERS</p><table><thead><tr><th>VOLUNTEER</th><th>TIME</th></tr></thead><tbody>${table(data.allTimeLeaders??[])}</tbody></table></article></section>
   <section class="panel"><p class="eyebrow">MEMBERSHIP / ELIGIBLE TO APPLY</p><p class="muted">Eligibility is based on the currently approved policy threshold (${data.membershipThresholdMinutes===null?'not configured':formatHours(data.membershipThresholdMinutes)}). Eligibility does not confer membership.</p><table><thead><tr><th>MEMBER</th><th>QUALIFYING TIME</th></tr></thead><tbody>${(data.membershipEligibleToApply??[]).map((r:any)=>`<tr><td>${escapeHtml(r.display_name)}</td><td>${formatHours(r.qualifying_minutes)}</td></tr>`).join('')||'<tr><td colspan="2">No eligible applicants</td></tr>'}</tbody></table></section>
   <section class="panel"><div class="panel-head"><div><p class="eyebrow">SITE WORK QUEUE</p><h2>BUGS &amp; TODOS</h2></div><button id="refresh" class="quiet">REFRESH</button></div>${writable?`<form id="new-ticket" class="ticket-form"><label>TYPE<select name="category"><option value="bug">BUG</option><option value="task">TODO / TASK</option><option value="security">SECURITY</option><option value="accessibility">ACCESSIBILITY</option><option value="content">CONTENT</option></select></label><label>PRIORITY<select name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></label><label>TITLE<input name="title" maxlength="160" minlength="5" required></label><label>DESCRIPTION<textarea name="description" maxlength="5000" minlength="10" required></textarea></label><button class="primary">CREATE TICKET ↗</button></form>`:''}<div class="ticket-list">${tickets.map((t:any)=>`<article class="ticket"><div><b>${escapeHtml(t.ticket_key)} · ${escapeHtml(t.title)}</b><p>${escapeHtml(t.category)} / ${escapeHtml(t.priority)} / ${escapeHtml(t.status)}</p><small>${escapeHtml(t.description)}</small></div>${writable?`<label class="status">STATUS<select data-ticket="${escapeHtml(t.id)}"><option ${t.status==='open'?'selected':''}>open</option><option ${t.status==='triaged'?'selected':''}>triaged</option><option ${t.status==='in_progress'?'selected':''}>in_progress</option><option ${t.status==='blocked'?'selected':''}>blocked</option><option ${t.status==='resolved'?'selected':''}>resolved</option><option ${t.status==='closed'?'selected':''}>closed</option></select></label>`:''}</article>`).join('')||'<p class="muted">No tickets have been filed.</p>'}</div><p class="tiny">${writable?'Managers and administrators can triage tickets.':'Director access is read-only.'}</p></section>
+  ${writable ? '<section class="panel"><h2>Monthly service certificate</h2><form id="certificate"><label>Volunteer record ID<input name="id" required pattern="[a-fA-F0-9\\-]{36}"></label><label>Reporting month<input name="month" type="month" required></label><label>Confirmed volunteer name<input name="name" maxlength="120" required></label><button type="submit">Review and issue</button><button type="button" id="reprint">Download existing</button><p role="status"></p></form></section>' : ''}
   ${operationsMarkup(writable)}
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.la">admin@commonwealthcollective.la</a></section>`)
   bindOperations(root,api,writable)
+  const form=root.querySelector<HTMLFormElement>('#certificate')
+  if(form){
+    const status=form.querySelector('p')!
+    async function download(f:HTMLFormElement,create:boolean){
+      const data=new FormData(f)
+      const id=String(data.get('id')).trim(),month=String(data.get('month')),name=String(data.get('name')).trim()
+      if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)||!/^\d{4}-\d{2}$/.test(month)){
+        status.textContent='Enter a valid volunteer ID and month.';return
+      }
+      const path='/api/admin/certifications/'+month+'/'+id
+      try{
+        if(create){
+          if(!name||!confirm('Confirm the verified name '+name+' for '+id+' and issue an immutable certificate for '+month+'?'))return
+        }
+        const result=await api(path,create?{method:'POST',body:JSON.stringify({confirmedName:name})}:{})
+        const link=document.createElement('a')
+        link.href=URL.createObjectURL(new Blob([result.document],{type:'text/html;charset=utf-8'}))
+        link.download='CommonWealth-'+month+'-'+result.certification.id+'.html'
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+        status.textContent='Certificate downloaded. Open the file to print or save as PDF.'
+      }catch(e){status.textContent=(e as Error).message}
+    }
+    form.onsubmit=e=>{e.preventDefault();void download(form,true)}
+    form.querySelector<HTMLButtonElement>('#reprint')!.onclick=()=>void download(form,false)
+  }
   root.querySelector('#signout')!.addEventListener('click',()=>{accessToken='';tokenMemory.clear();cognitoUser?.signOut();loginView()})
   root.querySelector('#refresh')!.addEventListener('click',()=>void loadDashboard())
   root.querySelector<HTMLFormElement>('#new-ticket')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget as HTMLFormElement;const values=new FormData(form);try{await api('/api/tickets',{method:'POST',body:JSON.stringify({category:values.get('category'),priority:values.get('priority'),title:values.get('title'),description:values.get('description')})});void loadDashboard()}catch(error){alert((error as Error).message)}})
