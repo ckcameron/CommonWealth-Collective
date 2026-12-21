@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode, type MouseEvent } from 'react'
 import type { Login } from './lib/auth'
+import type { Session } from './lib/api'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
 import { Account } from './Account'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
-import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents } from './PublicUpdates'
+import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents, MemberMeetings } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
 import { People } from './People'
 
@@ -54,7 +55,7 @@ function Footer({ go }: { go: (p: Page) => void }) {
 
 function Eyebrow({ children }: { children: ReactNode }) { return <div className="eyebrow"><span />{children}</div> }
 
-function Home({ go }: { go: (p: Page) => void }) {
+function Home({ go, session }: { go: (p: Page) => void; session: Session | null }) {
   return <>
     <section className="hero">
       <div className="hero-grain" />
@@ -68,6 +69,7 @@ function Home({ go }: { go: (p: Page) => void }) {
     </section>
     <AnnouncementFeed />
     <UpcomingEvents />
+    <MemberMeetings key={session?.sub ?? 'anonymous'} session={session} onSignIn={()=>go('account')}/>
     <section className="ticker" aria-label="Our principles"><div>KNOWLEDGE IS COMMON WEALTH <b>✳</b> SKILLS ARE COMMON WEALTH <b>✳</b> CULTURE IS COMMON WEALTH <b>✳</b> CARE IS COMMON WEALTH <b>✳</b> </div></section>
     <section className="intro section-pad">
       <div className="section-label">01 — THE BIG IDEA</div>
@@ -121,12 +123,13 @@ function Volunteer() {
   </PageShell>
 }
 
-function Membership() {
+function Membership({session,go}:{session:Session|null;go:(p:Page)=>void}) {
   return <PageShell number="03" title={<>BELONG TO<br /><em>SOMETHING.</em></>} kicker="MEMBERSHIP">
     <div className="prose-grid"><div><h2>MEMBERSHIP IS PARTICIPATION, NOT A PRICE TAG.</h2></div><div><p>CommonWealth Collective is being built by the people who take part in it. Membership is a way to share responsibility for the organization, help set its direction, and take part in its ongoing community.</p><p>People begin by participating in activities and contributing to the collective. Once the published contribution criteria are met, they may apply for membership. Applications are considered through the member-governance process at a monthly meeting.</p></div></div>
     <div className="membership-steps">{[['01','SHOW UP','Take part in community activities, events, mutual aid, and shared learning.'],['02','CONTRIBUTE','Help strengthen the Collective through organizing, maintenance, outreach, and other internal work.'],['03','APPLY','When the adopted contribution threshold is met, submit a membership application.'],['04','DECIDE TOGETHER','Membership applications are considered by the voting membership at a monthly meeting.']].map(([n,t,d])=><div key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
     <section className="dues"><div><Eyebrow>NO ONE SHOULD BE PRICED OUT</Eyebrow><h2>PAY WHAT<br /><em>YOU CAN.</em></h2></div><div><p>Any dues structure will be voluntary and designed around a sliding scale, including a $0 option for people who cannot contribute financially. Financial contribution is not a substitute for participation, and inability to pay should not prevent someone from belonging.</p><p>Specific dues, eligibility criteria, and membership procedures will be finalized through the organization's formal governance process.</p></div></section>
-    <section className="meeting-card"><CalendarDays size={30}/><div><Eyebrow>MEMBER ASSEMBLY</Eyebrow><h2>ONE TABLE.<br />MANY VOICES.</h2><p>Monthly general assemblies are planned as the regular place for member discussion, proposals, and decisions. A weekly virtual member gathering is also being organized.</p><span>MEETING SCHEDULE AND VIDEO LINK WILL BE PUBLISHED HERE WHEN CONFIRMED.</span></div></section>
+    <section className="meeting-card"><CalendarDays size={30}/><div><Eyebrow>MEMBER ASSEMBLY</Eyebrow><h2>ONE TABLE.<br />MANY VOICES.</h2><p>Monthly general assemblies are planned as the regular place for member discussion, proposals, and decisions. A weekly virtual member gathering is also being organized.</p><span>CONFIRMED MEETINGS AND PUBLISHED NOTES APPEAR BELOW.</span></div></section>
+    <MemberMeetings key={session?.sub ?? 'anonymous'} session={session} onSignIn={()=>go('account')} showNotes/>
   </PageShell>
 }
 
@@ -205,5 +208,5 @@ export default function App() {
     setPage(p)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
-  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === null ? <PageShell number="—" title={<>PAGE NOT FOUND<span>.</span></>} kicker="NOT FOUND"><section className="section-pad"><p>This page does not exist.</p><a href={pagePaths.home} onClick={event => follow(event, 'home', go)}>Return home</a></section></PageShell> : page === 'home' ? <Home go={go}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
+  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === null ? <PageShell number="—" title={<>PAGE NOT FOUND<span>.</span></>} kicker="NOT FOUND"><section className="section-pad"><p>This page does not exist.</p><a href={pagePaths.home} onClick={event => follow(event, 'home', go)}>Return home</a></section></PageShell> : page === 'home' ? <Home go={go} session={session}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership go={go} session={session}/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
 }

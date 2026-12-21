@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { api } from './lib/api'
+import { api, type Session } from './lib/api'
 
 type Notice={id:string;title:string;body:string;publish_at:string|null}
 type EventItem={id:string;title:string;description:string;starts_at:string;ends_at:string;location_label:string|null;status:string}
 
 export function AnnouncementFeed(){
  const [items,setItems]=useState<Notice[]>([])
+ const [status,setStatus]=useState<'loading'|'ready'|'error'>('loading')
  useEffect(() => {
    let active = true
    api<{announcements: Notice[]}>(null, '/api/public/announcements')
-     .then(data => { if (active) setItems(data.announcements) })
-     .catch(() => { /* Optional section. Keep the home page available offline. */ })
+     .then(data => { if (active) { setItems(data.announcements); setStatus('ready') } })
+     .catch(() => { if (active) setStatus('error') })
    return () => { active = false }
  }, [])
- if(!items.length)return null
- return <section className="announcements section-pad"><div className="section-label">LATEST / ANNOUNCEMENTS</div><div className="announcement-list">{items.map(item=><article key={item.id}><span>COMMONWEALTH NOTICE</span><h3>{item.title}</h3><p>{item.body}</p>{item.publish_at&&<small>{new Date(item.publish_at).toLocaleDateString()}</small>}</article>)}</div></section>
+ return <section className="announcements section-pad"><div className="section-label">LATEST / ANNOUNCEMENTS</div>{status!=='ready'?<p role="status">{status==='loading'?'Loading announcements…':'Announcements are temporarily unavailable.'}</p>:items.length===0?<p>No announcements have been published yet.</p>:<div className="announcement-list">{items.map(item=><article key={item.id}><span>COMMONWEALTH NOTICE</span><h3>{item.title}</h3><p>{item.body}</p>{item.publish_at&&<small>{new Date(item.publish_at).toLocaleDateString()}</small>}</article>)}</div>}</section>
 }
 
 export function EventArchive(){
@@ -57,4 +57,44 @@ export function OrganizationDirectory(){
  const [error,setError]=useState(false)
  useEffect(()=>{let active=true;api<{organizations:Organization[]}>(null, '/api/public/organizations').then(data=>{if(active)setItems(data.organizations)}).catch(()=>{if(active)setError(true)});return()=>{active=false}},[])
  return <section className="announcements section-pad"><div className="section-label">COMMUNITY ORGANIZATIONS</div>{error?<p>The directory is temporarily unavailable.</p>:items.length?<div className="announcement-list">{items.map(item=><article key={item.id}><h3>{item.name}</h3><p>{item.description}</p>{safeWebsite(item.website_url)&&<a href={safeWebsite(item.website_url)!} target="_blank" rel="noopener noreferrer">Visit organization</a>}</article>)}</div>:<p>No organizations have been listed yet.</p>}</section>
+}
+
+type MemberMeeting = {id:string; title:string; starts_at:string; ends_at:string; provider:string; join_url:string}
+type MeetingNote = {id:string; title:string; notes_markdown:string; published_at:string}
+type MeetingFeed = {conferences:MemberMeeting[]; notes:MeetingNote[]}
+
+// Render only HTTPS links to approved conference providers; never render stored markup.
+function safeMeetingUrl(value:string):string|null {
+  try {
+    const url=new URL(value)
+    return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&
+      ['zoom.us','meet.google.com','teams.microsoft.com','whereby.com'].some(host=>url.hostname===host||url.hostname.endsWith('.'+host))?url.href:null
+  } catch { return null }
+}
+
+export function MemberMeetings({session,onSignIn,showNotes=false}:{session:Session|null;onSignIn:()=>void;showNotes?:boolean}){
+  const [data,setData]=useState<MeetingFeed|null>(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    let active=true
+    setData(null)
+    setError('')
+    if(session) api<MeetingFeed>(session,'/api/member/meetings')
+      .then(feed=>{if(active)setData(feed)})
+      .catch((err:unknown)=>{if(active)setError(err instanceof Error?err.message:'Meetings are temporarily unavailable.')})
+    return()=>{active=false}
+  },[session])
+  const meetings=showNotes?data?.conferences:data?.conferences.slice(0,3)
+  return <section className="member-meetings section-pad" aria-labelledby="member-meetings-heading">
+    <div className="section-label">MEMBER ASSEMBLY / ONLINE</div>
+    <h2 id="member-meetings-heading">WEEKLY MEMBER MEETINGS.</h2>
+    <p>Virtual meeting links and published governance notes are available to signed-in members. All times are shown in your local time zone.</p>
+    {!session?<button className="member-meeting-action" onClick={onSignIn}>Sign in to view member meetings</button>:error?<p role="status">{error}</p>:!data?<p role="status">Loading member meetings…</p>:<>
+      {meetings?.length?<div className="announcement-list">{meetings.map(meeting=>{
+        const url=safeMeetingUrl(meeting.join_url)
+        return <article key={meeting.id}><h3>{meeting.title}</h3><p><time dateTime={meeting.starts_at}>{new Date(meeting.starts_at).toLocaleString()}</time> – <time dateTime={meeting.ends_at}>{new Date(meeting.ends_at).toLocaleString()}</time></p>{url&&<a className="member-meeting-action" href={url} target="_blank" rel="noopener noreferrer">Join {meeting.title}</a>}</article>
+      })}</div>:<p>No upcoming member meetings have been scheduled yet.</p>}
+      {showNotes&&<div className="member-notes"><h3>PUBLISHED MEETING NOTES</h3>{data.notes.length?data.notes.map(note=><details key={note.id}><summary>{note.title} · {new Date(note.published_at).toLocaleDateString()}</summary><p>{note.notes_markdown}</p></details>):<p>No meeting notes have been published yet.</p>}</div>}
+    </>}
+  </section>
 }

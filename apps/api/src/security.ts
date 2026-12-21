@@ -78,3 +78,17 @@ export function approvedCertificationSigner(value: unknown, env: NodeJS.ProcessE
       || signer.signature_object_key.split('/').some(part => !part || part === '.' || part === '..')) return false
   return true
 }
+
+/** An externally hosted join URL is private member data, not a redirect
+ * target supplied by an anonymous user. Reject credentials and non-web ports. */
+export function normalizeConferenceUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 4096) return null
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !['zoom.us', 'meet.google.com', 'teams.microsoft.com', 'whereby.com'].some(
+          host => url.hostname === host || url.hostname.endsWith('.' + host),
+        )) return null
+    return url.href
+  } catch { return null }
+}

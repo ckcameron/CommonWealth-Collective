@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
-import { validateParticipantDeclaration } from './security.js'
+import { normalizeConferenceUrl, validateParticipantDeclaration } from './security.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -55,6 +55,33 @@ export function registerCommunity(
   app.get('/api/public/organizations', async () => {
     const result = await pool.query('SELECT id,name,description,website_url FROM public.organizations WHERE is_active ORDER BY name,id LIMIT 250')
     return { organizations: result.rows }
+  })
+
+  // Links and governance notes never appear in anonymous public feeds.
+  // Explicit role checks complement the database's transaction-local RLS.
+  app.get('/api/member/meetings', async (request, reply) => {
+    const user = request.user!
+    const result = await withUserContext(user.cognitoSub, user.displayName, async (client, _id, roles) => {
+      if (!roles.includes('member')) return null
+      const conferences = await client.query<{
+        id: string; title: string; starts_at: string; ends_at: string; provider: string; join_url: string
+      }>(`
+        SELECT id,title,starts_at,ends_at,provider,join_url FROM public.web_conferences
+        WHERE visibility='members' AND ends_at > now()
+        ORDER BY starts_at,id LIMIT 30`)
+      const notes = await client.query(`
+        SELECT id,title,notes_markdown,published_at FROM public.meeting_notes
+        WHERE visibility='members' AND published_at IS NOT NULL AND published_at <= now()
+        ORDER BY published_at DESC,id LIMIT 30`)
+      return {
+        conferences: conferences.rows.flatMap(row => {
+          const join_url = normalizeConferenceUrl(row.join_url)
+          return join_url ? [{ ...row, join_url }] : []
+        }),
+        notes: notes.rows,
+      }
+    })
+    return result ?? reply.code(403).send({ error: 'Membership required.' })
   })
 
   app.get('/api/organizations', async request => {

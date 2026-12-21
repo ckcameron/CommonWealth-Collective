@@ -28,6 +28,21 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
       SELECT audience||status,'description',now(),now()+interval '1 hour',audience,status FROM
       (VALUES ('public','published'), ('public','completed'), ('public','draft'), ('members','published')) AS e(audience,status);
     INSERT INTO announcements(title,body,published,created_by) SELECT 'Open','Test',true,id FROM app_users;
+    INSERT INTO web_conferences(title,starts_at,ends_at,provider,join_url,visibility,created_by)
+      SELECT c.title,now()+c.start_offset::interval,now()+c.end_offset::interval,'meet.google.com',c.url,c.audience,id
+      FROM app_users CROSS JOIN (VALUES
+      ('Member meeting','1 hour','2 hours','https://meet.google.com/abc-defg-hij','members'),
+      ('Directors only','1 hour','2 hours','https://meet.google.com/dir-ectors','directors'),
+      ('Manager only','1 hour','2 hours','https://meet.google.com/man-ager','manager'),
+      ('Expired','-2 hours','-1 hour','https://meet.google.com/expired','members'),
+      ('Unsafe link','1 hour','2 hours','https://meet.google.com@evil.invalid/','members')
+      ) c(title,start_offset,end_offset,url,audience);
+    INSERT INTO meeting_notes(title,notes_markdown,visibility,published_at,created_by)
+      SELECT n.title,'Example notes',n.audience,now()+n.publish_offset::interval,id
+      FROM app_users CROSS JOIN (VALUES
+      ('Published','members','-1 hour'),('Not published','members',NULL),
+      ('Future','members','1 hour'),('Directors notes','directors','-1 hour')
+      ) n(title,audience,publish_offset);
     SET ROLE cw_api;
   `)
   const connection = { query: db.query.bind(db), release() {} }
@@ -54,6 +69,22 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     const notices = (await app.inject({ url: '/api/public/announcements' })).json().announcements
     assert.deepEqual(notices.map(n => n.title), ['Open'])
     assert.equal('created_by' in notices[0], false)
+  })
+
+  await t.test('member meeting links and published notes are private and time-limited', async () => {
+    const url='/api/member/meetings'
+    assert.equal((await app.inject({url})).statusCode,401)
+    assert.equal((await app.inject({url,headers:volunteer})).statusCode,403)
+    const response=await app.inject({url,headers:member})
+    assert.equal(response.statusCode,200,response.body)
+    assert.equal(response.headers['cache-control'],'no-store')
+    const {conferences,notes}=response.json()
+    assert.deepEqual(conferences.map(c=>c.title),['Member meeting'])
+    assert.equal(conferences[0].join_url,'https://meet.google.com/abc-defg-hij')
+    assert.deepEqual(notes.map(n=>n.title),['Published'])
+    assert.equal(notes[0].notes_markdown,'Example notes')
+    const publicEvents=await app.inject({url:'/api/public/events'})
+    assert.equal(publicEvents.body.includes('meet.google.com'),false)
   })
 
   await t.test('profile changes stay with the verified identity', async () => {

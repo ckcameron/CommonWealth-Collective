@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  normalizeRoles, canReadAdminPortal, canManageAdmin, sanitizeLogUrl,
+  normalizeConferenceUrl, normalizeRoles, canReadAdminPortal, canManageAdmin, sanitizeLogUrl,
   validateTicketInput, validateMonth, validateParticipantDeclaration,
   certificationIssuanceEnabled, approvedCertificationSigner,
 } from '../src/security.js'
@@ -86,4 +86,14 @@ test('signature metadata must match the independently pinned verified digest', (
     { ...authorizedSigner, signature_object_key: 'signatures//image.png' },
   ]) assert.equal(approvedCertificationSigner(signer, certificationEnv), false)
   assert.equal(approvedCertificationSigner(authorizedSigner, {...certificationEnv, DEPLOYMENT_ENVIRONMENT:'test'}), false)
+})
+
+
+test('conference links must use approved HTTPS origins without credentials or nonstandard ports',()=>{
+  for (const url of ['https://meet.google.com/abc-defg-hij','https://us02web.zoom.us/j/1','https://teams.microsoft.com/l/meetup-join/1','https://whereby.com/example']) {
+    assert.equal(normalizeConferenceUrl(url),url)
+  }
+  for (const value of [null,42,'not a url','http://zoom.us/j/1','javascript:alert(1)','https://zoom.us.evil.invalid/j/1','https://evilzoom.us/j/1','https://user@zoom.us/j/1','https://user:pass@zoom.us/j/1','https://zoom.us:444/j/1','https://zoom.us@evil.invalid/j/1','https://zoom.us/'+ 'x'.repeat(4096)]) {
+    assert.equal(normalizeConferenceUrl(value),null)
+  }
 })

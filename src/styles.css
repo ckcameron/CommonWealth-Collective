@@ -126,3 +126,15 @@
 .nav-link{color:#c5c0b6}.nav-join{color:white}
 .footer-links a{font:10px 'DM Mono';color:#d1cdc4;text-decoration:none;text-align:left}
 .footer-links a:hover{text-decoration:underline;color:var(--yellow)}
+
+/* Private meeting feed: readable notes, accessible sign-in and join actions. */
+.member-meetings{background:var(--paper);color:var(--ink);padding-top:42px;padding-bottom:45px;border-top:1px solid #c9c4b9}
+.member-meetings .section-label{color:#a52b22}
+.member-meetings h2{font:800 clamp(32px,5vw,62px)/1 'Barlow Condensed';margin:12px 0}
+.member-meetings p{line-height:1.65;max-width:76ch}
+.member-meeting-action{display:inline-block;border:0;background:#171714;color:#fff;padding:12px 18px;font:700 15px 'Barlow Condensed';text-decoration:none;cursor:pointer}
+.member-meeting-action:focus-visible{outline:3px solid #a52b22;outline-offset:3px}
+.member-notes{margin-top:30px}
+.member-notes details{border-top:1px solid #c9c4b9;padding:14px 0}
+.member-notes summary{cursor:pointer;font-weight:700}
+.member-notes details p{white-space:pre-wrap;overflow-wrap:anywhere}
