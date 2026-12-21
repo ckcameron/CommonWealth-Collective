@@ -35,3 +35,16 @@ rule edge_https_no_cache when %edges !empty {
     CachePolicyId == '4135ea2d-6df8-44a3-9df3-4b5a84be39ad'
   }
 }
+
+rule redundant_tls_runtime {
+  Resources.Service.Properties.DesiredCount >= 2
+  Resources.Service.Properties.AvailabilityZoneRebalancing == 'ENABLED'
+  Resources.ScalingTarget.Properties.MinCapacity >= 2
+  Resources.Listener.Properties.Protocol == 'HTTPS'
+  Resources.Listener.Properties.Port == 443
+  Resources.Targets.Properties.Protocol == 'HTTPS'
+  Resources.Targets.Properties.HealthCheckProtocol == 'HTTPS'
+  Resources.VpcOrigin.Properties.VpcOriginEndpointConfig.OriginProtocolPolicy == 'https-only'
+  Resources.OriginCertificate.Properties.ValidationMethod == 'DNS'
+  Resources.Distribution.Properties.DistributionConfig.Origins[*].DomainName.Ref == 'OriginHostname'
+}

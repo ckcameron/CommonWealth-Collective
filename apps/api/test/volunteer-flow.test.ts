@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+import type { Pool } from 'pg'
+import { buildApp } from '../src/application.js'
+import { participantDeclaration } from '../src/security.js'
+
+test('first login through reviewed monthly certificate in a disposable database', async t => {
+  const db = new PGlite({ extensions: { pgcrypto } })
+  t.after(() => db.close())
+  const root = new URL('../../../database/aurora/',import.meta.url)
+  await db.exec('CREATE ROLE rds_iam NOLOGIN')
+  for (const file of readdirSync(root).filter(f=>f.endsWith('.sql')).sort())
+    await db.exec(readFileSync(new URL(file,root),'utf8'))
+  await db.exec(`
+    INSERT INTO app_users(cognito_sub,display_name) VALUES ('manager','Test Manager'),('director','Test Director');
+    INSERT INTO member_roles(user_id,role) SELECT id,cognito_sub FROM app_users;
+    SET ROLE cw_api;
+  `)
+  const connection = { query: db.query.bind(db), release() {} }
+  const pool = { ...connection, async connect(){ return connection } } as unknown as Pool
+  const verify = async (token?:string) => {
+    if (!token || !['volunteer','director','manager'].includes(token)) throw Error('missing synthetic identity')
+    return { sub: token }
+  }
+  // This fixture exists only in memory. No environment variables, AWS calls or signature files.
+  const env = { LOG_LEVEL:'silent', API_SURFACE:'private', DEPLOYMENT_ENVIRONMENT:'test',
+    CERTIFICATION_ISSUANCE_ENABLED:'true', CERTIFICATION_APPROVED_SIGNATURE_SHA256:'a'.repeat(64) }
+  const site=await buildApp(pool,verify,{...env,API_SURFACE:'public'})
+  const admin=await buildApp(pool,verify,env)
+  t.after(async()=>{await site.close(); await admin.close()})
+  async function call(who:string,url:string,expected:number,payload?:object,app=url.startsWith('/api/admin/')?admin:site){
+    const res=await app.inject({method:url==='/api/profile'?'PUT':payload?'POST':'GET',url,headers:{authorization:who},payload})
+    assert.equal(res.statusCode,expected,url+' '+res.body)
+    return res.body?res.json():null
+  }
+  const {profile,roles}=await call('volunteer','/api/me',200)
+  assert.deepEqual(roles,[])
+  await call('volunteer','/api/profile',204,{biography:'Synthetic volunteer',interests:['education']})
+  const {activity}=await call('volunteer','/api/activities',201,{category:'education',title:'Class',description:'Synthetic lesson',
+    started_at:'2025-04-10T15:00:00Z',ended_at:'2025-04-10T17:00:00Z'})
+  const review='/api/admin/activities/'+activity.id+'/verify'
+  const attest='/api/activities/'+activity.id+'/attest'
+  const issue='/api/admin/certifications/2025-04/'+profile.id
+  const approved={outcome:'confirmed'}
+  await call('manager',review,404,approved,site)
+  await call('manager',review,404,approved)
+  await call('volunteer',attest,400,{declaration:'incomplete'})
+  await call('volunteer',attest,200,{declaration:participantDeclaration})
+  await call('director',review,403,approved)
+  await call('volunteer',review,403,approved)
+  await call('manager',review,400,{outcome:'partially_confirmed',verified_minutes:121})
+  await call('manager',review,201,{outcome:'partially_confirmed',verified_minutes:90})
+  await call('director',issue,403,{})
+  assert.match((await call('manager',issue,409,{})).error,/disabled/)
+  env.DEPLOYMENT_ENVIRONMENT='production'
+  assert.match((await call('manager',issue,409,{})).error,/signature/)
+  await db.exec(`RESET ROLE;
+    UPDATE organization_settings SET setting_value=jsonb_build_object('name','TEST ONLY','title','Founder and Executive Director',
+      'signature_asset_status','verified','signature_object_key','fixture/never-published','signature_sha256',repeat('a',64))
+      WHERE setting_key='monthly_certification_signer';
+    SET ROLE cw_api;`)
+  assert.match((await call('manager',issue,409,{})).error,/identity/)
+  await db.exec(`RESET ROLE;
+    INSERT INTO identity_verifications(user_id,provider_case_id,status,completed_at)
+      SELECT id,'fixture','completed',now() FROM app_users WHERE cognito_sub='volunteer';
+    SET ROLE cw_api;`)
+  const {certification,activitySnapshot}=await call('manager',issue,201,{})
+  assert.equal(certification.total_minutes,90)
+  assert.equal(certification.activity_count,1)
+  assert.equal(activitySnapshot[0].activity_id,activity.id)
+  assert.match(certification.certification_statement,/1 hour and 30 minutes/)
+  assert.match((await call('manager',issue,409,{})).error,/already exists/)
+})

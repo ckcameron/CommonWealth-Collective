@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "CommonWealth isolated application runtime: private Fargate task, internal ALB, CloudFront HTTPS test preview, test-only Aurora access. No production traffic or admin endpoint.",
+  "Description": "CommonWealth regional test runtime with autoscaling and TLS across both private network hops.",
   "Metadata": {
     "AWSToolsMetrics": {
       "AWSAgentToolkit": "aws-cloudformation@3"
@@ -83,6 +83,17 @@
       "Default": "",
       "AllowedPattern": "^$|^sg-[a-f0-9]+$",
       "Description": "CloudFront-managed service security group in the runtime VPC; use after origin deployment."
+    },
+    "OriginZoneId": {
+      "Type": "AWS::Route53::HostedZone::Id",
+      "Description": "Delegated public zone for regional origin certificate validation"
+    },
+    "OriginHostname": {
+      "Type": "String",
+      "AllowedValues": [
+        "origin.commonwealthcollective.chickenkiller.com",
+        "origin.commonwealthcollective.la"
+      ]
     }
   },
   "Resources": {
@@ -371,16 +382,16 @@
               "HasManagedOriginGroup",
               {
                 "IpProtocol": "tcp",
-                "FromPort": 80,
-                "ToPort": 80,
+                "FromPort": 443,
+                "ToPort": 443,
                 "SourceSecurityGroupId": {
                   "Ref": "CloudFrontOriginServiceGroup"
                 }
               },
               {
                 "IpProtocol": "tcp",
-                "FromPort": 80,
-                "ToPort": 80,
+                "FromPort": 443,
+                "ToPort": 443,
                 "SourcePrefixListId": {
                   "Ref": "CloudFrontPrefixList"
                 }
@@ -481,7 +492,7 @@
       "Metadata": {
         "com.aws.cloudformation.Context": {
           "why": "Private two-AZ ALB; origin isolated from internet",
-          "must": "HTTP inside private VPC only; test synthetic data only. Production requires origin TLS"
+          "must": "HTTPS only from the CloudFront VPC origin"
         }
       }
     },
@@ -492,7 +503,7 @@
           "Ref": "Vpc"
         },
         "TargetType": "ip",
-        "Protocol": "HTTP",
+        "Protocol": "HTTPS",
         "Port": 8081,
         "HealthCheckPath": "/readyz",
         "HealthCheckIntervalSeconds": 30,
@@ -504,7 +515,8 @@
             "Key": "deregistration_delay.timeout_seconds",
             "Value": "30"
           }
-        ]
+        ],
+        "HealthCheckProtocol": "HTTPS"
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
@@ -519,13 +531,21 @@
         "LoadBalancerArn": {
           "Ref": "LoadBalancer"
         },
-        "Port": 80,
-        "Protocol": "HTTP",
+        "Port": 443,
+        "Protocol": "HTTPS",
         "DefaultActions": [
           {
             "Type": "forward",
             "TargetGroupArn": {
               "Ref": "Targets"
+            }
+          }
+        ],
+        "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+        "Certificates": [
+          {
+            "CertificateArn": {
+              "Ref": "OriginCertificate"
             }
           }
         ]
@@ -549,14 +569,17 @@
           },
           "HTTPPort": 80,
           "HTTPSPort": 443,
-          "OriginProtocolPolicy": "http-only",
-          "IpAddressType": "ipv4"
+          "OriginProtocolPolicy": "https-only",
+          "IpAddressType": "ipv4",
+          "OriginSSLProtocols": [
+            "TLSv1.2"
+          ]
         }
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
           "why": "Private origin network attachment",
-          "must": "Test only; origin TLS is a production gate"
+          "must": "Require TLS 1.2 to the private ALB"
         }
       },
       "DependsOn": [
@@ -599,10 +622,7 @@
             {
               "Id": "private-origin",
               "DomainName": {
-                "Fn::GetAtt": [
-                  "LoadBalancer",
-                  "DNSName"
-                ]
+                "Ref": "OriginHostname"
               },
               "VpcOriginConfig": {
                 "VpcOriginId": {
@@ -676,7 +696,10 @@
           "why": "HTTPS preview URL using default CloudFront hostname",
           "must": "No cached authorized responses; no DNS or production volunteer use"
         }
-      }
+      },
+      "DependsOn": [
+        "OriginRecord"
+      ]
     },
     "Cluster": {
       "Type": "AWS::ECS::Cluster",
@@ -1029,7 +1052,7 @@
         "TaskDefinition": {
           "Ref": "Task"
         },
-        "DesiredCount": 1,
+        "DesiredCount": 2,
         "LaunchType": "FARGATE",
         "PlatformVersion": "LATEST",
         "DeploymentConfiguration": {
@@ -1067,12 +1090,12 @@
               }
             ]
           }
-        }
+        },
+        "AvailabilityZoneRebalancing": "ENABLED"
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "One low-cost ECS task, rolling deploys",
-          "must": "Test environment not HA; no public IP; no admin service"
+          "why": "Keep at least two tasks across the two private subnets"
         }
       },
       "DependsOn": [
@@ -1137,6 +1160,107 @@
         "com.aws.cloudformation.Context": {
           "why": "Only route the delegated preview hostname to the deployed HTTPS distribution",
           "must": "ACM must already be issued; no production zone records"
+        }
+      }
+    },
+    "OriginCertificate": {
+      "Type": "AWS::CertificateManager::Certificate",
+      "Properties": {
+        "DomainName": {
+          "Ref": "OriginHostname"
+        },
+        "ValidationMethod": "DNS",
+        "DomainValidationOptions": [
+          {
+            "DomainName": {
+              "Ref": "OriginHostname"
+            },
+            "HostedZoneId": {
+              "Ref": "OriginZoneId"
+            }
+          }
+        ]
+      }
+    },
+    "OriginRecord": {
+      "Type": "AWS::Route53::RecordSet",
+      "Properties": {
+        "HostedZoneId": {
+          "Ref": "OriginZoneId"
+        },
+        "Name": {
+          "Ref": "OriginHostname"
+        },
+        "Type": "A",
+        "AliasTarget": {
+          "DNSName": {
+            "Fn::GetAtt": [
+              "LoadBalancer",
+              "DNSName"
+            ]
+          },
+          "HostedZoneId": {
+            "Fn::GetAtt": [
+              "LoadBalancer",
+              "CanonicalHostedZoneID"
+            ]
+          },
+          "EvaluateTargetHealth": false
+        }
+      }
+    },
+    "ScalingTarget": {
+      "Type": "AWS::ApplicationAutoScaling::ScalableTarget",
+      "Properties": {
+        "ServiceNamespace": "ecs",
+        "ScalableDimension": "ecs:service:DesiredCount",
+        "MinCapacity": 2,
+        "MaxCapacity": 6,
+        "ResourceId": {
+          "Fn::Sub": "service/${Cluster}/${Service.Name}"
+        },
+        "RoleARN": {
+          "Fn::Sub": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/ecs.application-autoscaling.amazonaws.com/AWSServiceRoleForApplicationAutoScaling_ECSService"
+        }
+      }
+    },
+    "CPUPolicy": {
+      "Type": "AWS::ApplicationAutoScaling::ScalingPolicy",
+      "Properties": {
+        "PolicyName": {
+          "Fn::Sub": "${AWS::StackName}-CPU"
+        },
+        "PolicyType": "TargetTrackingScaling",
+        "ScalingTargetId": {
+          "Ref": "ScalingTarget"
+        },
+        "TargetTrackingScalingPolicyConfiguration": {
+          "TargetValue": 60,
+          "ScaleInCooldown": 300,
+          "ScaleOutCooldown": 60,
+          "PredefinedMetricSpecification": {
+            "PredefinedMetricType": "ECSServiceAverageCPUUtilization"
+          }
+        }
+      }
+    },
+    "MemoryPolicy": {
+      "Type": "AWS::ApplicationAutoScaling::ScalingPolicy",
+      "Properties": {
+        "PolicyName": {
+          "Fn::Sub": "${AWS::StackName}-Memory"
+        },
+        "PolicyType": "TargetTrackingScaling",
+        "ScalingTargetId": {
+          "Ref": "ScalingTarget"
+        },
+        "TargetTrackingScalingPolicyConfiguration": {
+          "TargetValue": 70,
+          "ScaleInCooldown": 300,
+          "ScaleOutCooldown": 60,
+          "PredefinedMetricSpecification": {
+            "PredefinedMetricType": "ECSServiceAverageMemoryUtilization"
+          }
         }
       }
     }
@@ -1236,6 +1360,27 @@
             ]
           },
           "AssertDescription": "Supply the delegated Route 53 preview zone ID."
+        }
+      ]
+    },
+    "DistinctZones": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "AzA"
+                  },
+                  {
+                    "Ref": "AzB"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Choose two distinct availability zones."
         }
       ]
     }
