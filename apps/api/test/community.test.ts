@@ -51,7 +51,7 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     if (header === 'Bearer volunteer') return { sub: 'volunteer' }
     if (header === 'Bearer member') return { sub: 'member' }
     throw new Error('No test identity')
-  })
+  }, false, {DEPLOYMENT_ENVIRONMENT:'test'})
   app.get('/api/admin/example', async () => ({ private: true }))
   const member = { authorization: 'Bearer member' }
   const volunteer = { authorization: 'Bearer volunteer' }

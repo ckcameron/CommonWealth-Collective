@@ -1,3 +1,4 @@
+import {databaseTLS} from './transport.js'
 import { readFileSync } from 'node:fs'
 import pg from 'pg'
 import { Signer } from '@aws-sdk/rds-signer'
@@ -50,7 +51,7 @@ const pool = new Pool({
   max: Number(process.env.DATABASE_POOL_MAX ?? '12'),
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
-  ssl: { ca: readFileSync(caPath, 'utf8'), rejectUnauthorized: true },
+  ssl: databaseTLS(readFileSync(caPath,'utf8'),process.env.DATABASE_REQUIRE_HYBRID==='true'),
   password: useIam
     ? async () => {
         const region = await discoverWriterRegion()
@@ -66,3 +67,10 @@ function required(name: string): string {
   if (!value) throw new Error(`Missing required environment variable: ${name}`)
   return value
 }
+
+// Emit negotiated properties only. Do not record session IDs or client identifiers.
+pool.on('connect',client=>{
+  const tls=(client as unknown as {connection:{stream:import('node:tls').TLSSocket}}).connection.stream
+  console.info(JSON.stringify({event:'database_tls',protocol:tls.getProtocol(),cipher:tls.getCipher()?.standardName,
+    group:(tls.getEphemeralKeyInfo() as {name?:string}|null)?.name??'unknown'}))
+})

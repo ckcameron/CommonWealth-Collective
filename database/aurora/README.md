@@ -14,6 +14,7 @@ Apply all ten scripts in filename order to a new Aurora PostgreSQL database. Use
 8. `006_collaboration_authorization.sql` adds collaboration and moderation policies.
 9. `007_operational_audit_coverage.sql` extends operational audit coverage.
 10. `008_public_client_integrity.sql` allows volunteer community discussions while preserving membership-only governance and enforces completed-activity affirmation.
+11. `009_certificate_proofs.sql` adds immutable certificate proofs, revocations and a minimal public status lookup.
 
 ## Request identity
 

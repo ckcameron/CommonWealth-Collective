@@ -1,3 +1,4 @@
+import {openContact,seal} from './privacy.js'
 import type { FastifyInstance } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
 import { normalizeConferenceUrl, validateParticipantDeclaration } from './security.js'
@@ -9,13 +10,14 @@ declare module 'fastify' {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const publicReads = new Set(['/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations'])
+const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations'])
 
 export function registerCommunity(
   app: FastifyInstance,
   pool: Pool,
   verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>,
   privateSurface = false,
+  env:NodeJS.ProcessEnv = process.env,
 ) {
   // Match the registered route, never a prefix of an untrusted URL.
   app.addHook('preHandler', async (request, reply) => {
@@ -30,6 +32,28 @@ export function registerCommunity(
     } catch {
       return reply.code(401).send({ error: 'unauthorized' })
     }
+  })
+
+  app.get('/api/public/certificate-keys', async () => {
+    const keys=JSON.parse(env.CERTIFICATION_PUBLIC_KEYS_JSON??'[]')
+    return {keys:keys.map((k:{id:string;spki:string})=>({id:k.id,spki:k.spki,algorithm:'ML-DSA-87'}))}
+  })
+  app.get('/api/public/certificates/:id', async (req,reply)=>{
+    const {id}=req.params as {id:string}
+    if(!uuid.test(id))return reply.code(404).send()
+    if(env.CERTIFICATE_STATUS_ENABLED!=="true")return reply.code(404).send()
+    const status=await pool.query('SELECT * FROM app.certificate_status($1)',[id])
+    return status.rows[0]??reply.code(404).send()
+  })
+  app.post('/api/admin/certificates/:id/revoke',async(req,reply)=>{
+    const {id}=req.params as {id:string}
+    if(!uuid.test(id))return reply.code(400).send()
+    return withUserContext(req.user!.cognitoSub,req.user!.displayName,async(client,_id,roles)=>{
+      if(!roles.some(role=>role==='admin'||role==='manager'))return reply.code(403).send()
+      const x=await client.query('INSERT INTO public.certificate_revocations(certificate_id) SELECT certificate_id FROM public.certificate_proofs WHERE certificate_id=$1 ON CONFLICT DO NOTHING RETURNING certificate_id',[id])
+      if(!x.rows.length)return reply.code(409).send({error:'Missing or already revoked'})
+      return {state:'revoked'}
+    })
   })
 
   app.get('/api/public/announcements', async () => {
@@ -245,7 +269,7 @@ export function registerCommunity(
         WHERE approved_at IS NOT NULL AND effective_from<=current_date
         ORDER BY effective_from DESC,version DESC LIMIT 1`)
       return {
-        profile: profile.rows[0] ?? null, contact: contact.rows[0] ?? null,
+        profile: profile.rows[0] ?? null, contact: await openContact(id,contact.rows[0],env),
         qualifyingMinutes: ledger.rows[0].qualifying_minutes,
         membershipThresholdMinutes: policy.rows[0]?.minimum_collective_minutes ?? null,
       }
@@ -270,7 +294,7 @@ export function registerCommunity(
     await c.query(`INSERT INTO public.volunteer_contact_private(user_id,contact_email,contact_phone,contact_website,updated_at)
      VALUES($1,$2,$3,$4,now()) ON CONFLICT(user_id) DO UPDATE SET contact_email=EXCLUDED.contact_email,
      contact_phone=EXCLUDED.contact_phone,contact_website=EXCLUDED.contact_website,updated_at=now()`,
-     [id,b.contact_email??null,b.contact_phone??null,b.contact_website??null])
+     [id,...await seal(id,b,env)])
    })
    return reply.code(204).send()
   })

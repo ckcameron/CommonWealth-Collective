@@ -4,7 +4,7 @@ env:
 phases:
   install:
     runtime-versions:
-      nodejs: 22
+      nodejs: 24
   pre_build:
     commands:
       - set -euo pipefail

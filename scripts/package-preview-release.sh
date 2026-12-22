@@ -19,7 +19,7 @@ git archive --format=zip --output="$tmp" "$commit" -- \
   .dockerignore Dockerfile.web index.html package.json package-lock.json \
   tsconfig.json vite.config.ts src test playwright.config.ts e2e \
   apps/api/.dockerignore apps/api/Dockerfile apps/api/package.json \
-  apps/api/package-lock.json apps/api/tsconfig.json apps/api/src apps/api/test \
+  apps/api/package-lock.json apps/api/tsconfig.json apps/api/src apps/api/test scripts/verify-certificate.mjs \
   database/aurora infra/nginx/container.conf infra/aws/application-test/buildspec.yml
 python3 - "$tmp" <<'PY'
 import pathlib, stat, sys, zipfile
