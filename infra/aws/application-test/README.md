@@ -50,8 +50,8 @@ The regional template starts two tasks with AZ rebalancing. CPU (60%) and
 memory (70%) target tracking scale the service between two and six tasks.
 One NAT gateway remains a regional test dependency.
 
-Delegate the preview zone first. Pass its ID as OriginZoneId and use
-origin.commonwealthcollective.chickenkiller.com for OriginHostname. The stack
+Delegate `commonwealthcollective.website` at the registrar first. Pass the same public zone ID as `OriginZoneId` and `PreviewHostedZoneId` when using a custom preview. Use
+`origin.commonwealthcollective.website` for OriginHostname. The stack
 requests a regional DNS-validated ACM certificate for the internal ALB and
 creates the matching alias. The public DNS alias resolves to private addresses.
 Keep the us-east-1 viewer certificate separate. CloudFront requires HTTPS to
@@ -83,16 +83,15 @@ private-origin security group after creation. Do not expose admin endpoints.
 ## Temporary DNS preview
 
 The optional `PreviewHostname` can only be the approved delegated
-`commonwealthcollective.chickenkiller.com` hostname. First create a separate
-public Route 53 child zone, delegate it at the parent DNS provider, and
-validate a non-exportable ACM certificate in us-east-1. Supply the **issued**
+`preview.commonwealthcollective.website` hostname. Use the existing public zone for
+`commonwealthcollective.website` and validate a non-exportable ACM certificate in us-east-1. Supply the **issued**
 certificate ARN and delegated hosted-zone ID along with the exact hostname
 on a reviewed update change set. Do not point the hostname at the
 distribution before the certificate is deployed. The conditional A and AAAA
 aliases track the distribution; CloudFront requires TLS 1.3 for this custom
 hostname. The default initial preview uses CloudFront's default certificate.
 The preview remains invitation-only, synthetic-data-only, and no-index.
-This stack does not modify commonwealthcollective.la.
+Keep the apex and `www` records reserved for production.
 
 After CloudFront reports the VPC origin deployed, use the exact
 `CloudFront-VPCOrigins-Service-SG` ID from the runtime VPC as the

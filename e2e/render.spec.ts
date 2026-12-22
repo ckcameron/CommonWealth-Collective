@@ -30,7 +30,7 @@ test('public confirmation has a bookmarkable URL and working history', async ({ 
   const errors = await isolate(page)
   await page.goto('http://127.0.0.1:4173/volunteer-confirmation')
   await expect(page.locator('.page-hero h1')).toContainText('VOLUNTEER')
-  await expect(page.locator('.legal-contact a')).toHaveAttribute('href', 'mailto:ck@commonwealthcollective.la')
+  await expect(page.locator('.legal-contact a')).toHaveAttribute('href', 'mailto:ck@commonwealthcollective.website')
   await page.getByRole('navigation').getByRole('link', { name: 'ABOUT', exact: true }).click()
   await expect(page).toHaveURL('http://127.0.0.1:4173/about')
   await page.goBack()
@@ -64,5 +64,14 @@ test('anonymous homepage exposes meeting and announcement sections without priva
   await page.getByRole('button', { name: 'Sign in to view member meetings' }).click()
   await expect(page).toHaveURL('http://127.0.0.1:4173/account')
   expect(requests).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('terms link to the site and certification contacts and the separate abuse mailbox', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/terms-and-privacy')
+  for (const email of ['admin@commonwealthcollective.website', 'ck@commonwealthcollective.website', 'abuse@commonwealth.la']) {
+    await expect(page.locator('.legal-contact').getByRole('link', { name: email, exact: true })).toHaveAttribute('href', 'mailto:' + email)
+  }
   expect(errors).toEqual([])
 })

@@ -30,5 +30,5 @@ img{display:block;width:180px;margin:2rem 0 0}footer{border-top:1px solid;margin
 <img alt="Signature of the executive director" src="data:image/png;base64,${image}">
 <strong>${escape(row.signer_name)}</strong><br>${escape(row.signer_title)}
 <footer>Issued ${new Date(row.issued_at).toISOString().slice(0,10)} · Record ${escape(row.id)}<br>
-Public officials may verify this record with CK Cameron at ck@commonwealthcollective.la.</footer></main></html>`
+Public officials may verify this record with CK Cameron at ck@commonwealthcollective.website.</footer></main></html>`
 }

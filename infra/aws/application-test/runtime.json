@@ -64,7 +64,7 @@
       "Default": "",
       "AllowedValues": [
         "",
-        "commonwealthcollective.chickenkiller.com"
+        "preview.commonwealthcollective.website"
       ],
       "Description": "Optional delegated temporary preview hostname, never the production domain."
     },
@@ -91,8 +91,7 @@
     "OriginHostname": {
       "Type": "String",
       "AllowedValues": [
-        "origin.commonwealthcollective.chickenkiller.com",
-        "origin.commonwealthcollective.la"
+        "origin.commonwealthcollective.website"
       ]
     }
   },
@@ -991,7 +990,7 @@
               },
               {
                 "Name": "SITE_ADMIN_EMAIL",
-                "Value": "admin@commonwealthcollective.la"
+                "Value": "admin@commonwealthcollective.website"
               }
             ]
           },
@@ -1359,7 +1358,7 @@
               }
             ]
           },
-          "AssertDescription": "Supply the delegated Route 53 preview zone ID."
+          "AssertDescription": "Supply the public Route 53 zone ID for commonwealthcollective.website."
         }
       ]
     },

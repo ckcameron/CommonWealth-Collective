@@ -44,7 +44,9 @@ class TemporaryDomainTests(unittest.TestCase):
         d=json.loads(Path(__file__).with_name("runtime.json").read_text())
         params=d["Parameters"]
         self.assertEqual(params["PreviewHostname"]["AllowedValues"],
-                         ["","commonwealthcollective.chickenkiller.com"])
+                         ["","preview.commonwealthcollective.website"])
+        self.assertEqual(params["OriginHostname"]["AllowedValues"],
+                         ["origin.commonwealthcollective.website"])
         self.assertEqual(params["PreviewHostedZoneId"]["Default"],"")
         sentinel = params["PreviewCertificateArn"]["Default"]
         self.assertTrue(sentinel.startswith("arn:aws:acm:us-east-1:000000000000:"))
