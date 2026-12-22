@@ -542,6 +542,9 @@
         "SecurityGroupIds": [
           {
             "Ref": "ServiceSg"
+          },
+          {
+            "Ref": "TaskLogsSg"
           }
         ]
       }
@@ -570,6 +573,57 @@
         "SecurityGroupIds": [
           {
             "Ref": "CognitoSg"
+          }
+        ]
+      }
+    },
+    "TaskLogsSg": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Isolate endpoint ingress by caller."
+        }
+      },
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "GroupDescription": "TaskLogsSg private endpoint",
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": {
+              "Ref": "AdminSubnetCidr"
+            }
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "SourceSecurityGroupId": {
+              "Ref": "PublicTaskSecurityGroup"
+            },
+            "Description": "Fargate HTTPS to CloudWatch Logs only"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "${AWS::StackName}-TaskLogsSg"
+            }
+          },
+          {
+            "Key": "Project",
+            "Value": "CommonWealth Collective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
           }
         ]
       }
