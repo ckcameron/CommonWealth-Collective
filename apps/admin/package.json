@@ -10,7 +10,7 @@
     "test:coverage": "c8 --all --include src/security.ts --check-coverage --lines 95 --functions 95 --branches 90 node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "amazon-cognito-identity-js": "6.3.22"
+    "amazon-cognito-identity-js": "10.0.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
