@@ -48,6 +48,15 @@ objects=[sub("arn:${AWS::Partition}:s3:::${SourceBucket}/${"+p+"}") for p in ["B
 resource("S3Endpoint","AWS::EC2::VPCEndpoint",{"VpcId":ref("Vpc"),"VpcEndpointType":"Gateway","ServiceName":sub("com.amazonaws.${AWS::Region}.s3"),"RouteTableIds":[ref("Routes")],"PolicyDocument":{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":sub("arn:${AWS::Partition}:s3:::al2023-repos-${AWS::Region}-de612dc2/*")},{"Effect":"Allow","Principal":"*","Action":"s3:GetObjectVersion","Resource":objects,"Condition":{"ArnEquals":{"aws:PrincipalArn":att("AdminRole","Arn")}}}]}},"Restrict isolated S3 routes to Amazon Linux packages and two pinned release artifacts.")
 for name, svc in [("Ssm","ssm"),("SsmMessages","ssmmessages"),("Logs","logs"),("Cognito","cognito-idp")]:
     resource(name+"Endpoint","AWS::EC2::VPCEndpoint",{"VpcId":ref("Vpc"),"VpcEndpointType":"Interface","ServiceName":sub("com.amazonaws.${AWS::Region}."+svc),"PrivateDnsEnabled":True,"SubnetIds":[ref("Subnet")],"SecurityGroupIds":[ref("CognitoSg" if name=="Cognito" else "ServiceSg")]},"Private AWS service connection; no Internet route.")
+# Private DNS also redirects ECS log delivery. Keep SSM private to the admin host.
+resource("TaskLogsSg", "AWS::EC2::SecurityGroup", {
+    "VpcId": ref("Vpc"), "GroupDescription": "TaskLogsSg private endpoint",
+    "SecurityGroupEgress": [sg_rule(443, CidrIp=ref("AdminSubnetCidr"))],
+    "SecurityGroupIngress": [sg_rule(443, SourceSecurityGroupId=ref("PublicTaskSecurityGroup"),
+                                     Description="Fargate HTTPS to CloudWatch Logs only")],
+    "Tags": tags("TaskLogsSg")
+}, "Isolate endpoint ingress by caller.")
+R["LogsEndpoint"]["Properties"]["SecurityGroupIds"].append(ref("TaskLogsSg"))
 lognames={"Access":"nginx-access","Error":"nginx-error","Api":"api","Bootstrap":"bootstrap"}
 for k,v in lognames.items():
     resource(k+"Log","AWS::Logs::LogGroup",{"LogGroupName":sub("/commonwealth/${AWS::StackName}/"+v),"RetentionInDays":1827},"Five-year retention, encrypted at rest by CloudWatch Logs.",DeletionPolicy="Retain",UpdateReplacePolicy="Retain")
