@@ -40,6 +40,15 @@ class CloudFrontPolicyTests(unittest.TestCase):
             verify_cloudfront_policies(c,o)
 
 class TemporaryDomainTests(unittest.TestCase):
+    def test_hybrid_listener_and_telemetry(self):
+        r=json.loads(Path(__file__).with_name("runtime.json").read_text())["Resources"]
+        self.assertEqual(r["Listener"]["Properties"]["SslPolicy"],"ELBSecurityPolicy-TLS13-1-2-PQ-2025-09")
+        self.assertEqual(r["VpcOrigin"]["Properties"]["VpcOriginEndpointConfig"]["OriginProtocolPolicy"],"https-only")
+        sample=r["Distribution"]["Properties"]["DistributionConfig"]["CacheBehaviors"][0]
+        self.assertEqual(sample["PathPattern"],"/healthz")
+        self.assertEqual(sample["OriginRequestPolicyId"],{"Ref":"TlsSamplePolicy"})
+        self.assertEqual(r["TlsSamplePolicy"]["Properties"]["OriginRequestPolicyConfig"]["HeadersConfig"]["Headers"],["CloudFront-Viewer-TLS-Details"])
+
     def test_domain_is_isolated_and_cert_is_required(self):
         d=json.loads(Path(__file__).with_name("runtime.json").read_text())
         params=d["Parameters"]

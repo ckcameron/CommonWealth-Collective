@@ -76,3 +76,5 @@ See the [system, outstation, and codebase maps](architecture-map.md) for the com
 - Data privacy, legal and governance approvals, operational failover and restore exercises, and post-quantum end-to-end interoperability validation.
 
 Do not collect real volunteer data on the isolated test stack. Do not apply the production Terraform until its costs, region choices, and operational recovery plan are reviewed. Do not cut over production data until authorization, Cognito MFA, Credflare, failover, and backup restore tests pass.
+
+See [Cryptography and release checks](cryptography.md) for the certificate format, trust anchors, contact encryption and negotiated TLS checks.

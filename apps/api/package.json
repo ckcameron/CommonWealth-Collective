@@ -11,6 +11,7 @@
     "test:coverage": "c8 --all --include src/security.ts --include src/db-config.ts --include src/credflare.ts --check-coverage --lines 95 --functions 95 --branches 90 node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-kms": "3.1196.0",
     "@aws-sdk/client-rds": "^3.1191.0",
     "@aws-sdk/rds-signer": "^3.1192.0",
     "@fastify/cors": "^11.4.3",
@@ -18,12 +19,14 @@
     "@fastify/rate-limit": "^11.3.0",
     "aws-jwt-verify": "^5.1.0",
     "fastify": "^5.12.10",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.11.10",
+    "@types/qrcode": "1.5.6",
     "c8": "^12.0.0",
     "tsx": "^4.19.2",
     "typescript": "^7.0.2"

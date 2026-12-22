@@ -20,7 +20,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
       - run: npm test
       - name: Build public test bundle
@@ -58,7 +58,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
       - run: npm run test:coverage
       - run: npm run build
@@ -78,7 +78,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Package isolated preview build inputs
         run: bash scripts/package-preview-release.sh HEAD "$RUNNER_TEMP/preview-source"
       - name: Package admin host release bundle
@@ -140,7 +140,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm ci
       - run: npm run test:coverage
       - run: npm run build

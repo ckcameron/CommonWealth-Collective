@@ -1,3 +1,4 @@
+import {signProof} from '../src/proof.js'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -38,8 +39,11 @@ test('first login through reviewed monthly certificate in a disposable database'
   const digest=createHash('sha256').update(fixture).digest('hex')
   const env = { LOG_LEVEL:'silent', API_SURFACE:'private', DEPLOYMENT_ENVIRONMENT:'test',
     CERTIFICATION_ISSUANCE_ENABLED:'true', CERTIFICATION_APPROVED_SIGNATURE_SHA256:digest, CERTIFICATION_SIGNATURE_FILE:file }
-  const site=await buildApp(pool,verify,{...env,API_SURFACE:'public'})
-  const admin=await buildApp(pool,verify,env)
+  const site=await buildApp(pool,verify,{...env,API_SURFACE:'public',CERTIFICATE_STATUS_ENABLED:'true'})
+  const key='arn:aws:kms:us-west-2:000000000000:key/00000000-0000-0000-0000-000000000000'
+  const admin=await buildApp(pool,verify,env,(row,month,image)=>signProof(row,month,image,key,{
+    send:async()=>({KeyId:key,KeySpec:'ML_DSA_87',Signature:Buffer.from('fixture'),SignatureValid:true})
+  } as any))
   t.after(async()=>{await site.close(); await admin.close()})
   async function call(who:string,url:string,expected:number,payload?:object,app=url.startsWith('/api/admin/')?admin:site){
     const res=await app.inject({method:url==='/api/profile'?'PUT':payload?'POST':'GET',url,headers:{authorization:who},payload})
@@ -94,4 +98,10 @@ test('first login through reviewed monthly certificate in a disposable database'
   await call('director',issue,403)
   await call('manager',issue,404,undefined,site)
   assert.equal((await call('manager',issue,200)).document,document)
+  const status='/api/public/certificates/'+certification.id
+  assert.equal((await site.inject({url:status})).json().state,'issued')
+  const revoke='/api/admin/certificates/'+certification.id+'/revoke'
+  await call('director',revoke,403,{})
+  await call('manager',revoke,200,{})
+  assert.equal((await site.inject({url:status})).json().state,'revoked')
 })

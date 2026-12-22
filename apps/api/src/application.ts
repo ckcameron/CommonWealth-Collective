@@ -1,4 +1,6 @@
-import { signatureImage, certificateDocument } from './certificate.js'
+import {openContact} from './privacy.js'
+import { signProof } from './proof.js'
+import { signatureImage } from './certificate.js'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
@@ -7,7 +9,7 @@ import { registerCommunity } from './community.js'
 import type { Pool } from 'pg'
 import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner, participantDeclaration } from './security.js'
 
-export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv) {
+export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof) {
 const app = Fastify({
   logger: {
     level: env.LOG_LEVEL ?? 'info',
@@ -43,7 +45,7 @@ app.get('/health/ready', async (_request, reply) => {
   }
 })
 
-const withUserContext = registerCommunity(app, pool, verifyAccessToken, env.API_SURFACE === 'private')
+const withUserContext = registerCommunity(app, pool, verifyAccessToken, env.API_SURFACE === 'private',env)
 
 app.get('/api/me', async (request, reply) => {
   const user = request.user
@@ -217,7 +219,9 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
       `,[params.participantId,params.month+'-01',signer.signature_sha256,signer.name,signer.title])
       const record=existing.rows[0]
       if(!record)return reply.code(404).send({error:'matching issued certificate not found'})
-      return {certification:record,document:certificateDocument(record,image)}
+      const proof=await client.query('SELECT document FROM public.certificate_proofs WHERE certificate_id=$1',[record.id])
+      if (!proof.rows[0]) return reply.code(409).send({error:'Legacy record has no signed document'})
+      return {certification:record,document:proof.rows[0].document}
     }
     const monthStart = params.month + '-01'
     const identity = await client.query<{status:string;completed_at:Date|null}>(`
@@ -272,8 +276,11 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
       JSON.stringify(row.activity_snapshot ?? []),row.last_participant_attested_at,signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
-    return reply.code(201).send({certification:result.rows[0],activitySnapshot:row.activity_snapshot,
-      document:certificateDocument(result.rows[0],image)})
+    const proof=await issueProof(result.rows[0],params.month,image,env.CERTIFICATION_KEY_ARN)
+    await client.query('INSERT INTO public.certificate_proofs(certificate_id,document,digest,signing_key) VALUES($1,$2,$3,$4)',
+      [result.rows[0].id,proof.document,proof.digest,proof.key])
+    reply.code(201)
+    return {certification:result.rows[0],activitySnapshot:row.activity_snapshot,document:proof.document}
   })
 }})
 
@@ -377,6 +384,8 @@ app.get('/api/admin/members',async(request,reply)=>{
    LEFT JOIN public.volunteer_contact_private c ON c.user_id=u.id
    LEFT JOIN(SELECT user_id,sum(minutes) AS minutes FROM public.membership_qualifying_ledger GROUP BY user_id)l ON l.user_id=u.id
    ORDER BY u.display_name LIMIT 500`)
+  for(let i=0;i<rows.rows.length;i+=8)
+    await Promise.all(rows.rows.slice(i,i+8).map(row=>openContact(row.id,row,env)))
   return {members:rows.rows}
  })
 })
