@@ -62,7 +62,7 @@ DEPLOYMENT_ENVIRONMENT=test
 DATABASE_REGION=${AWS::Region}
 DATABASE_SSL_CA=/etc/commonwealth/rds-global-bundle.pem
 CERTIFICATION_ISSUANCE_ENABLED=false
-SITE_ADMIN_EMAIL=admin@commonwealthcollective.la
+SITE_ADMIN_EMAIL=admin@commonwealthcollective.website
 ENV
 chown root:commonwealth /etc/commonwealth/api.env
 chmod 0640 /etc/commonwealth/api.env

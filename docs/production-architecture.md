@@ -61,7 +61,7 @@ See the [system, outstation, and codebase maps](architecture-map.md) for the com
 **Provisioned shared/test resources:**
 - Isolated us-west-2 Aurora PostgreSQL Serverless v2 test database, IAM authentication, database-native schema and RLS. Governance regression tests have been exercised on the isolated database.
 - Invitation-only test Cognito pool requiring authenticator-app MFA; private source bucket, on-demand CodeBuild, and encrypted immutable ECR repositories for the public web and API.
-- Separate public Route 53 zones for the production apex/www domain and delegated temporary preview subdomain. ACM certificates requested; DNS validation records exist but issuance and separate parent delegation must be verified before either hostname is routed.
+- Use the public Route 53 zone `commonwealthcollective.website` for the apex, `www`, `preview` and `origin`. Verify registrar delegation and ACM validation before routing traffic. Use a viewer certificate in `us-east-1` and a separate regional certificate for the origin.
 - Shared multi-region CloudTrail management-event trail, KMS-encrypted S3 audit bucket with 30-day Glacier and five-year lifecycle, and KMS-encrypted Route 53 query log destination. CloudTrail has reported successful log delivery.
 
 - Isolated CloudFront VPC-origin, internal ALB, and one ECS/Fargate public application task deployed; CloudFormation completed, ECS reached steady state, ALB target healthy and all 15 credential-free HTTPS smoke checks passed on December 19, 2026 Pacific time. Private edge-to-origin HTTP is test-only. Authenticated Cognito enrollment, Credflare, and production certifications have not been validated.\n\n**Implemented in source, not yet verified end-to-end:**

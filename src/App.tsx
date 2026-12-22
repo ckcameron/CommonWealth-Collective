@@ -47,7 +47,7 @@ function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
 function Footer({ go }: { go: (p: Page) => void }) {
   return <footer className="footer">
     <div className="footer-top"><div><div className="footer-brand">COMMONWEALTH<br /><span>COLLECTIVE.</span></div><p>Shared power. Common future.</p></div>
-      <div className="footer-links"><a href={pagePaths.about} onClick={event => follow(event, 'about', go)}>About</a><a href={pagePaths.volunteer} onClick={event => follow(event, 'volunteer', go)}>Get involved</a><a href={pagePaths.membership} onClick={event => follow(event, 'membership', go)}>Membership</a><a href={pagePaths.calendar} onClick={event => follow(event, 'calendar', go)}>Calendar</a><a href={pagePaths.terms} onClick={event => follow(event, 'terms', go)}>Terms & privacy</a><a href={pagePaths.confirmation} onClick={event => follow(event, 'confirmation', go)}>Volunteer confirmation</a><a href="mailto:admin@commonwealthcollective.la">Contact</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
+      <div className="footer-links"><a href={pagePaths.about} onClick={event => follow(event, 'about', go)}>About</a><a href={pagePaths.volunteer} onClick={event => follow(event, 'volunteer', go)}>Get involved</a><a href={pagePaths.membership} onClick={event => follow(event, 'membership', go)}>Membership</a><a href={pagePaths.calendar} onClick={event => follow(event, 'calendar', go)}>Calendar</a><a href={pagePaths.terms} onClick={event => follow(event, 'terms', go)}>Terms & privacy</a><a href={pagePaths.confirmation} onClick={event => follow(event, 'confirmation', go)}>Volunteer confirmation</a><a href="mailto:admin@commonwealthcollective.website">Contact</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
       <div className="footer-note">A community is something<br />we make together.</div></div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} COMMONWEALTH COLLECTIVE</span><span>BE EXCELLENT TO EACH OTHER.</span><span>INDEPENDENTLY ORGANIZED · LOS ANGELES</span></div>
   </footer>
@@ -167,10 +167,10 @@ function VolunteerConfirmation() {
       </ConfirmationSection>
       <ConfirmationSection title="PUBLIC OFFICIALS AND RECIPIENT VERIFICATION">
         <p>Public officials, agency personnel, program administrators, partner organizations, and other recipients are encouraged to contact the organization's Executive Director directly with questions about a certification, the underlying volunteer record, or the verification process:</p>
-        <p className="executive-contact"><strong>CK Cameron</strong><br/>Founder and Executive Director<br/><a href="mailto:ck@commonwealthcollective.la">ck@commonwealthcollective.la</a></p>
-        <p>For general site inquiries, contact <a href="mailto:admin@commonwealthcollective.la">admin@commonwealthcollective.la</a>. To report abuse, suspected falsification, misuse of a certificate, or security concerns, contact <a href="mailto:abuse@commonwealth.la">abuse@commonwealth.la</a>.</p>
+        <p className="executive-contact"><strong>CK Cameron</strong><br/>Founder and Executive Director<br/><a href="mailto:ck@commonwealthcollective.website">ck@commonwealthcollective.website</a></p>
+        <p>For general site inquiries, contact <a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a>. To report abuse, suspected falsification, misuse of a certificate, or security concerns, contact <a href="mailto:abuse@commonwealth.la">abuse@commonwealth.la</a>.</p>
       </ConfirmationSection>
-      <div className="legal-contact"><b>VERIFY A CERTIFICATION</b><a href="mailto:ck@commonwealthcollective.la">ck@commonwealthcollective.la</a></div>
+      <div className="legal-contact"><b>VERIFY A CERTIFICATION</b><a href="mailto:ck@commonwealthcollective.website">ck@commonwealthcollective.website</a></div>
     </main>
   </PageShell>
 }

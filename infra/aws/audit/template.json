@@ -106,7 +106,7 @@
               "Condition": {
                 "ArnEquals": {
                   "kms:EncryptionContext:aws:logs:arn": {
-                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la"
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.website"
                   }
                 }
               }
@@ -289,7 +289,7 @@
       "DeletionPolicy": "Retain",
       "UpdateReplacePolicy": "Retain",
       "Properties": {
-        "LogGroupName": "/aws/route53/commonwealthcollective.la",
+        "LogGroupName": "/aws/route53/commonwealthcollective.website",
         "KmsKeyId": {
           "Fn::GetAtt": [
             "AuditKey",
@@ -307,7 +307,7 @@
       "Properties": {
         "PolicyName": "commonwealth-route53-query-delivery",
         "PolicyDocument": {
-          "Fn::Sub": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"route53.amazonaws.com\"}, \"Action\": [\"logs:CreateLogStream\", \"logs:PutLogEvents\"], \"Resource\": \"arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la:*\", \"Condition\": {\"StringEquals\": {\"aws:SourceAccount\": \"${AWS::AccountId}\"}, \"ArnLike\": {\"aws:SourceArn\": \"arn:${AWS::Partition}:route53:::hostedzone/${PublicHostedZoneId}\"}}}]}"
+          "Fn::Sub": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"route53.amazonaws.com\"}, \"Action\": [\"logs:CreateLogStream\", \"logs:PutLogEvents\"], \"Resource\": \"arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.website:*\", \"Condition\": {\"StringEquals\": {\"aws:SourceAccount\": \"${AWS::AccountId}\"}, \"ArnLike\": {\"aws:SourceArn\": \"arn:${AWS::Partition}:route53:::hostedzone/${PublicHostedZoneId}\"}}}]}"
         }
       }
     }
@@ -328,7 +328,7 @@
     },
     "DNSLogGroupArn": {
       "Value": {
-        "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.la"
+        "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/route53/commonwealthcollective.website"
       }
     },
     "AuditKeyArn": {

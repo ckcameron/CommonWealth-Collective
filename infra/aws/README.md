@@ -37,7 +37,7 @@ The `compute` Terraform root provisions:
 
 ## Deployment status
 
-The production Terraform roots remain unapplied. Separately deployed CloudFormation test and shared infrastructure include the isolated Aurora test cluster, Cognito/ECR/build foundation, CloudFront private VPC origin, ALB, ECS test service, public Route 53 zones, and encrypted CloudTrail/DNS audit foundation. The isolated test stack passed 15/15 anonymous HTTPS smoke checks. Custom hostname delegation, certificate issuance, production deployment, independent backups and restore verification remain pending. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
+The production Terraform roots remain unapplied. Separately deployed CloudFormation test and shared infrastructure include the isolated Aurora test cluster, Cognito/ECR/build foundation, CloudFront private VPC origin, ALB, ECS test service, the public `commonwealthcollective.website` Route 53 zone, and encrypted CloudTrail/DNS audit foundation. The isolated test stack passed 15/15 anonymous HTTPS smoke checks. Custom hostname delegation, certificate issuance, production deployment, independent backups and restore verification remain pending. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
 
 
 ## Account isolation
