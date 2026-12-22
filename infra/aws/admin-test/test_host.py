@@ -9,6 +9,14 @@ from render import T
 ROOT = Path(__file__).resolve().parent
 R = T["Resources"]
 class AdminHostTests(unittest.TestCase):
+    def test_task_logs_access(self):
+        self.assertEqual(R["LogsEndpoint"]["Properties"]["SecurityGroupIds"],
+                         [{"Ref":"ServiceSg"}, {"Ref":"TaskLogsSg"}])
+        for name in ("SsmEndpoint", "SsmMessagesEndpoint"):
+            self.assertEqual(R[name]["Properties"]["SecurityGroupIds"], [{"Ref":"ServiceSg"}])
+        rule, = R["TaskLogsSg"]["Properties"]["SecurityGroupIngress"]
+        self.assertEqual(rule["SourceSecurityGroupId"], {"Ref":"PublicTaskSecurityGroup"})
+        self.assertEqual((rule["IpProtocol"], rule["FromPort"], rule["ToPort"]), ("tcp",443,443))
     def test_reproducible(self):
         self.assertEqual(json.loads((ROOT/"host.json").read_text()), T)
     def test_isolated_network(self):
