@@ -30,3 +30,9 @@ For archival countersigning, use an independently provisioned encrypted SLH-DSA-
     node scripts/verify-certificate.mjs record.html trusted.pem check archive-public.pem record.sig
 
 Test recovery and verification after key rotation. Do not destroy any historical verification key. The offline command verifies integrity and authenticity only. It does not consult revocation records.
+
+## Regional test templates
+
+For a fresh deployment supply the same ContactKeyArn to both stacks. Supply CertificatePublicKeysJson to the runtime using only public verification material. Leave CertificateStatusEnabled false until migration 009 and the cw_api lookup privilege have been checked. Neither test role has signing rights. The private host uses the regional DNS entry of its own KMS endpoint so it does not redirect public container traffic.
+
+Existing installations that cut over via parallel HTTPS resources use HttpsTask and HttpsService. Preserve their physical resource mappings and distribution aliases when applying these settings. Review the change set before execution to avoid replacing a live distribution or load balancer.

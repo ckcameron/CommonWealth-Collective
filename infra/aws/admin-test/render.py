@@ -17,6 +17,7 @@ P = {
     "S3PrefixList": param(AllowedPattern=r"pl-[a-f0-9]+"),
     "ImageId": param("AWS::EC2::Image::Id"),
     "SourceBucket": param(AllowedPattern=r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"),
+    "ContactKeyArn": param(AllowedPattern=r"arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]{36}"),
     "ArtifactKmsKeyArn": param(AllowedPattern=r"arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]+"),
     "BundleKey": param(AllowedPattern=r"admin/releases/[a-zA-Z0-9._-]+\.tar\.gz"),
     "BundleVersion": param(AllowedPattern=r"[a-zA-Z0-9._~+/-]+"),
@@ -62,12 +63,24 @@ for k,v in lognames.items():
     resource(k+"Log","AWS::Logs::LogGroup",{"LogGroupName":sub("/commonwealth/${AWS::StackName}/"+v),"RetentionInDays":1827},"Five-year retention, encrypted at rest by CloudWatch Logs.",DeletionPolicy="Retain",UpdateReplacePolicy="Retain")
 logarns=[sub("arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/commonwealth/${AWS::StackName}/"+v+":*") for v in lognames.values()]
 resource("AdminRole","AWS::IAM::Role",{"AssumeRolePolicyDocument":{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]},"ManagedPolicyArns":[sub("arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore")],"Policies":[{"PolicyName":"PinnedArtifactsAndTestDatabase","PolicyDocument":{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObjectVersion","Resource":objects},{"Effect":"Allow","Action":"kms:Decrypt","Resource":ref("ArtifactKmsKeyArn"),"Condition":{"StringEquals":{"kms:ViaService":sub("s3.${AWS::Region}.amazonaws.com"),"kms:EncryptionContext:aws:s3:arn":objects}}},{"Effect":"Allow","Action":"rds-db:connect","Resource":sub("arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DatabaseClusterResourceId}/cw_api")},{"Effect":"Allow","Action":["logs:CreateLogStream","logs:PutLogEvents","logs:DescribeLogStreams"],"Resource":logarns},{"Effect":"Allow","Action":"logs:DescribeLogGroups","Resource":"*"}]}}]},"No database passwords; short-lived instance-role credentials and scoped access.")
+# Do not redirect public tasks through the isolated endpoint.
+contact = {"Effect":"Allow", "Action":"kms:Decrypt", "Resource":ref("ContactKeyArn"),
+           "Condition":{"StringEquals":{"kms:EncryptionContext:purpose":"volunteer-contact-v1"}}}
+R["AdminRole"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"].append(contact)
+resource("PrivateKmsEndpoint", "AWS::EC2::VPCEndpoint", {
+    "VpcId":ref("Vpc"), "VpcEndpointType":"Interface", "PrivateDnsEnabled":False,
+    "ServiceName":sub("com.amazonaws.${AWS::Region}.kms"),
+    "SubnetIds":[ref("Subnet")], "SecurityGroupIds":[ref("ServiceSg")],
+    "PolicyDocument":{"Version":"2012-10-17","Statement":[
+        {**contact,"Principal":{"AWS":att("AdminRole","Arn")}}]}
+}, "Only the isolated reader can decrypt volunteer contacts.")
+dns = {"Fn::Select":[1,{"Fn::Split":[":",{"Fn::Select":[0,att("PrivateKmsEndpoint","DnsEntries")]}]}]}
 resource("Profile","AWS::IAM::InstanceProfile",{"Roles":[ref("AdminRole")]},"Instance role only.")
 boot=(ROOT/"bootstrap.sh").read_text()
 for marker, filename in [("__MAIN_CONFIG__","nginx.conf"),("__ADMIN_CONFIG__","nginx-admin.conf")]:
     boot=boot.replace(marker,base64.b64encode((ROOT/filename).read_bytes()).decode())
 assert len(boot.encode())<15000, len(boot.encode())
-resource("LaunchTemplate","AWS::EC2::LaunchTemplate",{"LaunchTemplateData":{"ImageId":ref("ImageId"),"InstanceType":"t3.small","CreditSpecification":{"CpuCredits":"standard"},"MetadataOptions":{"HttpTokens":"required","HttpEndpoint":"enabled","HttpPutResponseHopLimit":1,"InstanceMetadataTags":"disabled"},"IamInstanceProfile":{"Arn":att("Profile","Arn")},"NetworkInterfaces":[{"DeviceIndex":0,"AssociatePublicIpAddress":False,"DeleteOnTermination":True,"Groups":[ref("AdminSg")],"SubnetId":ref("Subnet")}],"BlockDeviceMappings":[{"DeviceName":"/dev/xvda","Ebs":{"Encrypted":True,"VolumeType":"gp3","VolumeSize":16,"DeleteOnTermination":True}}],"TagSpecifications":[{"ResourceType":"instance","Tags":tags("host")},{"ResourceType":"volume","Tags":tags("root")}],"UserData":{"Fn::Base64":sub(boot)}}},"Encrypted disposable root, IMDSv2, no SSH key, no public IP.")
+resource("LaunchTemplate","AWS::EC2::LaunchTemplate",{"LaunchTemplateData":{"ImageId":ref("ImageId"),"InstanceType":"t3.small","CreditSpecification":{"CpuCredits":"standard"},"MetadataOptions":{"HttpTokens":"required","HttpEndpoint":"enabled","HttpPutResponseHopLimit":1,"InstanceMetadataTags":"disabled"},"IamInstanceProfile":{"Arn":att("Profile","Arn")},"NetworkInterfaces":[{"DeviceIndex":0,"AssociatePublicIpAddress":False,"DeleteOnTermination":True,"Groups":[ref("AdminSg")],"SubnetId":ref("Subnet")}],"BlockDeviceMappings":[{"DeviceName":"/dev/xvda","Ebs":{"Encrypted":True,"VolumeType":"gp3","VolumeSize":16,"DeleteOnTermination":True}}],"TagSpecifications":[{"ResourceType":"instance","Tags":tags("host")},{"ResourceType":"volume","Tags":tags("root")}],"UserData":{"Fn::Base64":{"Fn::Sub":[boot,{"KmsDns":dns}]}}}},"Encrypted disposable root, IMDSv2, no SSH key, no public IP.")
 resource("Host","AWS::EC2::Instance",{"LaunchTemplate":{"LaunchTemplateId":ref("LaunchTemplate"),"Version":att("LaunchTemplate","LatestVersionNumber")}},"Single test instance, not the production HA tier.",DependsOn=["Association","S3Endpoint","SsmEndpoint","SsmMessagesEndpoint","LogsEndpoint","CognitoEndpoint","ServiceSgIngress","CognitoSgIngress","ServiceSgEgress","CognitoSgEgress","PublicCognitoIngress","DatabaseIngress",*[k+"Log" for k in lognames]])
 resource("AdminTunnel","AWS::SSM::Document",{"DocumentType":"Session","DocumentFormat":"JSON","Content":{"schemaVersion":"1.0","description":"Fixed local admin HTTPS port forward","sessionType":"Port","properties":{"portNumber":"443","localPortNumber":"8443","type":"LocalPortForwarding"}}},"Fixed port tunnel, no remote host or shell access in this document.")
 T={"AWSTemplateFormatVersion":"2010-09-09","Description":"CommonWealth Collective isolated regional test admin host","Metadata":{"AWSToolsMetrics":{"AWSAgentToolkit":"aws-cloudformation@3"}},"Parameters":P,"Resources":R,"Outputs":{"InstanceId":{"Value":ref("Host")},"SessionDocument":{"Value":ref("AdminTunnel")},"AdminSubnet":{"Value":ref("Subnet")},"AdminSecurityGroup":{"Value":ref("AdminSg")}}}
