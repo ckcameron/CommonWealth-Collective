@@ -4,7 +4,7 @@ umask 077
 exec >> /var/log/commonwealth-bootstrap.log 2>&1
 trap 'echo "Bootstrap failed at line $LINENO" >&2' ERR
 # All package downloads use the isolated subnet's restricted S3 endpoint.
-dnf -y --releasever=latest install nginx nodejs22 openssl policycoreutils-python-utils amazon-cloudwatch-agent
+dnf -y --releasever=latest install nginx nodejs24 openssl policycoreutils-python-utils amazon-cloudwatch-agent
 systemctl disable --now sshd || true
 test "$(getenforce)" != Disabled
 setenforce 1
@@ -62,6 +62,8 @@ DEPLOYMENT_ENVIRONMENT=test
 DATABASE_REGION=${AWS::Region}
 DATABASE_SSL_CA=/etc/commonwealth/rds-global-bundle.pem
 CERTIFICATION_ISSUANCE_ENABLED=false
+CONTACT_KEY_ARN=${ContactKeyArn}
+AWS_ENDPOINT_URL_KMS=https://${KmsDns}
 SITE_ADMIN_EMAIL=admin@commonwealthcollective.website
 ENV
 chown root:commonwealth /etc/commonwealth/api.env
@@ -79,7 +81,7 @@ User=commonwealth
 Group=commonwealth
 WorkingDirectory=/opt/commonwealth/api
 EnvironmentFile=/etc/commonwealth/api.env
-ExecStart=/usr/bin/node-22 /opt/commonwealth/api/dist/server.js
+ExecStart=/usr/bin/node-24 /opt/commonwealth/api/dist/server.js
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

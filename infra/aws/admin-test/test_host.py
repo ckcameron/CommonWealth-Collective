@@ -38,7 +38,13 @@ class AdminHostTests(unittest.TestCase):
         self.assertEqual(lt["MetadataOptions"]["HttpTokens"],"required")
         self.assertEqual(lt["MetadataOptions"]["HttpPutResponseHopLimit"],1)
     def test_bootstrap_private_fail_closed(self):
-        s=R["LaunchTemplate"]["Properties"]["LaunchTemplateData"]["UserData"]["Fn::Base64"]["Fn::Sub"]
+        s,bindings=R["LaunchTemplate"]["Properties"]["LaunchTemplateData"]["UserData"]["Fn::Base64"]["Fn::Sub"]
+        self.assertIn("KmsDns",bindings)
+        self.assertIn("AWS_ENDPOINT_URL_KMS=https://${KmsDns}",s)
+        self.assertIn("/usr/bin/node-24",s)
+        ep=R["PrivateKmsEndpoint"]["Properties"]
+        self.assertFalse(ep["PrivateDnsEnabled"])
+        self.assertEqual(ep["PolicyDocument"]["Statement"][0]["Action"],"kms:Decrypt")
         self.assertLess(len(s.encode()), 16384)
         self.assertEqual(s.count("sha256sum --check --strict"),2)
         self.assertEqual(s.count("--version-id"),2)

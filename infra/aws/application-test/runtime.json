@@ -93,6 +93,23 @@
       "AllowedValues": [
         "origin.commonwealthcollective.website"
       ]
+    },
+    "ContactKeyArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]{36}"
+    },
+    "CertificatePublicKeysJson": {
+      "Type": "String",
+      "Description": "ML-DSA public keys only, JSON array of id and spki objects",
+      "AllowedPattern": "\\[.+\\]"
+    },
+    "CertificateStatusEnabled": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ]
     }
   },
   "Resources": {
@@ -865,6 +882,21 @@
                   "Resource": {
                     "Fn::Sub": "arn:${AWS::Partition}:rds-db:${AWS::Region}:${AWS::AccountId}:dbuser:${DatabaseResourceId}/cw_api"
                   }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:GenerateDataKey",
+                    "kms:Decrypt"
+                  ],
+                  "Resource": {
+                    "Ref": "ContactKeyArn"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "kms:EncryptionContext:purpose": "volunteer-contact-v1"
+                    }
+                  }
                 }
               ]
             }
@@ -1005,6 +1037,30 @@
               {
                 "Name": "SITE_ADMIN_EMAIL",
                 "Value": "admin@commonwealthcollective.website"
+              },
+              {
+                "Name": "CONTACT_KEY_ARN",
+                "Value": {
+                  "Ref": "ContactKeyArn"
+                }
+              },
+              {
+                "Name": "CERTIFICATION_PUBLIC_KEYS_JSON",
+                "Value": {
+                  "Ref": "CertificatePublicKeysJson"
+                }
+              },
+              {
+                "Name": "CERTIFICATE_STATUS_ENABLED",
+                "Value": {
+                  "Ref": "CertificateStatusEnabled"
+                }
+              },
+              {
+                "Name": "AWS_REGION",
+                "Value": {
+                  "Ref": "AWS::Region"
+                }
               }
             ]
           },
