@@ -21,7 +21,7 @@ variable "tertiary_region" {
 variable "engine_version" {
   description = "Pin to an Aurora PostgreSQL engine version supported in all three selected Regions."
   type        = string
-  default     = "16.6"
+  default     = "16.16"
 }
 variable "instance_class" {
   type    = string
@@ -95,5 +95,24 @@ variable "aws_account_id" {
   validation {
     condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
     error_message = "Supply the 12-digit target AWS account ID."
+  }
+}
+
+variable "master_secret_arn" {
+  description = "Existing primary-region Secrets Manager secret containing a JSON password."
+  type        = string
+  validation {
+    condition     = startswith(var.master_secret_arn, "arn:aws:secretsmanager:${var.primary_region}:${var.aws_account_id}:secret:")
+    error_message = "Use a Secrets Manager ARN in the deployment account and primary region."
+  }
+}
+
+variable "master_password_revision" {
+  description = "Increment only during a coordinated master password rotation."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.master_password_revision >= 1 && floor(var.master_password_revision) == var.master_password_revision
+    error_message = "Use a positive integer revision."
   }
 }

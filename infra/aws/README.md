@@ -16,7 +16,7 @@ The `network` Terraform root provisions:
 - Public, private application, isolated database, and private administration subnets in at least two AZs per region.
 - AZ-local NAT gateways for application and administration subnets (enabled by default).
 - Hub-and-spoke cross-region VPC peering from the primary region to each secondary region.
-- Private route-table entries across each peering connection; no east-to-east transitive route.
+- Direct peering between all three regions, with the eastern link restricted to application and database subnet routes.
 - Regional API/admin/database security groups, with no direct API or admin ingress and PostgreSQL ingress restricted to the three regional app subnet ranges.
 - Interface VPC endpoints for ECR, CloudWatch, Secrets Manager, STS, KMS, RDS control-plane APIs, and Systems Manager, plus S3 gateway endpoints.
 

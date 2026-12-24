@@ -28,3 +28,7 @@ output "subnet_cidrs_by_tier" {
     ]
   }
 }
+
+output "subnet_cidrs_by_key" {
+  value = { for key, subnet in aws_subnet.this : key => subnet.cidr_block }
+}

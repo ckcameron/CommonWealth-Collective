@@ -1,12 +1,13 @@
 # Isolated Aurora test stack
 
 This CloudFormation root is **non-production only**, independent of the three-region
-Terraform roots. It uses Aurora PostgreSQL 16.16 Serverless v2, one writer,
-0–2 ACUs with five-minute idle auto-pause, and two isolated database subnets
-in different AZs. There is deliberately no internet gateway, NAT gateway,
-public IP, inbound SQL rule, or always-on compute host. The single writer is
-not a high-availability compute design; the production global database remains
-separately managed by Terraform.
+Terraform roots. It uses Aurora PostgreSQL 16.16 Serverless v2, one writer
+and one tier-0 reader across two availability zones. Each instance scales
+between 0.5 and 2 ACUs. The cluster incurs compute charges even when idle.
+The logical names Writer and Standby describe initial placement only.
+After promotion check DBClusterMembers.IsClusterWriter before maintenance.
+The application must use the cluster writer endpoint. The production
+global database remains separately managed by Terraform.
 
 The test stack creates a rotating customer-managed KMS key for database storage
 and the RDS-managed master secret. It enforces TLS for direct PostgreSQL
@@ -61,6 +62,6 @@ a tightly scoped IAM principal through the Data API with `SELECT 1`.
 Do not print credential values or store credentials in repository files.
 
 Storage, backups, KMS, Secrets Manager, and active database usage can be billed
-even though the writer can pause. Remove the stack when the test is complete;
+while the cluster is idle. Remove the stack when the test is complete;
 inventory retained snapshots and keys separately and only remove them after
 confirming all recovery/retention obligations are met.

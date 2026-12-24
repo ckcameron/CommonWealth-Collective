@@ -30,8 +30,7 @@ module "tertiary" {
   tags                = local.tags
 }
 
-# Hub-and-spoke peering gives every application region private reachability to
-# the primary region. VPC peering is non-transitive; no east-to-east path exists.
+# Western links. The independent eastern path is defined in failover.tf.
 resource "aws_vpc_peering_connection" "secondary" {
   vpc_id      = module.primary.vpc_id
   peer_vpc_id = module.secondary.vpc_id
