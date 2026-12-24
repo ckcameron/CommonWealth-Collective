@@ -37,7 +37,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.9.8"
+          terraform_version: "1.11.4"
       - name: Check Terraform formatting
         run: terraform fmt -check -diff -recursive
       - name: Initialize without backend

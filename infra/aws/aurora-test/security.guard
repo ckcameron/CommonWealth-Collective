@@ -1,4 +1,4 @@
-# Test-only policy. IAM-authorized Data API is the sole SQL path.
+# Test-only policy for the private regional cluster.
 let clusters = Resources.*[ Type == "AWS::RDS::DBCluster" ]
 let instances = Resources.*[ Type == "AWS::RDS::DBInstance" ]
 let subnets = Resources.*[ Type == "AWS::EC2::Subnet" ]
@@ -18,7 +18,7 @@ rule test_cluster_encrypted_managed_credentials {
         Properties.EnableHttpEndpoint == true
         Properties.BackupRetentionPeriod >= 7
         Properties.CopyTagsToSnapshot == true
-        Properties.ServerlessV2ScalingConfiguration.MinCapacity == 0
+        Properties.ServerlessV2ScalingConfiguration.MinCapacity == 0.5
         Properties.ServerlessV2ScalingConfiguration.MaxCapacity == 2
         DeletionPolicy == "Snapshot"
         UpdateReplacePolicy == "Snapshot"
@@ -69,4 +69,12 @@ rule test_database_tls {
     %parameters {
         Properties.Parameters."rds.force_ssl" == "1"
     }
+}
+
+rule warm_standby {
+    Resources.Standby.Type == "AWS::RDS::DBInstance"
+    Resources.Standby.Properties.PromotionTier == 0
+    Resources.Standby.Properties.DBClusterIdentifier.Ref == "Database"
+    Resources.Standby.Properties.AvailabilityZone."Fn::GetAtt"[0] == "SubnetB"
+    Resources.Writer.Properties.AvailabilityZone."Fn::GetAtt"[0] == "SubnetA"
 }

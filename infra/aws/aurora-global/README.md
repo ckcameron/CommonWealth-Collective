@@ -36,3 +36,9 @@ Aurora automated backups are configured for 35-day point-in-time recovery. This 
 ## Apply
 
 No resources are deployed by committing this Terraform. Run terraform fmt, init, validate, and inspect a plan with a reviewed AWS account and role. Do not apply until region availability, engine version, KMS keys, VPC networking, costs, and restore/failover runbooks are approved.
+
+## Bootstrap credentials
+
+Use Terraform 1.11 or newer. [Aurora-managed passwords are unavailable for global clusters](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/rds-secrets-manager.html). Before the initial plan, provision a dedicated Secrets Manager secret under a customer-managed key in the primary region. Store a JSON object with a password field containing a newly generated Aurora-compatible password. Supply only the ARN in configuration. The deployment role needs scoped GetSecretValue and KMS Decrypt. Runtime roles continue to use IAM authentication.
+
+Terraform reads AWSCURRENT ephemerally and supplies the password through the write-only cluster argument. Keep the secret version stable between plan and apply. For a coordinated rotation retain the previous version, update the secret, increment master_password_revision, apply, and verify access before retiring the prior credential. A secret change alone does not change the database password. Ensure break-glass access in recovery regions before failover. Reconcile the promoted writer and Terraform state before any post-failover apply.

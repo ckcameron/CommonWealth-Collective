@@ -4,7 +4,7 @@ aws_account_id = "REPLACE_WITH_VERIFIED_ACCOUNT_ID"
 primary_region   = "us-west-2"
 secondary_region = "us-east-1"
 tertiary_region  = "us-east-2"
-engine_version   = "16.6"
+engine_version   = "16.16"
 instance_class   = "db.r6g.large"
 
 # Use network-stack outputs:
@@ -31,3 +31,6 @@ availability_zones_by_region = {
   secondary = ["us-east-1a", "us-east-1b"]
   tertiary  = ["us-east-2a", "us-east-2b"]
 }
+
+master_secret_arn        = "arn:aws:secretsmanager:us-west-2:ACCOUNT:secret:REPLACE"
+master_password_revision = 1

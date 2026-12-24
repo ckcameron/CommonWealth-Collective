@@ -24,6 +24,12 @@ resource "aws_rds_global_cluster" "this" {
   deletion_protection       = true
   force_destroy             = false
 }
+# Global Database does not support Aurora-managed master credentials.
+ephemeral "aws_secretsmanager_secret_version" "bootstrap" {
+  secret_id     = var.master_secret_arn
+  version_stage = "AWSCURRENT"
+}
+
 resource "aws_rds_cluster" "primary" {
   cluster_identifier                  = "${local.name}-primary"
   global_cluster_identifier           = aws_rds_global_cluster.this.id
@@ -31,8 +37,8 @@ resource "aws_rds_cluster" "primary" {
   engine_version                      = var.engine_version
   database_name                       = var.database_name
   master_username                     = var.master_username
-  manage_master_user_password         = true
-  master_user_secret_kms_key_id       = var.kms_key_arns_by_region.primary
+  master_password_wo                  = jsondecode(ephemeral.aws_secretsmanager_secret_version.bootstrap.secret_string).password
+  master_password_wo_version          = var.master_password_revision
   storage_encrypted                   = true
   kms_key_id                          = var.kms_key_arns_by_region.primary
   db_subnet_group_name                = aws_db_subnet_group.primary.name

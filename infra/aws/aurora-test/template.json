@@ -469,9 +469,8 @@
           }
         ],
         "ServerlessV2ScalingConfiguration": {
-          "MinCapacity": 0,
-          "MaxCapacity": 2,
-          "SecondsUntilAutoPause": 300
+          "MinCapacity": 0.5,
+          "MaxCapacity": 2
         },
         "BackupRetentionPeriod": 7,
         "CopyTagsToSnapshot": true,
@@ -550,6 +549,53 @@
           }
         ]
       }
+    },
+    "Standby": {
+      "Type": "AWS::RDS::DBInstance",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Warm cross-AZ failover target for the regional test cluster"
+        }
+      },
+      "Properties": {
+        "DBClusterIdentifier": {
+          "Ref": "Database"
+        },
+        "DBInstanceClass": "db.serverless",
+        "Engine": "aurora-postgresql",
+        "AvailabilityZone": {
+          "Fn::GetAtt": [
+            "SubnetB",
+            "AvailabilityZone"
+          ]
+        },
+        "PubliclyAccessible": false,
+        "AutoMinorVersionUpgrade": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "CommonWealthCollective"
+          },
+          {
+            "Key": "Environment",
+            "Value": "test"
+          },
+          {
+            "Key": "ManagedBy",
+            "Value": "CloudFormation"
+          },
+          {
+            "Key": "created_by",
+            "Value": "aurora-skill"
+          },
+          {
+            "Key": "generation_model",
+            "Value": "unknown"
+          }
+        ],
+        "PromotionTier": 0
+      },
+      "DependsOn": "Writer"
     }
   },
   "Outputs": {

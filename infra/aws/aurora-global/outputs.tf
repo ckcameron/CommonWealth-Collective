@@ -15,7 +15,7 @@ output "tertiary_reader_endpoint" {
   value = aws_rds_cluster.tertiary.reader_endpoint
 }
 output "master_secret_arn" {
-  value     = aws_rds_cluster.primary.master_user_secret[0].secret_arn
+  value     = var.master_secret_arn
   sensitive = true
 }
 

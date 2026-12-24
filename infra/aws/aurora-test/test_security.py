@@ -35,6 +35,15 @@ class TestSecurityPolicy(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(expected_rule, result.stdout)
 
+    def test_same_zone_rejected(self):
+        self.rejects("Standby", {"AvailabilityZone": {"Fn::GetAtt": ["SubnetA", "AvailabilityZone"]}},
+                     "warm_standby")
+
+    def test_cold_standby_rejected(self):
+        self.rejects("Database", {"ServerlessV2ScalingConfiguration": {
+            "MinCapacity": 0, "MaxCapacity": 2
+        }}, "test_cluster_encrypted_managed_credentials")
+
     def test_public_writer_rejected(self):
         self.rejects("Writer", {"PubliclyAccessible": True}, "instances_private")
 
@@ -62,7 +71,7 @@ class TestSecurityPolicy(unittest.TestCase):
 
     def test_unbounded_compute_rejected(self):
         self.rejects("Database", {"ServerlessV2ScalingConfiguration": {
-            "MinCapacity": 0, "MaxCapacity": 32
+            "MinCapacity": 0.5, "MaxCapacity": 32
         }}, "test_cluster_encrypted_managed_credentials")
 
 
