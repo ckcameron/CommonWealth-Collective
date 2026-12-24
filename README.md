@@ -2,7 +2,7 @@
 
 Responsive public-facing community site and volunteer/community data foundation.
 
-The production domain is `commonwealthcollective.website`. Reserve `www.commonwealthcollective.website` for production and `preview.commonwealthcollective.website` for synthetic test data. Verify DNS, TLS and mail delivery before launch.
+**Synthetic data only.** [Open the preview](https://preview.commonwealthcollective.website/). The apex and www serve the same test environment. Do not submit real personal information or issue genuine certificates.
 
 ## System map
 
@@ -44,7 +44,10 @@ Amazon Cognito handles account login. See [authentication setup and verification
 - Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
 
 ## Deployment status
-The public and private frontends use Cognito and the Fastify API. The public site reads public feeds through anonymous read-only endpoints. Profile, contribution, organization and member-forum operations require authentication. The API maps verified subjects to internal users in Aurora PostgreSQL. Local tests cover simulated Cognito, fresh PostgreSQL bootstrap and selected ownership boundaries. The isolated Aurora PostgreSQL test database and Cognito/ECR/build foundation have been provisioned in us-west-2; database governance tests were exercised against the isolated Aurora instance. Shared Route 53 DNS, multi-region CloudTrail and encrypted audit storage are provisioned. The corrected isolated CloudFront VPC-origin / private ALB / ECS preview stack is deployed in us-west-2: CloudFormation completed, ECS reached steady state, the ALB target was healthy, and all 15 credential-free HTTPS smoke checks passed (December 19, 2026 America/Los_Angeles). The new Route 53 zone is provisioned. Registrar delegation and certificate issuance remain unverified. The browser-only Cognito compatibility fix is deployed; both replacement ECR image scans reported no high or critical findings. On December 20, 2026 (America/Los_Angeles), CloudFormation completed, ECS reached steady state, the ALB target was healthy, all 15 HTTPS smoke checks passed, and Chromium rendered the homepage, About and Volunteer Confirmation pages, including direct navigation and history. [Open the isolated HTTPS preview](https://d1udd913iqaj9q.cloudfront.net/). The preview uses synthetic data only, one Fargate task, and a private HTTP origin hop. It is not the high-availability production deployment. Do not collect real volunteer data.
+
+On December 24, 2026, the regional preview passed all 16 public HTTPS checks. CloudFront connects over HTTPS to a private load balancer. ECS scales from two to six Fargate tasks in Oregon. The isolated administration host serves HTTPS on loopback over an SSM tunnel. The API connects to Aurora using IAM and certificate-validated TLS.
+
+The [cryptography guide](docs/cryptography.md) explains how to verify the negotiated groups. We observed X25519MLKEM768 on sampled viewer and load-balancer-to-task connections. Aurora negotiated P-256. The preview publishes an ML-DSA-87 [test verification key](https://commonwealthcollective.website/api/public/certificate-keys). Genuine issuance is disabled.
 
 ## Launch gates
 Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, port and test Credflare, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.

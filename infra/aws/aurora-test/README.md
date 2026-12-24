@@ -65,3 +65,46 @@ Storage, backups, KMS, Secrets Manager, and active database usage can be billed
 while the cluster is idle. Remove the stack when the test is complete;
 inventory retained snapshots and keys separately and only remove them after
 confirming all recovery/retention obligations are met.
+
+## Verify failover readiness
+
+1. Wait for CloudFormation to finish. Confirm two available, private, encrypted instances in different zones using the cluster KMS key. Check that both cluster parameter groups are in sync and that exactly one DBClusterMember has IsClusterWriter set.
+2. Use a privileged SSM session on the isolated test host for the following read-only probe. Replace the two arguments with the individual instance endpoints returned by RDS in writer, reader order. Keep the application on the cluster endpoint. Run the probe as the service user from the installed API directory.
+3. Expect the writer to return readonly off and the standby to return readonly on. Both should report the certificate schema, TLS and a successful read. This checks reachability and database roles. It cannot establish a recovery time or prove automatic promotion.
+4. Before a disruptive exercise, arrange a maintenance window, record a recoverable snapshot and confirm that no volunteer operations are in flight. Monitor API errors, replica lag and connection recovery. After promotion, rediscover the writer and run the same probes and the public smoke suite. Do not retry ambiguous writes without checking their transaction outcomes.
+
+```sh
+cd /opt/commonwealth/api
+runuser -u commonwealth -- /usr/bin/node-24 --input-type=module - WRITER_HOST READER_HOST <<'NODE'
+import pg from 'pg'
+import {Signer} from '@aws-sdk/rds-signer'
+import {readFileSync} from 'node:fs'
+import {databaseTLS} from './dist/transport.js'
+
+const hosts = process.argv.slice(2)
+if (hosts.length !== 2 || new Set(hosts).size !== 2 ||
+    hosts.some(host => !/^[a-z0-9-]+\.[a-z0-9]+\.us-west-2\.rds\.amazonaws\.com$/.test(host))) {
+  throw Error('Supply two distinct regional instance endpoints')
+}
+for (const [index,host] of hosts.entries()) {
+  const signer = new Signer({hostname:host, port:5432, username:'cw_api', region:'us-west-2'})
+  const client = new pg.Client({
+    host, user:'cw_api', database:'commonwealth', port:5432,
+    password:()=>signer.getAuthToken(), connectionTimeoutMillis:7000, statement_timeout:5000,
+    ssl:databaseTLS(readFileSync('/etc/commonwealth/rds-global-bundle.pem','utf8'),false)
+  })
+  try {
+    await client.connect()
+    const {rows:[row]} = await client.query("select current_setting('transaction_read_only') as readonly, to_regclass('public.certificate_proofs') is not null as migrated, 1 as probe")
+    const socket = client.connection.stream
+    console.log({...row, tls:socket.getProtocol(), group:socket.getEphemeralKeyInfo()?.name})
+    if (row.readonly !== ['off','on'][index] || !row.migrated || row.probe !== 1) process.exitCode = 1
+  } catch (error) {
+    console.error('Probe failed',error.code || error.name)
+    process.exitCode = 1
+  } finally {
+    await client.end()
+  }
+}
+NODE
+```
