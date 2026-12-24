@@ -74,7 +74,9 @@ flowchart TB
     classDef target fill:#fff0c7,stroke:#b16d13,color:#4a3011,stroke-width:2px
 ```
 
-The teal Route 53, Cognito and ECR boxes identify resources that exist for the shared or test setup; **their production routing, production pool and cross-region replication remain pending**. The production Aurora Global Database and regional services have not been provisioned. The deployed isolated Aurora test database is a different database. Its separate CloudFront VPC-origin, internal ALB and public ECS application reached steady state and passed 15/15 public HTTPS smoke checks on December 19, 2026 (Pacific time). No custom DNS or production routing was enabled at the time of verification. The preview has only one ECS task; the private edge-to-origin hop is HTTP, not the production TLS design.
+The teal Route 53, Cognito and ECR boxes identify resources that exist for the shared or test setup; **their production routing, production pool and cross-region replication remain pending**. The production Aurora Global Database and regional services have not been provisioned. The deployed isolated Aurora test database is a different database. On December 24, 2026, the preview passed 16/16 public HTTPS checks. The custom domain serves synthetic data. The preview uses HTTPS to the private ALB and from the ALB to ECS, with a scaling range of two to six tasks. The private admin server is accessible through SSM.
+
+The production network template includes direct peering between the eastern regions for application-to-database traffic and replies. Before a regional switchover, test connectivity from every surviving API region to the prospective writer.
 
 ## Source and request-path map
 
@@ -137,7 +139,7 @@ flowchart TD
     ecr --> gate
     test["runtime.json<br/>Deployed private ECS, ALB, CloudFront VPC origin"]:::live
     gate -->|Only after approval| test
-    smoke["smoke_preview.py<br/>15/15 HTTPS and isolation checks passed"]:::live
+    smoke["smoke_preview.py<br/>16/16 HTTPS and isolation checks passed"]:::live
     test --> smoke
     foundation["aurora-test/ · application-test/foundation.json<br/>Isolated Aurora + Cognito + build stack"]:::live
     foundation --> test

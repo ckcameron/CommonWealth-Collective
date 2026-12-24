@@ -15,19 +15,19 @@ digraph CommonWealth {
 
   dns [label=<<B>Route 53 · ACM</B><BR/><FONT POINT-SIZE="11">commonwealthcollective.website</FONT>>, fillcolor="#143b37", color="#59e1c0"];
   edgefront [label=<<B>CloudFront → private ALB</B><BR/><FONT POINT-SIZE="11">Isolated preview · HTTPS edge live</FONT>>, fillcolor="#143b37", color="#59e1c0"];
-  vpn [label=<<B>SSM / VPN</B><BR/><FONT POINT-SIZE="11">Private access only · planned</FONT>>, fillcolor="#483722", color="#f1b762"];
+  vpn [label=<<B>SSM tunnel</B><BR/><FONT POINT-SIZE="11">Private access · loopback</FONT>>, fillcolor="#143b37", color="#59e1c0"];
   release [label=<<B>CI/CD · RELEASE GATE</B><BR/><FONT POINT-SIZE="11">GitHub Actions · CodeBuild · ECR<BR/>Tests · scanned immutable images</FONT>>, fillcolor="#312944",color="#b697ff"];
   {rank=same; dns; vpn;}
   {rank=same; release; edgefront;}
   community -> dns [label="resolve"];
-  dns -> edgefront [style=dashed,label="custom DNS pending"];
+  dns -> edgefront [label="custom DNS"];
   community -> edgefront [label="preview URL"];
   board -> vpn [label="approved access"];
 
   subgraph cluster_public {
     label="";
     bgcolor="#1b1b27"; color="#7356ad"; style="rounded"; margin=14;
-    web [label=<<FONT COLOR="#59e1c0" POINT-SIZE="11"><B>PUBLIC · ECS FARGATE</B></FONT><BR/><B>React / Vite + Nginx</B><BR/><FONT POINT-SIZE="11">src/ · infra/nginx/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+    web [label=<<FONT COLOR="#59e1c0" POINT-SIZE="11"><B>PUBLIC · ECS FARGATE</B></FONT><BR/><B>React / Vite + Nginx</B><BR/><FONT POINT-SIZE="11">2–6 tasks · infra/nginx/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
     publicapi [label=<<B>Fastify · public API</B><BR/><FONT POINT-SIZE="11">apps/api/ · public routes</FONT>>, fillcolor="#143b37",color="#59e1c0"];
     web -> publicapi [label="loopback proxy"];
   }
@@ -35,25 +35,25 @@ digraph CommonWealth {
   subgraph cluster_private {
     label="";
     bgcolor="#211f1c"; color="#ad7738"; style="rounded"; margin=14;
-    admin [label=<<FONT COLOR="#f1b762" POINT-SIZE="11"><B>PRIVATE ADMIN · EC2</B></FONT><BR/><B>Admin SPA + Nginx</B><BR/><FONT POINT-SIZE="11">apps/admin/ · admin-host/</FONT>>, fillcolor="#312944",color="#b697ff"];
-    privateapi [label=<<B>Fastify · private API</B><BR/><FONT POINT-SIZE="11">Loopback only · no public route</FONT>>, fillcolor="#312944",color="#b697ff"];
+    admin [label=<<FONT COLOR="#59e1c0" POINT-SIZE="11"><B>PRIVATE ADMIN · EC2</B></FONT><BR/><B>Admin SPA + Nginx</B><BR/><FONT POINT-SIZE="11">apps/admin/ · admin-test/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+    privateapi [label=<<B>Fastify · private API</B><BR/><FONT POINT-SIZE="11">Loopback only · no public route</FONT>>, fillcolor="#143b37",color="#59e1c0"];
     admin -> privateapi [label="same-origin proxy"];
   }
-  edgefront -> web [label="private HTTP · preview"];
+  edgefront -> web [label="private HTTPS"];
   release -> web [style=dashed,label="approved release"];
-  vpn -> admin [style=dashed, minlen=2];
+  vpn -> admin [minlen=2];
   {rank=same; web; admin;}
   {rank=same; publicapi; privateapi;}
 
   cognito [label=<<B>COGNITO</B><BR/><FONT POINT-SIZE="11">Test pool · TOTP MFA · access JWT</FONT>>, fillcolor="#143b37",color="#59e1c0"];
   cred [label=<<B>CREDFLARE</B><BR/><FONT POINT-SIZE="11">Hosted ID proofing · pending</FONT>>, fillcolor="#483722",color="#f1b762"];
-  db [shape=cylinder, label=<<B>AURORA POSTGRESQL</B><BR/><FONT POINT-SIZE="11">Private test DB · IAM · RLS<BR/>database/aurora/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
+  db [shape=cylinder, label=<<B>AURORA POSTGRESQL</B><BR/><FONT POINT-SIZE="11">Two AZs · IAM · RLS<BR/>database/aurora/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
   {rank=same; cred; db; cognito;}
   publicapi -> cred [style=dashed,label="consent + case"];
   publicapi -> db [label="IAM + TLS"];
-  privateapi -> db [style=dashed,label="IAM + TLS"];
+  privateapi -> db [label="IAM + TLS"];
   publicapi -> cognito [style=dashed,label="JWT configured"];
-  privateapi -> cognito [style=dashed,label="JWT validation"];
+  privateapi -> cognito [label="JWT validation"];
   
   subgraph cluster_regions {
     label="";

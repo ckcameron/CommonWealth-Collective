@@ -47,21 +47,21 @@
 <!-- dns&#45;&gt;edgefront -->
 <g id="edge2" class="edge">
 <title>dns&#45;&gt;edgefront</title>
-<path fill="none" stroke="#9fb8ac" stroke-width="1.4" stroke-dasharray="5,2" d="M800.47,-803.27C780.83,-790.8 754.61,-774.17 733.75,-760.93"/>
+<path fill="none" stroke="#9fb8ac" stroke-width="1.4" d="M800.47,-803.27C780.83,-790.8 754.61,-774.17 733.75,-760.93"/>
 <polygon fill="#9fb8ac" stroke="#9fb8ac" stroke-width="1.4" points="734.89,-758.67 727.46,-756.94 732.19,-762.92 734.89,-758.67"/>
-<text text-anchor="middle" x="826.5" y="-780.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">custom DNS pending</text>
+<text text-anchor="middle" x="805.5" y="-780.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">custom DNS</text>
 </g>
 <!-- edgefront&#45;&gt;web -->
 <g id="edge7" class="edge">
 <title>edgefront&#45;&gt;web</title>
 <path fill="none" stroke="#9fb8ac" stroke-width="1.4" d="M675.38,-718.78C657.48,-705.06 632.53,-685.95 611.98,-670.21"/>
 <polygon fill="#9fb8ac" stroke="#9fb8ac" stroke-width="1.4" points="613.28,-668.03 606.04,-665.65 610.22,-672.03 613.28,-668.03"/>
-<text text-anchor="middle" x="704" y="-690.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">private HTTP · preview</text>
+<text text-anchor="middle" x="683" y="-690.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">private HTTPS</text>
 </g>
 <!-- vpn&#45;&gt;admin -->
 <g id="edge9" class="edge">
 <title>vpn&#45;&gt;admin</title>
-<path fill="none" stroke="#9fb8ac" stroke-width="1.4" stroke-dasharray="5,2" d="M322,-803.18C322,-772.64 322,-710.74 322,-673.13"/>
+<path fill="none" stroke="#9fb8ac" stroke-width="1.4" d="M322,-803.18C322,-772.64 322,-710.74 322,-673.13"/>
 <polygon fill="#9fb8ac" stroke="#9fb8ac" stroke-width="1.4" points="324.52,-672.69 322,-665.49 319.48,-672.69 324.52,-672.69"/>
 </g>
 <!-- release&#45;&gt;web -->
@@ -109,14 +109,14 @@
 <!-- privateapi&#45;&gt;cognito -->
 <g id="edge14" class="edge">
 <title>privateapi&#45;&gt;cognito</title>
-<path fill="none" stroke="#9fb8ac" stroke-width="1.4" stroke-dasharray="5,2" d="M345.65,-537.37C360.41,-526.73 380.13,-513.6 399,-504.38 420.92,-493.67 445.84,-484.4 468.61,-476.96"/>
+<path fill="none" stroke="#9fb8ac" stroke-width="1.4" d="M345.65,-537.37C360.41,-526.73 380.13,-513.6 399,-504.38 420.92,-493.67 445.84,-484.4 468.61,-476.96"/>
 <polygon fill="#9fb8ac" stroke="#9fb8ac" stroke-width="1.4" points="469.53,-479.32 475.61,-474.71 467.98,-474.52 469.53,-479.32"/>
 <text text-anchor="middle" x="434.5" y="-507.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">JWT validation</text>
 </g>
 <!-- privateapi&#45;&gt;db -->
 <g id="edge12" class="edge">
 <title>privateapi&#45;&gt;db</title>
-<path fill="none" stroke="#9fb8ac" stroke-width="1.4" stroke-dasharray="5,2" d="M321.45,-537.06C321.27,-530.25 321.09,-522.46 321,-515.38 320.92,-509.37 320.88,-503.02 320.87,-496.8"/>
+<path fill="none" stroke="#9fb8ac" stroke-width="1.4" d="M321.45,-537.06C321.27,-530.25 321.09,-522.46 321,-515.38 320.92,-509.37 320.88,-503.02 320.87,-496.8"/>
 <polygon fill="#9fb8ac" stroke="#9fb8ac" stroke-width="1.4" points="323.39,-496.79 320.86,-489.59 318.35,-496.79 323.39,-496.79"/>
 <text text-anchor="middle" x="346.5" y="-507.38" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#c6d6cd">IAM + TLS</text>
 </g>
@@ -188,9 +188,9 @@
 <!-- vpn -->
 <g id="node5" class="node">
 <title>vpn</title>
-<path fill="#483722" stroke="#f1b762" stroke-width="1.5" d="M402.5,-841.38C402.5,-841.38 241.5,-841.38 241.5,-841.38 235.5,-841.38 229.5,-835.38 229.5,-829.38 229.5,-829.38 229.5,-815.38 229.5,-815.38 229.5,-809.38 235.5,-803.38 241.5,-803.38 241.5,-803.38 402.5,-803.38 402.5,-803.38 408.5,-803.38 414.5,-809.38 414.5,-815.38 414.5,-815.38 414.5,-829.38 414.5,-829.38 414.5,-835.38 408.5,-841.38 402.5,-841.38"/>
-<text text-anchor="start" x="284" y="-824.98" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">SSM / VPN</text>
-<text text-anchor="start" x="240.5" y="-813.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">Private access only · planned</text>
+<path fill="#143b37" stroke="#59e1c0" stroke-width="1.5" d="M391.5,-841.38C391.5,-841.38 252.5,-841.38 252.5,-841.38 246.5,-841.38 240.5,-835.38 240.5,-829.38 240.5,-829.38 240.5,-815.38 240.5,-815.38 240.5,-809.38 246.5,-803.38 252.5,-803.38 252.5,-803.38 391.5,-803.38 391.5,-803.38 397.5,-803.38 403.5,-809.38 403.5,-815.38 403.5,-815.38 403.5,-829.38 403.5,-829.38 403.5,-835.38 397.5,-841.38 391.5,-841.38"/>
+<text text-anchor="start" x="281" y="-824.98" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">SSM tunnel</text>
+<text text-anchor="start" x="251.5" y="-813.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">Private access · loopback</text>
 </g>
 <!-- release -->
 <g id="node6" class="node">
@@ -206,7 +206,7 @@
 <path fill="#143b37" stroke="#59e1c0" stroke-width="1.5" d="M647.5,-665.38C647.5,-665.38 502.5,-665.38 502.5,-665.38 496.5,-665.38 490.5,-659.38 490.5,-653.38 490.5,-653.38 490.5,-628.38 490.5,-628.38 490.5,-622.38 496.5,-616.38 502.5,-616.38 502.5,-616.38 647.5,-616.38 647.5,-616.38 653.5,-616.38 659.5,-622.38 659.5,-628.38 659.5,-628.38 659.5,-653.38 659.5,-653.38 659.5,-659.38 653.5,-665.38 647.5,-665.38"/>
 <text text-anchor="start" x="505.5" y="-650.58" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00" fill="#59e1c0">PUBLIC · ECS FARGATE</text>
 <text text-anchor="start" x="501.5" y="-637.98" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">React / Vite + Nginx</text>
-<text text-anchor="start" x="528" y="-626.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">src/ · infra/nginx/</text>
+<text text-anchor="start" x="512" y="-626.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">2–6 tasks · infra/nginx/</text>
 </g>
 <!-- publicapi -->
 <g id="node8" class="node">
@@ -218,15 +218,15 @@
 <!-- admin -->
 <g id="node9" class="node">
 <title>admin</title>
-<path fill="#312944" stroke="#b697ff" stroke-width="1.5" d="M393.5,-665.38C393.5,-665.38 250.5,-665.38 250.5,-665.38 244.5,-665.38 238.5,-659.38 238.5,-653.38 238.5,-653.38 238.5,-628.38 238.5,-628.38 238.5,-622.38 244.5,-616.38 250.5,-616.38 250.5,-616.38 393.5,-616.38 393.5,-616.38 399.5,-616.38 405.5,-622.38 405.5,-628.38 405.5,-628.38 405.5,-653.38 405.5,-653.38 405.5,-659.38 399.5,-665.38 393.5,-665.38"/>
-<text text-anchor="start" x="256.5" y="-650.58" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00" fill="#f1b762">PRIVATE ADMIN · EC2</text>
+<path fill="#143b37" stroke="#59e1c0" stroke-width="1.5" d="M392,-665.38C392,-665.38 252,-665.38 252,-665.38 246,-665.38 240,-659.38 240,-653.38 240,-653.38 240,-628.38 240,-628.38 240,-622.38 246,-616.38 252,-616.38 252,-616.38 392,-616.38 392,-616.38 398,-616.38 404,-622.38 404,-628.38 404,-628.38 404,-653.38 404,-653.38 404,-659.38 398,-665.38 392,-665.38"/>
+<text text-anchor="start" x="256.5" y="-650.58" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00" fill="#59e1c0">PRIVATE ADMIN · EC2</text>
 <text text-anchor="start" x="252" y="-637.98" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">Admin SPA + Nginx</text>
-<text text-anchor="start" x="249.5" y="-626.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">apps/admin/ · admin&#45;host/</text>
+<text text-anchor="start" x="251" y="-626.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">apps/admin/ · admin&#45;test/</text>
 </g>
 <!-- privateapi -->
 <g id="node10" class="node">
 <title>privateapi</title>
-<path fill="#312944" stroke="#b697ff" stroke-width="1.5" d="M407.5,-575.38C407.5,-575.38 236.5,-575.38 236.5,-575.38 230.5,-575.38 224.5,-569.38 224.5,-563.38 224.5,-563.38 224.5,-549.38 224.5,-549.38 224.5,-543.38 230.5,-537.38 236.5,-537.38 236.5,-537.38 407.5,-537.38 407.5,-537.38 413.5,-537.38 419.5,-543.38 419.5,-549.38 419.5,-549.38 419.5,-563.38 419.5,-563.38 419.5,-569.38 413.5,-575.38 407.5,-575.38"/>
+<path fill="#143b37" stroke="#59e1c0" stroke-width="1.5" d="M407.5,-575.38C407.5,-575.38 236.5,-575.38 236.5,-575.38 230.5,-575.38 224.5,-569.38 224.5,-563.38 224.5,-563.38 224.5,-549.38 224.5,-549.38 224.5,-543.38 230.5,-537.38 236.5,-537.38 236.5,-537.38 407.5,-537.38 407.5,-537.38 413.5,-537.38 419.5,-543.38 419.5,-549.38 419.5,-549.38 419.5,-563.38 419.5,-563.38 419.5,-569.38 413.5,-575.38 407.5,-575.38"/>
 <text text-anchor="start" x="249.5" y="-558.98" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">Fastify · private API</text>
 <text text-anchor="start" x="235.5" y="-547.58" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">Loopback only · no public route</text>
 </g>
@@ -250,7 +250,7 @@
 <path fill="#143b37" stroke="#59e1c0" stroke-width="1.5" d="M413.5,-483.4C413.5,-486.8 372.04,-489.56 321,-489.56 269.96,-489.56 228.5,-486.8 228.5,-483.4 228.5,-483.4 228.5,-427.97 228.5,-427.97 228.5,-424.57 269.96,-421.81 321,-421.81 372.04,-421.81 413.5,-424.57 413.5,-427.97 413.5,-427.97 413.5,-483.4 413.5,-483.4"/>
 <path fill="none" stroke="#59e1c0" stroke-width="1.5" d="M413.5,-483.4C413.5,-480.01 372.04,-477.24 321,-477.24 269.96,-477.24 228.5,-480.01 228.5,-483.4"/>
 <text text-anchor="start" x="239.5" y="-463.79" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e9f1ed">AURORA POSTGRESQL</text>
-<text text-anchor="start" x="247" y="-452.39" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">Private test DB · IAM · RLS</text>
+<text text-anchor="start" x="266.5" y="-452.39" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">Two AZs · IAM · RLS</text>
 <text text-anchor="start" x="273.5" y="-441.39" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#e9f1ed">database/aurora/</text>
 </g>
 <!-- west -->
