@@ -9,7 +9,7 @@ The `aurora-global` Terraform root provisions:
 - Primary writer and second-AZ warm standby.
 - Two secondary regional clusters, each with two instances across AZs.
 - Cognito user pool with mandatory TOTP MFA.
-- IAM database authentication and a generated master-user secret.
+- IAM database authentication and an external bootstrap secret passed through a write-only Terraform argument.
 
 The `network` Terraform root provisions:
 - One VPC in each of the three database regions.
@@ -37,8 +37,12 @@ The `compute` Terraform root provisions:
 
 ## Deployment status
 
-The production Terraform roots remain unapplied. Separately deployed CloudFormation test and shared infrastructure include the isolated Aurora test cluster, Cognito/ECR/build foundation, CloudFront private VPC origin, ALB, ECS test service, the public `commonwealthcollective.website` Route 53 zone, and encrypted CloudTrail/DNS audit foundation. The isolated test stack passed 15/15 anonymous HTTPS smoke checks. Custom hostname delegation, certificate issuance, production deployment, independent backups and restore verification remain pending. Review CIDR overlap, AZ mappings, NAT/endpoint cost, account/role boundaries, KMS keys, database ingress rules, and disaster-recovery procedures before any plan/apply.
+The production Terraform roots remain unapplied. The separate regional preview has a private HTTPS origin, autoscaling, a cross-AZ Aurora reader and a private administration host. All 16 public checks passed on December 24, 2026. AWS Backup takes native preview backups twice daily with 35-day retention. Both initial recovery points were encrypted. Restore drills and independent logical archives remain outstanding.
 
+The production writer cluster and admin host carry the daily Control Tower backup tag. Verify the OU backup baseline, resource opt-ins, completed jobs, central copies and restore tests before relying on it. Recheck tag selection when promoting a different region. A daily plan does not satisfy the separate twice-daily archive requirement.
 
 ## Account isolation
 All four Terraform roots require the verified 12-digit `aws_account_id` input; every regional AWS provider is configured with `allowed_account_ids`. Verify the actual execution identity with `aws sts get-caller-identity` before initialization/plan and use isolated, account-specific state locations. Do not reuse another account's Terraform state. Examples deliberately contain an invalid placeholder. Always verify the intended AWS account before applying; do not reuse another account's state or deploy production without its approved cost and launch gates.
+
+
+Production plans read the String parameter `/commonwealth/production/terraform/account-id` in the primary region (Oregon). The verified production account owns this parameter. The deployment role needs ssm:GetParameter for this path. The provider allowlist checks the caller and the postcondition checks the account marker. Only authorized account administrators should be able to change that parameter. Keep preview and management credentials separate from production.

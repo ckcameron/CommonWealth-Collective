@@ -198,7 +198,7 @@ resource "aws_instance" "admin_host" {
   }
 
   lifecycle { create_before_destroy = true }
-  tags       = merge(local.tags, { Name = local.name })
+  tags       = merge(local.tags, { Name = local.name, aws-control-tower-backupdaily = "true" })
   depends_on = [aws_iam_role_policy_attachment.ssm, aws_iam_role_policy.admin_runtime]
 }
 
