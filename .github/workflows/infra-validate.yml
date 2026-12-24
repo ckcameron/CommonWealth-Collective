@@ -90,3 +90,7 @@ jobs:
           cfn-lint --regions us-west-2 --template infra/aws/admin-test/host.json
           cfn-guard validate --rules infra/aws/admin-test/host.guard --data infra/aws/admin-test/host.json --show-summary all
           python -m unittest discover -s infra/aws/admin-test -v
+      - name: Validate regional Aurora standby and negative policy tests
+        run: |
+          cfn-lint --regions us-west-2 --template infra/aws/aurora-test/template.json
+          python -m unittest discover -s infra/aws/aurora-test -v

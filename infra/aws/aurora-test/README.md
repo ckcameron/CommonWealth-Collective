@@ -62,6 +62,6 @@ a tightly scoped IAM principal through the Data API with `SELECT 1`.
 Do not print credential values or store credentials in repository files.
 
 Storage, backups, KMS, Secrets Manager, and active database usage can be billed
-even though the writer can pause. Remove the stack when the test is complete;
+while the cluster is idle. Remove the stack when the test is complete;
 inventory retained snapshots and keys separately and only remove them after
 confirming all recovery/retention obligations are met.
