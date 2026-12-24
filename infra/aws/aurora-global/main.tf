@@ -53,7 +53,7 @@ resource "aws_rds_cluster" "primary" {
   apply_immediately                   = false
   skip_final_snapshot                 = false
   final_snapshot_identifier           = "${local.name}-final-primary"
-  tags                                = local.tags
+  tags                                = merge(local.tags, { aws-control-tower-backupdaily = "true" })
 }
 resource "aws_rds_cluster_instance" "primary_writer" {
   identifier          = "${local.name}-primary-writer"
