@@ -23,6 +23,7 @@ output "vpc_peering_connection_ids" {
   value = {
     secondary = aws_vpc_peering_connection.secondary.id
     tertiary  = aws_vpc_peering_connection.tertiary.id
+    east      = aws_vpc_peering_connection.east.id
   }
 }
 

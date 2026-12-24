@@ -8,7 +8,7 @@ Each VPC has, in every configured AZ:
 - Isolated database subnet with no default internet route.
 - Private administration subnet, separate route table, and no public ingress path.
 
-The primary VPC peers independently with each secondary VPC. Private route tables receive routes across each peering connection. Peering is non-transitive: the two secondary VPCs do not route to one another. Peering does not itself authorize traffic; security groups and network ACLs must still restrict access. The application API in a secondary region can reach the primary database over the peering connection. Regional failover to a secondary database keeps local application-to-database traffic within that VPC.
+The western VPC peers with both eastern VPCs. A direct eastern peering connection keeps the surviving applications connected to the promoted writer during loss of the western region. Its routes connect only app subnets to remote database subnets and the reverse path. Public and administration subnets receive no direct eastern routes. Security groups restrict database ingress to PostgreSQL from the application subnet ranges.
 
 ## CIDR and AZ requirements
 
