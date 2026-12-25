@@ -8,9 +8,19 @@ Inspect the viewer key exchange from CloudFront-Viewer-TLS-Details on /healthz. 
 
 The regional ALB offers a hybrid-compatible policy. The private CloudFront origin uses HTTPS with TLS 1.2 compatibility. The ALB does not validate target certificates. Keep task security group ingress restricted to the ALB. DNSSEC, DKIM, ACM authentication, Cognito, SSM, provider APIs and clients are independent dependencies. Reassess each at release and after provider updates.
 
+### Evidence from the preview
+
+At 04:49:08 UTC on 25 December 2026, three cache misses on /healthz across the apex, www and preview produced three full viewer handshakes, three successful ALB connection records and three backend samples. Each hop showed TLS 1.3 with X25519MLKEM768. Viewer authentication used RSA-2048 with RSA-PSS. This sample establishes capability for those requests. Other clients and fallback paths may negotiate differently.
+
+To repeat the origin check, use a private regional bucket for temporary ALB connection logs. Compare the probe timestamps with successful records and inspect field 13 (tls_keyexchange). Match the same time window in the backend tls_sample events. Record aggregate outcomes, then revert temporary logging. See [AWS connection log fields](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-connection-logs.html).
+
+### KMS release check
+
+The contact and signing clients require TLS 1.3 with X25519MLKEM768. Use Node 24 with OpenSSL 3.5 or later. Before rollout in each region, test the writer using a synthetic UUID and a non-deliverable address. Decrypt a fresh copy of the encrypted row on the private reader through its VPC endpoint. openContact mutates its input. Use a new copy for each negative test. Check the request IDs against CloudTrail tlsDetails.keyExchange for GenerateDataKey and Decrypt. Keep the private contact reader decrypt-only. A failed handshake blocks the operation. Roll back the affected release if necessary and keep certificate validation enabled.
+
 ## Private contacts
 
-Provision a symmetric KMS key per environment with annual rotation. Grant only GenerateDataKey and Decrypt to the API roles for encryption context purpose=volunteer-contact-v1, with the user UUID bound as owner. Provide a private KMS endpoint for isolated readers. Set CONTACT_KEY_ARN to an immutable ARN on every reader before switching writers. The versioned envelope occupies the email text column with the two other columns null. Each write uses a fresh data key and IV. No external consumer should interpret the column as a deliverable email address.
+Provision a symmetric KMS key per environment with annual rotation. Grant GenerateDataKey and Decrypt to the contact writer and only Decrypt to the private reader for encryption context purpose=volunteer-contact-v1, with the user UUID bound as owner. Provide a private KMS endpoint for isolated readers. Set CONTACT_KEY_ARN to an immutable ARN on every reader before switching writers. The versioned envelope occupies the email text column with the two other columns null. Each write uses a fresh data key and IV. No external consumer should interpret the column as a deliverable email address.
 
 Use CONTACT_MIGRATION_READ=true only during legacy migration. Read and re-save existing rows under a reviewed migration role, verify row counts and decryptability, then turn this flag off. The test-only plaintext path requires DEPLOYMENT_ENVIRONMENT=test. For key replacement, put the old ARN in CONTACT_PREVIOUS_KEY_ARNS on every reader before switching the current ARN. Retain old keys for snapshots. This layer covers volunteer contact fields only. Account email, narratives and logs require separate classification.
 

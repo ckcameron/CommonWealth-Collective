@@ -1,9 +1,10 @@
+import { kmsAgent } from './kms-agent.js'
 import {createHash} from 'node:crypto'
 import {KMSClient,GetPublicKeyCommand,SignCommand,VerifyCommand} from '@aws-sdk/client-kms'
 import QRCode from 'qrcode'
 import {certificateDocument} from './certificate.js'
 
-const kms=new KMSClient({})
+const kms=new KMSClient({ requestHandler: { httpsAgent: kmsAgent() } })
 export async function signProof(row:Parameters<typeof certificateDocument>[0] & {total_minutes:number;activity_count:number},
   month:string,image:string,key:string|undefined,client=kms) {
   if(!key || !/^arn:aws:kms:[a-z0-9-]+:\d{12}:key\/[a-f0-9-]{36}$/.test(key))

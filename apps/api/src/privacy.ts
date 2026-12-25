@@ -1,7 +1,8 @@
+import { kmsAgent } from './kms-agent.js'
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { KMSClient, GenerateDataKeyCommand, DecryptCommand } from '@aws-sdk/client-kms'
 
-const kms = new KMSClient({})
+const kms = new KMSClient({ requestHandler: { httpsAgent: kmsAgent() } })
 const fields = ['contact_email','contact_phone','contact_website'] as const
 type Contact = Partial<Record<typeof fields[number],string|null>>
 const prefix = 'cw:v1:'
