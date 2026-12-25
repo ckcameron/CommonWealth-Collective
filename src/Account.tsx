@@ -61,7 +61,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
       else if (challenge && reason === 'NotAuthorizedException') show('signin', 'The challenge expired. Sign in again.')
       else if (resend) setMessage('Could not send a new code. Please wait and try again.')
       else if (challenge || step === 'confirm') setMessage('Could not verify the code. Check the code and try again.')
-      else if (step === 'signup') setMessage(isolatedTest ? 'Could not create your test account. Use an approved test email alias, check password requirements, or try signing in.' : 'Could not create your account. Check the password requirements or try signing in.')
+      else if (step === 'signup') setMessage(isolatedTest ? 'Could not create your test account. Check your email and password requirements, or try signing in.' : 'Could not create your account. Check the password requirements or try signing in.')
       else setMessage('Could not sign in. Check your email and password and try again.')
     } finally {
       setBusy(false)
@@ -89,7 +89,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
     {(signupAvailable || step !== 'signin') && <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
       {step === 'signin' ? (isolatedTest ? 'Create a test volunteer account' : 'Need an account? Create one.') : 'Back to sign in'}
     </button>}
-    {isolatedTest && <p>{signupAvailable ? 'Test volunteers: use an approved test email alias and a fictional display name. Email confirmation and authenticator MFA are required.' : 'Test access is invitation-only.'} Do not enter real volunteer information.</p>}
+    {isolatedTest && <p>{signupAvailable ? 'Test volunteers: use an email address you can access and a fictional display name. Email confirmation and authenticator MFA are required.' : 'Test access is invitation-only.'} Do not enter real volunteer information.</p>}
     {message && <p className="account-message" role="status">{message}</p>}
   </section>
 }

@@ -33,7 +33,7 @@ a matching canonical Aurora writer endpoint. Global topology remains the
 default. The runtime must supply its own least-privileged rds-db:connect role
 and the test database SG must allow only that runtime SG on 5432.
 
-No unrestricted public signup, real volunteer data, founder signature, valid certification,
+No real volunteer data, founder signature, valid certification,
 or production credentials are permitted in this test environment. The public
 API denies /api/admin, independently of nginx. Production deployment requires
 a separately secured private administrative host, full TLS, global Aurora,
@@ -90,7 +90,7 @@ on a reviewed update change set. Do not point the hostname at the
 distribution before the certificate is deployed. The conditional A and AAAA
 aliases track the distribution; CloudFront requires TLS 1.3 for this custom
 hostname. The default initial preview uses CloudFront's default certificate.
-The preview remains restricted to synthetic test accounts and no-index.
+The preview remains synthetic-data-only and no-index, including when registration is open.
 Keep the apex and `www` records reserved for production.
 
 After CloudFront reports the VPC origin deployed, use the exact
@@ -99,16 +99,24 @@ After CloudFront reports the VPC origin deployed, use the exact
 regional CloudFront prefix-list ingress with the service-managed SG.
 Verify origin reachability after the change and roll back if necessary.
 
-## Controlled volunteer signup test
+## Volunteer signup test modes
 
-Set the foundation's optional `TestSignupMailbox` parameter to an authorized
+For open synthetic testing, explicitly set `OpenTestSignup=true` on the
+foundation and leave `TestSignupMailbox` blank. Cognito accepts registrations
+from any email address, continues to require email confirmation and TOTP, and
+does not invoke the controlled signup gate. The gate log group is retained for audit history. There is no real volunteer
+enrollment or permission elevation; the operator is responsible for test user
+management.
+
+For controlled testing, set `OpenTestSignup=false` and the foundation's optional
+`TestSignupMailbox` parameter to an authorized
 Gmail mailbox (do not commit the address). The pre-signup trigger permits only
 that mailbox's `+cwtest-<identifier>` aliases, with a 1–32 character lowercase
 alphanumeric/hyphen identifier. Existing administrator invitations remain
 supported. The trigger never auto-confirms an account or verifies email.
 Cognito requires its normal email code, password policy and TOTP enrollment.
-A blank parameter disables self-registration and removes the test-only trigger.
+When open signup is false, a blank mailbox disables self-registration and removes the test-only trigger.
 The public site must be built with `TEST_SIGNUP_ENABLED=true` in CodeBuild
-only when the controlled gate is deployed; this flag exposes the signup link
+only when the authorized signup mode is enabled; this flag exposes the signup link
 but does not authorize registration. New subjects remain ordinary volunteers
 without membership/admin roles. Use fictional names and activities only.

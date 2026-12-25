@@ -22,12 +22,20 @@ rule repositories_hardened when %ecr !empty {
     Properties.EncryptionConfiguration.EncryptionType == 'KMS'
   }
 }
+rule public_test_signup_explicit_opt_in {
+  Parameters.OpenTestSignup.Default == 'false'
+  Parameters.OpenTestSignup.AllowedValues[*] IN ['true','false']
+  Conditions.OpenTestSignupEnabled.'Fn::Equals'[0].Ref == 'OpenTestSignup'
+  Conditions.OpenTestSignupEnabled.'Fn::Equals'[1] == 'true'
+}
 let pools = Resources.*[ Type == 'AWS::Cognito::UserPool' ]
 rule restricted_signup_mfa when %pools !empty {
   %pools {
-    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[0] == 'ControlledTestSignup'
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[0] == 'OpenTestSignupEnabled'
     Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[1] == false
-    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[2] == true
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[2].'Fn::If'[0] == 'ControlledTestSignup'
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[2].'Fn::If'[1] == false
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[2].'Fn::If'[2] == true
     Properties.LambdaConfig.'Fn::If'[0] == 'ControlledTestSignup'
     Properties.LambdaConfig.'Fn::If'[1].PreSignUp.'Fn::GetAtt'[0] == 'TestSignupGate'
     Properties.AutoVerifiedAttributes[*] == 'email'
