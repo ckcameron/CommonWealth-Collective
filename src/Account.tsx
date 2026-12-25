@@ -3,12 +3,13 @@ import { ArrowUpRight, LogOut, ShieldCheck } from 'lucide-react'
 import { confirmEmail, createPool, register, resendCode, signIn, type Challenge, type Login } from './lib/auth'
 
 const isolatedTest = import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test'
+export const signupAvailable = !isolatedTest || import.meta.env.VITE_TEST_SIGNUP_ENABLED === 'true'
 const pool = createPool(import.meta.env.VITE_COGNITO_USER_POOL_ID, import.meta.env.VITE_COGNITO_CLIENT_ID)
 
 type Step = 'signin' | 'signup' | 'confirm' | Challenge
 
-function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
-  const [step, setStep] = useState<Step>('signin')
+function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; startSignup: boolean }) {
+  const [step, setStep] = useState<Step>(startSignup && signupAvailable ? 'signup' : 'signin')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -23,7 +24,7 @@ function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || !pool || (isolatedTest && step === 'signup')) return
+    if (busy || !pool || (!signupAvailable && step === 'signup')) return
     const form = event.currentTarget
     const fields = new FormData(form)
     const password = String(fields.get('password') ?? '')
@@ -60,7 +61,7 @@ function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
       else if (challenge && reason === 'NotAuthorizedException') show('signin', 'The challenge expired. Sign in again.')
       else if (resend) setMessage('Could not send a new code. Please wait and try again.')
       else if (challenge || step === 'confirm') setMessage('Could not verify the code. Check the code and try again.')
-      else if (step === 'signup') setMessage('Could not create your account. Check the password requirements or try signing in.')
+      else if (step === 'signup') setMessage(isolatedTest ? 'Could not create your test account. Use an approved test email alias, check password requirements, or try signing in.' : 'Could not create your account. Check the password requirements or try signing in.')
       else setMessage('Could not sign in. Check your email and password and try again.')
     } finally {
       setBusy(false)
@@ -85,17 +86,17 @@ function SignIn({ onLogin }: { onLogin: (login: Login) => void }) {
       <button type="submit" className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : challenge ? 'VERIFY' : title} <ArrowUpRight size={16}/></button>
       {step === 'confirm' && <button type="submit" className="account-switch" disabled={busy} id="resend" formNoValidate>Send a new code</button>}
     </form>
-    {(!isolatedTest || step !== 'signin') && <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
-      {step === 'signin' ? 'Need an account? Create one.' : 'Back to sign in'}
+    {(signupAvailable || step !== 'signin') && <button className="account-switch" disabled={busy} onClick={() => show(step === 'signin' ? 'signup' : 'signin')}>
+      {step === 'signin' ? (isolatedTest ? 'Create a test volunteer account' : 'Need an account? Create one.') : 'Back to sign in'}
     </button>}
-    {isolatedTest && <p>Test access is invitation-only. Do not enter real volunteer information.</p>}
+    {isolatedTest && <p>{signupAvailable ? 'Test volunteers: use an approved test email alias and a fictional display name. Email confirmation and authenticator MFA are required.' : 'Test access is invitation-only.'} Do not enter real volunteer information.</p>}
     {message && <p className="account-message" role="status">{message}</p>}
   </section>
 }
 
-export function Account({ login, onChange }: { login: Login | null; onChange: (next: Login | null) => void }) {
+export function Account({ login, onChange, startSignup = false }: { login: Login | null; onChange: (next: Login | null) => void; startSignup?: boolean }) {
   if (!pool) return <section className="account-panel"><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Sign-in is unavailable on this site. No account data is being collected by this page.</p></section>
-  if (!login) return <SignIn onLogin={onChange}/>
+  if (!login) return <SignIn onLogin={onChange} startSignup={startSignup}/>
   return <section className="account-panel">
     <h2>YOU’RE IN.</h2>
     <p>Signed in as <strong>{login.session.email}</strong>. Refreshing or closing this page ends your session.</p>

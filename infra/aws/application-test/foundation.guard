@@ -23,9 +23,14 @@ rule repositories_hardened when %ecr !empty {
   }
 }
 let pools = Resources.*[ Type == 'AWS::Cognito::UserPool' ]
-rule invitation_only_mfa when %pools !empty {
+rule restricted_signup_mfa when %pools !empty {
   %pools {
-    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly == true
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[0] == 'ControlledTestSignup'
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[1] == false
+    Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly.'Fn::If'[2] == true
+    Properties.LambdaConfig.'Fn::If'[0] == 'ControlledTestSignup'
+    Properties.LambdaConfig.'Fn::If'[1].PreSignUp.'Fn::GetAtt'[0] == 'TestSignupGate'
+    Properties.AutoVerifiedAttributes[*] == 'email'
     Properties.MfaConfiguration == 'ON'
     Properties.EnabledMfas[*] == 'SOFTWARE_TOKEN_MFA'
     Properties.Policies.PasswordPolicy.MinimumLength >= 14

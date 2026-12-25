@@ -27,6 +27,7 @@ jobs:
         run: npm run build
         env:
           VITE_DEPLOYMENT_ENVIRONMENT: test
+          VITE_TEST_SIGNUP_ENABLED: "true"
           VITE_COGNITO_USER_POOL_ID: us-west-2_example
           VITE_COGNITO_CLIENT_ID: exampleclientid
       - run: npm ci --prefix apps/admin

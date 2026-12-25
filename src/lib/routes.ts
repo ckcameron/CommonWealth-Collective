@@ -8,6 +8,7 @@ export const pagePaths = {
   membership: '/membership',
   calendar: '/calendar',
   account: '/account',
+  signup: '/signup',
   profile: '/profile',
   forum: '/forum',
   terms: '/terms-and-privacy',
@@ -31,7 +32,7 @@ export function pageForPath(pathname: string): Page | null {
 
 export const pageTitles: Record<Page, string> = {
   home: 'Home', about: 'About', people: 'People', volunteer: 'Volunteer',
-  membership: 'Membership', calendar: 'Calendar and events', account: 'Account',
+  membership: 'Membership', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
   profile: 'My profile', forum: 'Community forum', terms: 'Terms and privacy',
   confirmation: 'Volunteer confirmation',
 }

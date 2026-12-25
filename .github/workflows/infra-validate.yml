@@ -84,7 +84,7 @@ jobs:
       - name: Test private host bootstrap safety
         run: python -m unittest discover -s infra/aws/admin-host -p 'test_bootstrap.py' -v
       - name: Test fail-closed deployment gate
-        run: python -m unittest discover -s infra/aws/application-test -p 'test_release.py' -v
+        run: python -m unittest discover -s infra/aws/application-test -v
       - name: Validate isolated regional admin host
         run: |
           cfn-lint --regions us-west-2 --template infra/aws/admin-test/host.json

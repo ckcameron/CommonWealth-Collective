@@ -171,7 +171,13 @@
           "CaseSensitive": false
         },
         "AdminCreateUserConfig": {
-          "AllowAdminCreateUserOnly": true
+          "AllowAdminCreateUserOnly": {
+            "Fn::If": [
+              "ControlledTestSignup",
+              false,
+              true
+            ]
+          }
         },
         "AutoVerifiedAttributes": [
           "email"
@@ -198,11 +204,27 @@
             }
           ]
         },
-        "DeletionProtection": "ACTIVE"
+        "DeletionProtection": "ACTIVE",
+        "LambdaConfig": {
+          "Fn::If": [
+            "ControlledTestSignup",
+            {
+              "PreSignUp": {
+                "Fn::GetAtt": [
+                  "TestSignupGate",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Ref": "AWS::NoValue"
+            }
+          ]
+        }
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Separate synthetic test accounts; no self-enrollment",
+          "why": "Separate synthetic test accounts; self-enrollment only for configured controlled test aliases",
           "must": "TOTP mandatory; no production-user data; never bypass Credflare verification"
         }
       },
@@ -457,6 +479,104 @@
           "must": "No webhook; no untrusted pull requests; confined build role; Docker privileges only inside managed build worker"
         }
       }
+    },
+    "TestSignupGateLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "ControlledTestSignup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-test-signup-gate"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "TestSignupGateRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "ControlledTestSignup",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "FunctionLogsOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-test-signup-gate:log-stream:*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "TestSignupGate": {
+      "Type": "AWS::Lambda::Function",
+      "Condition": "ControlledTestSignup",
+      "DependsOn": "TestSignupGateLogs",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-test-signup-gate"
+        },
+        "Runtime": "python3.13",
+        "Handler": "index.handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "TestSignupGateRole",
+            "Arn"
+          ]
+        },
+        "Timeout": 5,
+        "MemorySize": 128,
+        "Environment": {
+          "Variables": {
+            "TEST_MAILBOX": {
+              "Ref": "TestSignupMailbox"
+            }
+          }
+        },
+        "Code": {
+          "ZipFile": "import os\nimport re\n\ndef handler(event, context):\n    # Preserve explicit administrator invitations, but never auto-confirm\n    # or mark an email verified. Cognito performs the actual verification.\n    source = event.get(\"triggerSource\")\n    if source == \"PreSignUp_AdminCreateUser\":\n        return event\n    mailbox = os.environ.get(\"TEST_MAILBOX\", \"\").lower()\n    attrs = event.get(\"request\", {}).get(\"userAttributes\", {})\n    email = attrs.get(\"email\", \"\").lower()\n    if source == \"PreSignUp_SignUp\" and re.fullmatch(r\"[a-z0-9.]+@gmail\\.com\", mailbox):\n        local, domain = mailbox.split(\"@\")\n        pattern = re.escape(local) + r\"\\+cwtest-[a-z0-9-]{1,32}@\" + re.escape(domain)\n        if re.fullmatch(pattern, email):\n            return event\n    # Never log the event, mailbox, passwords, addresses or verification data.\n    raise ValueError(\"Registration is restricted to approved synthetic test aliases.\")\n"
+        }
+      }
+    },
+    "TestSignupGatePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Condition": "ControlledTestSignup",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "TestSignupGate"
+        },
+        "Principal": "cognito-idp.amazonaws.com",
+        "SourceAccount": {
+          "Ref": "AWS::AccountId"
+        },
+        "SourceArn": {
+          "Fn::GetAtt": [
+            "Pool",
+            "Arn"
+          ]
+        }
+      }
     }
   },
   "Outputs": {
@@ -495,6 +615,29 @@
       "Value": {
         "Ref": "Build"
       }
+    }
+  },
+  "Parameters": {
+    "TestSignupMailbox": {
+      "Type": "String",
+      "NoEcho": true,
+      "Default": "",
+      "AllowedPattern": "^$|^[a-z0-9.]+@gmail\\.com$",
+      "Description": "Optional controlled Gmail mailbox. Only +cwtest-<identifier> aliases may self-register. Blank keeps invitations only."
+    }
+  },
+  "Conditions": {
+    "ControlledTestSignup": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "TestSignupMailbox"
+            },
+            ""
+          ]
+        }
+      ]
     }
   }
 }

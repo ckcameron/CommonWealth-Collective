@@ -75,3 +75,21 @@ test('terms link to the site and certification contacts and the separate abuse m
   }
   expect(errors).toEqual([])
 })
+
+test('test signup is bookmarkable and linked from public navigation and volunteer page', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/')
+  await page.getByRole('navigation').getByRole('link', { name: 'SIGN UP', exact: true }).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/signup')
+  await expect(page.getByRole('heading', { name: 'CREATE ACCOUNT.' })).toBeVisible()
+  await expect(page.getByLabel('DISPLAY NAME')).toBeVisible()
+  await expect(page.getByLabel('EMAIL', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('PASSWORD', { exact: true })).toBeVisible()
+  await expect(page.getByText(/approved test email alias/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'CREATE ACCOUNT.' })).toBeVisible()
+  await page.goto('http://127.0.0.1:4173/volunteers')
+  await page.getByRole('link', { name: 'SIGN UP AS A VOLUNTEER' }).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/signup')
+  expect(errors).toEqual([])
+})
