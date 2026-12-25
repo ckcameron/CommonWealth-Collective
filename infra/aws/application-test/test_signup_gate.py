@@ -14,6 +14,22 @@ class ControlledSignup(unittest.TestCase):
     def event(self, source, email):
         return {"triggerSource": source, "request": {"userAttributes": {"email": email}}, "response": {}}
 
+    def test_signup_modes_are_explicit_and_safe_by_default(self):
+        self.assertEqual(template["Parameters"]["OpenTestSignup"]["Default"], "false")
+        self.assertEqual(template["Parameters"]["TestSignupMailbox"]["Default"], "")
+        self.assertEqual(template["Conditions"]["OpenTestSignupEnabled"],
+                         {"Fn::Equals": [{"Ref": "OpenTestSignup"}, "true"]})
+        controlled = template["Conditions"]["ControlledTestSignup"]
+        self.assertIn({"Fn::Not": [{"Condition": "OpenTestSignupEnabled"}]}, controlled["Fn::And"])
+        pool = template["Resources"]["Pool"]["Properties"]
+        self.assertEqual(pool["AdminCreateUserConfig"]["AllowAdminCreateUserOnly"],
+                         {"Fn::If": ["OpenTestSignupEnabled", False, {"Fn::If": ["ControlledTestSignup", False, True]}]})
+        self.assertEqual(pool["LambdaConfig"]["Fn::If"][0], "ControlledTestSignup")
+        self.assertEqual(pool["LambdaConfig"]["Fn::If"][2], {"Ref": "AWS::NoValue"})
+        self.assertEqual(pool["AutoVerifiedAttributes"], ["email"])
+        self.assertEqual(pool["MfaConfiguration"], "ON")
+        self.assertEqual(pool["EnabledMfas"], ["SOFTWARE_TOKEN_MFA"])
+
     def test_aliases_are_accepted_but_not_auto_confirmed(self):
         with patch.dict(os.environ, {"TEST_MAILBOX": "tester@gmail.com"}):
             event = self.event("PreSignUp_SignUp", "tester+cwtest-01@gmail.com")

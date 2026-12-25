@@ -85,7 +85,7 @@ test('test signup is bookmarkable and linked from public navigation and voluntee
   await expect(page.getByLabel('DISPLAY NAME')).toBeVisible()
   await expect(page.getByLabel('EMAIL', { exact: true })).toBeVisible()
   await expect(page.getByLabel('PASSWORD', { exact: true })).toBeVisible()
-  await expect(page.getByText(/approved test email alias/)).toBeVisible()
+  await expect(page.getByText(/email address you can access/)).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'CREATE ACCOUNT.' })).toBeVisible()
   await page.goto('http://127.0.0.1:4173/volunteers')

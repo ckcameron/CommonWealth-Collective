@@ -173,9 +173,15 @@
         "AdminCreateUserConfig": {
           "AllowAdminCreateUserOnly": {
             "Fn::If": [
-              "ControlledTestSignup",
+              "OpenTestSignupEnabled",
               false,
-              true
+              {
+                "Fn::If": [
+                  "ControlledTestSignup",
+                  false,
+                  true
+                ]
+              }
             ]
           }
         },
@@ -224,7 +230,7 @@
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Separate synthetic test accounts; self-enrollment only for configured controlled test aliases",
+          "why": "Separate synthetic test accounts; optionally enable controlled or unrestricted test self-enrollment",
           "must": "TOTP mandatory; no production-user data; never bypass Credflare verification"
         }
       },
@@ -482,13 +488,14 @@
     },
     "TestSignupGateLogs": {
       "Type": "AWS::Logs::LogGroup",
-      "Condition": "ControlledTestSignup",
       "Properties": {
         "LogGroupName": {
           "Fn::Sub": "/aws/lambda/${AWS::StackName}-test-signup-gate"
         },
         "RetentionInDays": 14
-      }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
     },
     "TestSignupGateRole": {
       "Type": "AWS::IAM::Role",
@@ -623,20 +630,48 @@
       "NoEcho": true,
       "Default": "",
       "AllowedPattern": "^$|^[a-z0-9.]+@gmail\\.com$",
-      "Description": "Optional controlled Gmail mailbox. Only +cwtest-<identifier> aliases may self-register. Blank keeps invitations only."
+      "Description": "Optional controlled Gmail mailbox when OpenTestSignup is false. Blank keeps invitations only."
+    },
+    "OpenTestSignup": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "true",
+        "false"
+      ],
+      "Description": "Explicitly allow any email address to self-register in the isolated synthetic test user pool. Email verification and TOTP stay required."
     }
   },
   "Conditions": {
     "ControlledTestSignup": {
-      "Fn::Not": [
+      "Fn::And": [
         {
-          "Fn::Equals": [
+          "Fn::Not": [
             {
-              "Ref": "TestSignupMailbox"
-            },
-            ""
+              "Condition": "OpenTestSignupEnabled"
+            }
+          ]
+        },
+        {
+          "Fn::Not": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "TestSignupMailbox"
+                },
+                ""
+              ]
+            }
           ]
         }
+      ]
+    },
+    "OpenTestSignupEnabled": {
+      "Fn::Equals": [
+        {
+          "Ref": "OpenTestSignup"
+        },
+        "true"
       ]
     }
   }
