@@ -25,7 +25,7 @@ phases:
   build:
     commands:
       - set -euo pipefail
-      - docker build --pull -f Dockerfile.web --build-arg VITE_DEPLOYMENT_ENVIRONMENT=test --build-arg VITE_COGNITO_USER_POOL_ID="$COGNITO_POOL_ID" --build-arg VITE_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" -t "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG" .
+      - docker build --pull -f Dockerfile.web --build-arg VITE_DEPLOYMENT_ENVIRONMENT=test --build-arg VITE_TEST_SIGNUP_ENABLED="${TEST_SIGNUP_ENABLED:-false}" --build-arg VITE_COGNITO_USER_POOL_ID="$COGNITO_POOL_ID" --build-arg VITE_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" -t "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG" .
       - docker build --pull -t "$REGISTRY/$API_REPOSITORY:$RELEASE_TAG" apps/api
       - docker run --rm "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG" nginx -t
       - docker push "$REGISTRY/$PUBLIC_WEB_REPOSITORY:$RELEASE_TAG"

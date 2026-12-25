@@ -3,7 +3,7 @@
 The foundation provisions a private, encrypted and versioned source bucket;
 two immutable, KMS-encrypted, scan-on-push ECR repositories; an on-demand
 CodeBuild project with repository-specific push permissions; and a separate
-invitation-only Cognito pool with required software-token MFA. It does not
+Cognito pool with required software-token MFA (invitations only by default). It does not
 provision a public endpoint, modify the database security group, or grant the
 build role any database/runtime/deployment rights.
 
@@ -33,7 +33,7 @@ a matching canonical Aurora writer endpoint. Global topology remains the
 default. The runtime must supply its own least-privileged rds-db:connect role
 and the test database SG must allow only that runtime SG on 5432.
 
-No public signup, real volunteer data, founder signature, valid certification,
+No unrestricted public signup, real volunteer data, founder signature, valid certification,
 or production credentials are permitted in this test environment. The public
 API denies /api/admin, independently of nginx. Production deployment requires
 a separately secured private administrative host, full TLS, global Aurora,
@@ -90,7 +90,7 @@ on a reviewed update change set. Do not point the hostname at the
 distribution before the certificate is deployed. The conditional A and AAAA
 aliases track the distribution; CloudFront requires TLS 1.3 for this custom
 hostname. The default initial preview uses CloudFront's default certificate.
-The preview remains invitation-only, synthetic-data-only, and no-index.
+The preview remains restricted to synthetic test accounts and no-index.
 Keep the apex and `www` records reserved for production.
 
 After CloudFront reports the VPC origin deployed, use the exact
@@ -98,3 +98,17 @@ After CloudFront reports the VPC origin deployed, use the exact
 `CloudFrontOriginServiceGroup` parameter. This replaces the bootstrap
 regional CloudFront prefix-list ingress with the service-managed SG.
 Verify origin reachability after the change and roll back if necessary.
+
+## Controlled volunteer signup test
+
+Set the foundation's optional `TestSignupMailbox` parameter to an authorized
+Gmail mailbox (do not commit the address). The pre-signup trigger permits only
+that mailbox's `+cwtest-<identifier>` aliases, with a 1–32 character lowercase
+alphanumeric/hyphen identifier. Existing administrator invitations remain
+supported. The trigger never auto-confirms an account or verifies email.
+Cognito requires its normal email code, password policy and TOTP enrollment.
+A blank parameter disables self-registration and removes the test-only trigger.
+The public site must be built with `TEST_SIGNUP_ENABLED=true` in CodeBuild
+only when the controlled gate is deployed; this flag exposes the signup link
+but does not authorize registration. New subjects remain ordinary volunteers
+without membership/admin roles. Use fictional names and activities only.

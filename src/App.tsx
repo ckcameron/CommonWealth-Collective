@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode, type MouseEvent } from 'react'
 import type { Login } from './lib/auth'
 import type { Session } from './lib/api'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
-import { Account } from './Account'
+import { Account, signupAvailable } from './Account'
 import { VolunteerProfile, CommunityForum } from './VolunteerWorkspace'
 import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents, MemberMeetings } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
@@ -39,6 +39,7 @@ function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
     <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle navigation">{open ? <X /> : <Menu />}</button>
     <nav className={open ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
       {nav.map(item => <a key={item.id} href={pagePaths[item.id]} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'nav-link active' : 'nav-link'} onClick={event => follow(event, item.id, p => { go(p); setOpen(false) })}>{item.label}</a>)}
+      {signupAvailable && <a href={pagePaths.signup} className="nav-join" onClick={event => follow(event, 'signup', p => { go(p); setOpen(false) })}>SIGN UP <ArrowUpRight size={15} /></a>}
       <a href={pagePaths.account} className="nav-join" onClick={event => follow(event, 'account', p => { go(p); setOpen(false) })}>ACCOUNT / SIGN IN <ArrowUpRight size={15} /></a>
     </nav>
   </header>
@@ -112,12 +113,13 @@ function About() {
   </PageShell>
 }
 
-function Volunteer() {
+function Volunteer({go}: {go: (p: Page) => void}) {
   return <PageShell number="02" title={<>PUT YOUR<br /><em>GOOD TO WORK.</em></>} kicker="GET INVOLVED">
     <div className="prose-grid"><div><h2>THERE ARE A THOUSAND WAYS TO SHOW UP.</h2></div><div><p>Give an hour. Teach something you know. Help a neighbor. Tell a story. Lend a hand to an organization doing work you believe in. Contribution is bigger than a job title or a donation.</p><p>We are building a community activity system where participants can record what they did, when and where they did it, how much time they contributed, and whether they are comfortable sharing photos or other supporting media.</p></div></div>
     <div className="activity-list"><div className="activity-head"><span>WAYS TO CONTRIBUTE</span><span>EVERY SKILL COUNTS</span></div>{[['01','MUTUAL AID','Help a neighbor, share resources, or organize practical support.'],['02','TEACH & LEARN','Lead a workshop, tutor, host a discussion, or share a skill.'],['03','STORY & CULTURE','Record community histories, tell stories, make art, or organize a performance.'],['04','VOLUNTEER','Contribute time to a community organization or local project.'],['05','BUILD THE COLLECTIVE','Help organize, maintain, promote, and strengthen CommonWealth Collective.']].map(([n,t,d])=><div className="activity-row" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p><ArrowUpRight /></div>)}</div>
     <section className="recording"><div><Eyebrow>MAKE YOUR WORK VISIBLE</Eyebrow><h2>YOUR TIME<br />COUNTS.</h2><p>Our planned contribution log will let participants record activities, dates, duration, categories, descriptions, and locations. You will be able to choose whether media is private or shared. Monthly summaries will itemize recorded activity and include a participant attestation.</p><p>Work that directly builds the Collective will be separately identified for internal membership purposes and will also appear in the overall contribution total.</p></div><aside><Clock3 size={27}/><b>HONEST RECORDS.<br />CLEAR CATEGORIES.</b><p>Participants attest to the time they personally contributed. Organizational confirmation will be limited to activities the Collective can reasonably verify.</p><span>MEMBERSHIP THRESHOLDS AND THE MEMBER PORTAL ARE IN DEVELOPMENT.</span></aside></section>
     <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. Browse active community organizations and contact them directly for current opportunities.</p></div>
+    {signupAvailable && <div className="callout"><h2>READY TO VOLUNTEER?</h2><p>Create an account to start logging your contributions.</p><a href={pagePaths.signup} className="text-link" onClick={event => follow(event, 'signup', go)}>SIGN UP AS A VOLUNTEER <ArrowUpRight size={17}/></a></div>}
     <OrganizationDirectory />
     <p className="disclaimer">Activity records describe contributions reported by participants and, where applicable, confirmed by the organization. They are not a guarantee that any government agency, benefits program, employer, or third party will accept an activity or hour for a particular purpose.</p>
   </PageShell>
@@ -208,5 +210,5 @@ export default function App() {
     setPage(p)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }
-  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === null ? <PageShell number="—" title={<>PAGE NOT FOUND<span>.</span></>} kicker="NOT FOUND"><section className="section-pad"><p>This page does not exist.</p><a href={pagePaths.home} onClick={event => follow(event, 'home', go)}>Return home</a></section></PageShell> : page === 'home' ? <Home go={go} session={session}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer/> : page === 'membership' ? <Membership go={go} session={session}/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account login={login} onChange={setLogin}/></PageShell>}<Footer go={go}/></>
+  return <>{import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test' && <div role="status" className="test-environment-notice">TEST ENVIRONMENT — Do not enter real volunteer information. Certifications are not valid.</div>}<Header page={page} go={go} />{page === null ? <PageShell number="—" title={<>PAGE NOT FOUND<span>.</span></>} kicker="NOT FOUND"><section className="section-pad"><p>This page does not exist.</p><a href={pagePaths.home} onClick={event => follow(event, 'home', go)}>Return home</a></section></PageShell> : page === 'home' ? <Home go={go} session={session}/> : page === 'about' ? <About/> : page === 'people' ? <People/> : page === 'terms' ? <TermsPrivacy/> : page === 'confirmation' ? <VolunteerConfirmation/> : page === 'volunteer' ? <Volunteer go={go}/> : page === 'membership' ? <Membership go={go} session={session}/> : page === 'calendar' ? <Calendar/> : page === 'profile' ? <VolunteerProfile key={session?.sub} session={session}/> : page === 'forum' ? <CommunityForum key={session?.sub} session={session}/> : <PageShell number="05" title={<>YOUR<br /><em>ACCOUNT.</em></>} kicker="MEMBER ACCESS"><Account key={page} login={login} onChange={setLogin} startSignup={page === 'signup'}/></PageShell>}<Footer go={go}/></>
 }
