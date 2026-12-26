@@ -56,7 +56,7 @@ test('volunteer samples, reviewed test previews and owner-only issued proof down
   await call('alice','/api/certifications/2025-13',400)
   const agreement=await call('alice','/api/agreements',200)
   assert.equal(agreement.accepted,false)
-  await call('alice','/api/agreements',200,{version:agreement.version,accepted:true,eligibilityAttested:true})
+  await call('alice','/api/agreements',200,{version:agreement.version,accepted:true,eligibilityAttested:true,riskAcknowledged:true})
   const {activity}=await call('alice','/api/activities',201,{category:'education',title:'Class',description:'Fictional lesson',certificate_beneficiary:'Community learners',certificate_description:'Taught basic writing <exercise>',location_label:'Private 123 Hidden Avenue',
     started_at:'2025-04-10T15:00:00Z',ended_at:'2025-04-10T17:00:00Z'})
   await call('alice','/api/activities/'+activity.id+'/attest',200,{declaration:participantDeclaration})

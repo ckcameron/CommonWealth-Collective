@@ -9,7 +9,7 @@ declare module 'fastify' {
   }
 }
 
-export const agreementVersion = '2026-12-25-v3'
+export const agreementVersion = '2026-12-25-v4'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations','/api/public/finance','/api/public/meeting-archive','/api/public/meeting-archive/:id','/api/public/meeting-archive/:id/recording'])
 
@@ -53,8 +53,8 @@ export function registerCommunity(
     })
   })
   app.post('/api/agreements',async(request,reply)=>{
-    const u=request.user!, b=request.body as {version?:unknown;accepted?:unknown;eligibilityAttested?:unknown}|undefined
-    if (b?.version!==agreementVersion || b?.accepted!==true || b?.eligibilityAttested!==true) return reply.code(400).send({error:'Explicit acceptance of the current agreement and affirmation of volunteer age and residency eligibility are required.'})
+    const u=request.user!, b=request.body as {version?:unknown;accepted?:unknown;eligibilityAttested?:unknown;riskAcknowledged?:unknown}|undefined
+    if (b?.version!==agreementVersion || b?.accepted!==true || b?.eligibilityAttested!==true || b?.riskAcknowledged!==true) return reply.code(400).send({error:'Explicit acceptance, affirmation of age and residency eligibility, and acknowledgment of the volunteer safety and task-boundary rules are required.'})
     return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
       await c.query('INSERT INTO public.user_agreements(user_id,agreement_version) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,agreementVersion])
       return {version:agreementVersion,accepted:true}

@@ -98,8 +98,8 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
 
 export function AgreementCheckbox({disabled=false}:{disabled?:boolean}) {
   return <div className="agreement-checkbox">
-    <p>Review the <a href="/terms-and-privacy#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>, <a href="/terms-and-privacy#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, and <a href="/terms-and-privacy#agreement" target="_blank" rel="noopener noreferrer">Site Login / User Agreement</a>.</p>
-    <label><input name="agree" value="yes" type="checkbox" required disabled={disabled}/> I have read and agree to these policies, including the use of my self-reported name. I affirm that I am at least 18 years of age and reside in the greater Los Angeles area or elsewhere in Southern California.</label>
+    <p>Review the <a href="/terms-and-privacy#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>, <a href="/terms-and-privacy#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, and <a href="/terms-and-privacy#agreement" target="_blank" rel="noopener noreferrer">Site Login / User Agreement</a>, and <a href="/policies-and-forms" target="_blank" rel="noopener noreferrer">Safety policies and forms</a>.</p>
+    <label><input name="agree" value="yes" type="checkbox" required disabled={disabled}/> I have read and agree to these policies, including the use of my self-reported name, and acknowledge the volunteer safety and task boundaries. I understand that driving, partner placements and events require separate authorization, and that media consent is optional and separate. I affirm that I am at least 18 years of age and reside in the greater Los Angeles area or elsewhere in Southern California.</label>
   </div>
 }
 

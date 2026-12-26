@@ -8,6 +8,9 @@
 !src/**
 !docs/
 !docs/proposed-founding-bylaws.md
+!docs/insurance-risk-management-policy.md
+!docs/risk-forms/
+!docs/risk-forms/*.md
 !infra/
 !infra/nginx/
 !infra/nginx/container.conf

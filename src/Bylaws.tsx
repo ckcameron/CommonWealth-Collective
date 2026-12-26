@@ -18,6 +18,6 @@ export function Bylaws() {
         </>:text}</p>)}</div>
       </section>
     })}
-    <p><a href="/membership">Membership</a> · <a href="/about">About the Collective</a> · <a href="/terms-and-privacy">Terms and privacy</a></p>
+    <p><a href="/membership">Membership</a> · <a href="/about">About the Collective</a> · <a href="/terms-and-privacy">Terms and privacy</a> · <a href="/policies-and-forms">Safety policies and forms</a></p>
   </main>
 }
