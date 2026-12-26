@@ -11,7 +11,7 @@ declare module 'fastify' {
 
 export const agreementVersion = '2026-12-25-v1'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations'])
+const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations','/api/public/meeting-archive','/api/public/meeting-archive/:id','/api/public/meeting-archive/:id/recording'])
 
 export function registerCommunity(
   app: FastifyInstance,

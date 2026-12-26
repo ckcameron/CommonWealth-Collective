@@ -39,6 +39,10 @@ Published filing-fee references checked December 2026: [California nonprofit art
 - Punk/zine-inspired visual system.
 - Local development with Node 22.18+ or 24: `npm ci && npm run dev`. Run `npm test` and `npm run build` before review.
 
+## Public meeting archive
+
+The [meeting archive](https://commonwealthcollective.website/meeting-archive) supports public agendas, reviewed transcripts and minutes, and checked recording links from separately prepared, consent-cleared manager-published records. The existing private meeting notes remain private. Local recording uploads to private versioned S3 storage and short-lived download links are implemented and require the dedicated recording bucket and scoped IAM configuration; pre-uploaded links are an optional alternative. See [meeting archive workflow and deployment requirements](docs/public-meeting-archive.md).
+
 ## Backend direction
 **Amazon Aurora PostgreSQL Global Database is the approved system of record.** Terraform under infra/aws/aurora-global provisions a proposed primary in us-west-2, regional secondaries in us-east-1 and us-east-2, cross-AZ Aurora instances, encryption, and Cognito authenticator MFA. The database-native schema and initial authorization policies are under database/aurora/.
 

@@ -1,4 +1,5 @@
 import { operationsMarkup, bindOperations } from './operations'
+import { meetingArchiveMarkup, bindMeetingArchive } from './meetingArchive'
 import { AuthenticationDetails, CognitoUser, CognitoUserPool } from 'amazon-cognito-identity-js'
 import { escapeHtml, formatHours, isAdminWriter } from './security'
 import './style.css'
@@ -70,8 +71,10 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   <section class="panel"><div class="panel-head"><div><p class="eyebrow">SITE WORK QUEUE</p><h2>BUGS &amp; TODOS</h2></div><button id="refresh" class="quiet">REFRESH</button></div>${writable?`<form id="new-ticket" class="ticket-form"><label>TYPE<select name="category"><option value="bug">BUG</option><option value="task">TODO / TASK</option><option value="security">SECURITY</option><option value="accessibility">ACCESSIBILITY</option><option value="content">CONTENT</option></select></label><label>PRIORITY<select name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></label><label>TITLE<input name="title" maxlength="160" minlength="5" required></label><label>DESCRIPTION<textarea name="description" maxlength="5000" minlength="10" required></textarea></label><button class="primary">CREATE TICKET ↗</button></form>`:''}<div class="ticket-list">${tickets.map((t:any)=>`<article class="ticket"><div><b>${escapeHtml(t.ticket_key)} · ${escapeHtml(t.title)}</b><p>${escapeHtml(t.category)} / ${escapeHtml(t.priority)} / ${escapeHtml(t.status)}</p><small>${escapeHtml(t.description)}</small></div>${writable?`<label class="status">STATUS<select data-ticket="${escapeHtml(t.id)}"><option ${t.status==='open'?'selected':''}>open</option><option ${t.status==='triaged'?'selected':''}>triaged</option><option ${t.status==='in_progress'?'selected':''}>in_progress</option><option ${t.status==='blocked'?'selected':''}>blocked</option><option ${t.status==='resolved'?'selected':''}>resolved</option><option ${t.status==='closed'?'selected':''}>closed</option></select></label>`:''}</article>`).join('')||'<p class="muted">No tickets have been filed.</p>'}</div><p class="tiny">${writable?'Managers and administrators can triage tickets.':'Director access is read-only.'}</p></section>
   ${writable ? '<section class="panel"><h2>Monthly service certificate</h2><form id="certificate"><label>Volunteer record ID<input name="id" required pattern="[a-fA-F0-9\\-]{36}"></label><label>Reporting month<input name="month" type="month" required></label><label>Self-reported volunteer profile name<input name="name" maxlength="120" required></label><button type="submit">Review and issue</button><button type="button" id="reprint">Download existing</button><p role="status"></p></form></section>' : ''}
   ${operationsMarkup(writable)}
+  ${meetingArchiveMarkup(writable)}
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a></section>`)
   bindOperations(root,api,writable)
+  bindMeetingArchive(root,api,writable)
   const form=root.querySelector<HTMLFormElement>('#certificate')
   if(form){
     const status=form.querySelector('p')!

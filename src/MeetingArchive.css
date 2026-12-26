@@ -1,0 +1,15 @@
+.public-meeting-archive{background:var(--paper);color:var(--ink);padding-left:10vw;padding-right:10vw}
+.public-meeting-archive h2{font:800 clamp(40px,6vw,80px)/.92 'Barlow Condensed',sans-serif;margin:0 0 24px}
+.public-meeting-archive>p{max-width:80ch;line-height:1.7}
+.archive-entry{padding:24px 0;border-top:1px solid #aaa59b;max-width:100%}
+.archive-entry header{display:flex;justify-content:space-between;gap:20px;font:700 11px 'DM Mono',monospace;color:#514c42}
+.archive-entry header strong{color:#8e2018}
+.archive-entry h3{font:800 32px 'Barlow Condensed',sans-serif;margin:12px 0}
+.archive-entry h4{font:700 12px 'DM Mono',monospace}
+.archive-entry p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-width:90ch}
+.archive-toggle,.public-meeting-archive nav button{border:1px solid var(--ink);background:var(--yellow);color:var(--ink);padding:12px 16px;font:700 11px 'DM Mono',monospace}
+.archive-detail{margin-top:16px;padding:20px;background:#fffdf7;border:1px solid #bcb6aa}
+.archive-detail a{color:#24201b;text-decoration:underline}
+.public-meeting-archive nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.public-meeting-archive button:focus-visible,.archive-detail a:focus-visible{outline-color:var(--ink)}
+.public-meeting-archive nav button:disabled{opacity:.5}

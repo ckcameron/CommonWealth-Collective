@@ -19,6 +19,10 @@ Apply all numbered scripts in filename order to a new Aurora PostgreSQL database
 13. `010_volunteer_certificate_reads.sql` grants row-level access for owners to download only issued, non-revoked proofs.
 14. `011_user_agreements.sql` records immutable agreement acceptance per authenticated volunteer subject.
 
+15. `012_public_meeting_archive.sql` adds an explicitly published public archive with manager-only writes and separate test/production records.
+16. `013_activity_certificate_beneficiary.sql` adds optional participant-reported, public-safe beneficiary and summary labels for new certificate ledgers.
+17. `014_meeting_recording_uploads.sql` adds version-pinned private media associations and role-limited access without storing signed URLs. See [public meeting archive](../../docs/public-meeting-archive.md).
+
 ## Request identity
 
 The public events and announcements endpoints use the API login with no subject or role context. RLS limits these reads to published or completed public events and published announcements within their publication window.

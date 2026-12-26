@@ -129,3 +129,41 @@ test('fundraising roadmap opens by link and direct URL, shows all stages and ple
   await expect(page.locator('.fundraising-summary strong')).toHaveText('$5,000')
   expect(errors).toEqual([])
 })
+
+test('public meeting archive exposes only explicitly supplied fictional public records', async ({ page }) => {
+  const errors=await isolate(page)
+  const id='00000000-0000-0000-0000-000000000001'
+  const row={id,meeting_date:'2025-01-01',title:'Fictional meeting',agenda:'Fictional public agenda',has_recording:false,is_test:true}
+  await page.route('**/api/public/meeting-archive?page=1',route=>route.fulfill({json:{meetings:[row],hasMore:false}}))
+  await page.route('**/api/public/meeting-archive/'+id,route=>route.fulfill({json:{meeting:{...row,minutes:'Reviewed fictional minutes',transcript:'Reviewed fictional transcript',recording_url:null}}}))
+  await page.goto('http://127.0.0.1:4173/')
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'MEETING ARCHIVE',exact:true}).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/meeting-archive')
+  await expect(page.getByRole('heading',{name:'Fictional meeting'})).toBeVisible()
+  await expect(page.getByText('FICTIONAL TEST RECORD',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'READ MINUTES / TRANSCRIPT / RECORDING'}).click()
+  await expect(page.getByText('Reviewed fictional minutes',{exact:true})).toBeVisible()
+  await expect(page.getByText('Reviewed fictional transcript',{exact:true})).toBeVisible()
+  await expect(page.getByText('No publicly available recording has been linked.')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('published managed recording requests a short-lived link only on user action', async ({ page }) => {
+  const errors=await isolate(page)
+  const id='00000000-0000-0000-0000-000000000002'
+  const row={id,meeting_date:'2025-01-01',title:'Fictional recorded meeting',agenda:'Fictional agenda',has_recording:true,is_test:true}
+  let requests=0
+  await page.route('**/api/public/meeting-archive?page=1',route=>route.fulfill({json:{meetings:[row],hasMore:false}}))
+  await page.route('**/api/public/meeting-archive/'+id,route=>route.fulfill({json:{meeting:{...row,minutes:'Reviewed notes',transcript:'Reviewed transcript',recording_url:null,managed_recording_available:true}}}))
+  const mockUrl='https://fictional-recordings.s3.us-west-2.amazonaws.com/fixture?versionId=example'
+  await page.route('**/api/public/meeting-archive/'+id+'/recording',route=>{requests++;return route.fulfill({json:{url:mockUrl,expiresIn:60}})})
+  await page.goto('http://127.0.0.1:4173/meeting-archive')
+  await page.getByRole('button',{name:'READ MINUTES / TRANSCRIPT / RECORDING'}).click()
+  const action=page.getByRole('button',{name:'GET RECORDING DOWNLOAD LINK'})
+  await expect(action).toBeVisible()
+  expect(requests).toBe(0)
+  await action.click()
+  await expect(page.getByRole('link',{name:'Download recording (short-lived link)'})).toHaveAttribute('href',mockUrl)
+  expect(requests).toBe(1)
+  expect(errors).toEqual([])
+})

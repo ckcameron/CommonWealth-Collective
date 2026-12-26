@@ -14,6 +14,7 @@ export const pagePaths = {
   terms: '/terms-and-privacy',
   confirmation: '/volunteer-confirmation',
   fundraising: '/fundraising',
+  meetingArchive: '/meeting-archive',
 } as const
 export type Page = keyof typeof pagePaths
 
@@ -36,5 +37,5 @@ export const pageTitles: Record<Page, string> = {
   home: 'Home', about: 'About', people: 'People', volunteer: 'Volunteer',
   membership: 'Membership', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
   profile: 'My profile', forum: 'Community forum', terms: 'Terms and privacy',
-  confirmation: 'Volunteer confirmation', fundraising: 'Fundraising',
+  confirmation: 'Volunteer confirmation', fundraising: 'Fundraising', meetingArchive: 'Meeting archive',
 }

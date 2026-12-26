@@ -14,3 +14,5 @@
 .operations-section dd{margin:0 0 12px;color:#ccc}
 .review-record{border-top:1px solid var(--line);padding:12px 0}
 @media(max-width:620px){.operations-form{grid-template-columns:1fr}}
+
+#meeting-archive-panel [hidden]{display:none!important}

@@ -1,6 +1,8 @@
 import {openContact} from './privacy.js'
 import {monthlyCertificateLedger,sampleCertificateEvents} from './certificate-ledger.js'
 import { signProof } from './proof.js'
+import { archiveMode, archiveDraft, recordingUrl } from './meeting-archive.js'
+import { createMeetingRecordingStorage, newRecordingKey, uploadDetails, type MeetingRecordingStorage, type RecordingTarget } from './meeting-recordings.js'
 import { signatureImage, certificatePreviewDocument } from './certificate.js'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
@@ -10,7 +12,7 @@ import { registerCommunity } from './community.js'
 import type { Pool } from 'pg'
 import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner } from './security.js'
 
-export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof) {
+export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof, recordingStorage:MeetingRecordingStorage|null=createMeetingRecordingStorage(env)) {
 const app = Fastify({
   logger: {
     level: env.LOG_LEVEL ?? 'info',
@@ -443,6 +445,198 @@ app.post('/api/admin/announcements',async(request,reply)=>{
   return reply.code(201).send({announcement:r.rows[0]})
  })
 })
+
+// Only separately prepared and published records are publicly visible.
+const archiveId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const archiveFields='id,meeting_date,title,agenda,minutes,transcript,recording_url,is_test,state,published_at,updated_at'
+app.get('/api/public/meeting-archive',async(request,reply)=>{
+ const mode=archiveMode(env)
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ const q=request.query as {page?:string}
+ const page=Number(q.page??'1')
+ if(!Number.isSafeInteger(page)||page<1||page>10000)return reply.code(400).send({error:'invalid page'})
+ const result=await pool.query(`SELECT id,meeting_date,title,agenda,(recording_url IS NOT NULL OR EXISTS(SELECT 1 FROM public.meeting_archive_recordings r WHERE r.archive_id=a.id AND r.version_id IS NOT NULL)) AS has_recording,is_test
+ FROM public.meeting_archive a WHERE state='published' AND is_test=$1 ORDER BY meeting_date DESC,id DESC LIMIT 21 OFFSET $2`,[mode,(page-1)*20])
+ return {meetings:result.rows.slice(0,20),hasMore:result.rows.length>20}
+})
+app.get('/api/public/meeting-archive/:id',async(request,reply)=>{
+ const mode=archiveMode(env),{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ const result=await pool.query(`SELECT id,meeting_date,title,agenda,minutes,transcript,recording_url,is_test,published_at
+ FROM public.meeting_archive WHERE id=$1 AND state='published' AND is_test=$2`,[id,mode])
+ const row=result.rows[0]
+ if(!row)return reply.code(404).send({error:'not found'})
+ const uploaded=await pool.query('SELECT 1 FROM public.meeting_archive_recordings WHERE archive_id=$1 AND version_id IS NOT NULL',[id])
+ return {meeting:{...row,managed_recording_available:!!recordingStorage&&uploaded.rows.length>0,recording_url:recordingUrl(row.recording_url,env.MEETING_ARCHIVE_RECORDING_BASE_URL)}}
+})
+
+// Managed media grants target one generated object key and expire. No URL or
+// credential is stored in SQL, and public retrieval pins the reviewed version.
+app.post('/api/admin/meeting-archive/:id/recording/upload',async(request,reply)=>{
+ const {id}=request.params as {id:string},mode=archiveMode(env),u=request.user!
+ if(mode===null||!recordingStorage)return reply.code(503).send({error:'Managed recording uploads are not configured.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ const upload=uploadDetails(request.body,mode)
+ if(!upload)return reply.code(400).send({error:'Select an approved audio/video file (maximum 500 MiB); test files must be fictional.'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const archive=await db.query('SELECT state,recording_url FROM public.meeting_archive WHERE id=$1 AND is_test=$2 FOR UPDATE',[id,mode])
+  if(archive.rows[0]?.state!=='draft'||archive.rows[0].recording_url)
+   return reply.code(409).send({error:'Save a draft with no external recording link first.'})
+  const target:RecordingTarget={...upload,storage_key:newRecordingKey(mode),version_id:null}
+  let signed
+  try{signed=await recordingStorage.upload(target)}catch{return reply.code(503).send({error:'Recording upload authorization unavailable.'})}
+  await db.query(`INSERT INTO public.meeting_archive_recordings(archive_id,storage_key,content_type,size_bytes)
+   VALUES($1,$2,$3,$4) ON CONFLICT(archive_id) DO UPDATE SET storage_key=excluded.storage_key,content_type=excluded.content_type,
+   size_bytes=excluded.size_bytes,version_id=NULL,verified_at=NULL,upload_requested_at=now()`,
+   [id,target.storage_key,target.content_type,target.size_bytes])
+  return signed
+ })
+})
+app.post('/api/admin/meeting-archive/:id/recording/complete',async(request,reply)=>{
+ const {id}=request.params as {id:string},mode=archiveMode(env),u=request.user!
+ if(mode===null||!recordingStorage)return reply.code(503).send({error:'Managed recording uploads are not configured.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const archive=await db.query('SELECT state FROM public.meeting_archive WHERE id=$1 AND is_test=$2 FOR UPDATE',[id,mode])
+  if(archive.rows[0]?.state!=='draft')return reply.code(409).send({error:'No editable draft found.'})
+  const result=await db.query<RecordingTarget>('SELECT storage_key,content_type,size_bytes,version_id FROM public.meeting_archive_recordings WHERE archive_id=$1',[id])
+  const target=result.rows[0]
+  if(!target)return reply.code(409).send({error:'No recording upload authorized.'})
+  let version
+  try{version=await recordingStorage.verify(target)}catch{return reply.code(409).send({error:'Upload not yet available or its metadata/encryption/version does not match.'})}
+  if(!version||version==='null'||version.length>1024||(target.version_id&&version!==target.version_id))
+   return reply.code(409).send({error:'A matching immutable object version is required.'})
+  await db.query('UPDATE public.meeting_archive_recordings SET version_id=$2,verified_at=now() WHERE archive_id=$1',[id,version])
+  return {verified:true}
+ })
+})
+app.post('/api/admin/meeting-archive/:id/recording/discard',async(request,reply)=>{
+ const {id}=request.params as {id:string},mode=archiveMode(env),u=request.user!
+ if(mode===null)return reply.code(503).send({error:'Meeting archive unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query('SELECT state FROM public.meeting_archive WHERE id=$1 AND is_test=$2 FOR UPDATE',[id,mode])
+  if(r.rows[0]?.state!=='draft')return reply.code(409).send({error:'Save an editable draft first.'})
+  await db.query('DELETE FROM public.meeting_archive_recordings WHERE archive_id=$1',[id])
+  return {discarded:true}
+ })
+})
+app.get('/api/admin/meeting-archive/:id/recording',async(request,reply)=>{
+ const {id}=request.params as {id:string},mode=archiveMode(env),u=request.user!
+ if(mode===null||!recordingStorage)return reply.code(503).send({error:'Managed recording downloads are not configured.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canReadAdminPortal(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query<RecordingTarget>(`SELECT r.storage_key,r.content_type,r.size_bytes,r.version_id FROM public.meeting_archive_recordings r
+  JOIN public.meeting_archive a ON a.id=r.archive_id WHERE a.id=$1 AND a.is_test=$2 AND r.version_id IS NOT NULL`,[id,mode])
+  if(!r.rows[0])return reply.code(404).send({error:'No verified recording found.'})
+  try{return await recordingStorage.download(r.rows[0])}catch{return reply.code(503).send({error:'Recording link unavailable.'})}
+ })
+})
+app.get('/api/public/meeting-archive/:id/recording',async(request,reply)=>{
+ const {id}=request.params as {id:string},mode=archiveMode(env)
+ if(mode===null||!recordingStorage)return reply.code(404).send({error:'not found'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ const r=await pool.query<RecordingTarget>(`SELECT r.storage_key,r.content_type,r.size_bytes,r.version_id FROM public.meeting_archive_recordings r
+  JOIN public.meeting_archive a ON a.id=r.archive_id WHERE a.id=$1 AND a.is_test=$2 AND a.state='published' AND r.version_id IS NOT NULL`,[id,mode])
+ if(!r.rows[0])return reply.code(404).send({error:'not found'})
+ try{return await recordingStorage.download(r.rows[0])}catch{return reply.code(503).send({error:'Recording link unavailable.'})}
+})
+
+app.get('/api/admin/meeting-archive',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env)
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canReadAdminPortal(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`SELECT id,meeting_date,title,state,is_test,updated_at FROM public.meeting_archive WHERE is_test=$1 ORDER BY meeting_date DESC,id DESC LIMIT 200`,[mode])
+  return {meetings:r.rows,recordingBase:env.MEETING_ARCHIVE_RECORDING_BASE_URL??null,uploadsEnabled:!!recordingStorage}
+ })
+})
+app.get('/api/admin/meeting-archive/:id',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env),{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canReadAdminPortal(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`SELECT ${archiveFields} FROM public.meeting_archive WHERE id=$1 AND is_test=$2`,[id,mode])
+  if(!r.rows[0])return reply.code(404).send({error:'not found'})
+  const media=await db.query('SELECT content_type,size_bytes,verified_at FROM public.meeting_archive_recordings WHERE archive_id=$1',[id])
+  return {meeting:{...r.rows[0],managed_recording:media.rows[0]??null}}
+ })
+})
+app.post('/api/admin/meeting-archive',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env)
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=archiveDraft(request.body,mode,env.MEETING_ARCHIVE_RECORDING_BASE_URL)
+  if(!b)return reply.code(400).send({error:'Invalid archive draft or recording URL. Test records must be fictional.'})
+  const r=await db.query(`INSERT INTO public.meeting_archive(meeting_date,title,agenda,minutes,transcript,recording_url,is_test,created_by)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,state`,[b.meeting_date,b.title,b.agenda,b.minutes,b.transcript,b.recording_url,mode,actor])
+  return reply.code(201).send({meeting:r.rows[0]})
+ })
+})
+app.patch('/api/admin/meeting-archive/:id',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env),{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=archiveDraft(request.body,mode,env.MEETING_ARCHIVE_RECORDING_BASE_URL)
+  if(!b)return reply.code(400).send({error:'Invalid archive draft or recording URL. Test records must be fictional.'})
+  const locked=await db.query('SELECT state FROM public.meeting_archive WHERE id=$1 AND is_test=$2 FOR UPDATE',[id,mode])
+  if(!locked.rows[0]||locked.rows[0].state==='published')return reply.code(409).send({error:'Archive not found or already published; retract before editing.'})
+  if(b.recording_url){
+   const upload=await db.query('SELECT 1 FROM public.meeting_archive_recordings WHERE archive_id=$1',[id])
+   if(upload.rows.length)return reply.code(409).send({error:'Discard the managed recording before setting an external link.'})
+  }
+  const r=await db.query(`UPDATE public.meeting_archive SET meeting_date=$2,title=$3,agenda=$4,minutes=$5,transcript=$6,recording_url=$7,
+   state='draft',updated_at=now(),published_at=NULL,published_by=NULL,retracted_at=NULL WHERE id=$1 AND is_test=$8 AND state<>'published' RETURNING id,state`,
+   [id,b.meeting_date,b.title,b.agenda,b.minutes,b.transcript,b.recording_url,mode])
+  return r.rows[0]?{meeting:r.rows[0]}:reply.code(409).send({error:'Archive not found or already published; retract before editing.'})
+ })
+})
+app.post('/api/admin/meeting-archive/:id/publish',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env),{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=request.body as {reviewed?:unknown;consentCleared?:unknown;synthetic?:unknown;recordingChecked?:unknown}|undefined
+  if(b?.reviewed!==true||b?.consentCleared!==true||(mode&&b?.synthetic!==true))
+   return reply.code(400).send({error:'Explicit review, publication consent and (in test) fictional content are required.'})
+  const r=await db.query('SELECT state,agenda,minutes,transcript,recording_url FROM public.meeting_archive WHERE id=$1 AND is_test=$2 FOR UPDATE',[id,mode])
+  const row=r.rows[0]
+  if(!row||row.state!=='draft'||!row.agenda.trim()||!row.minutes.trim()||!row.transcript.trim()||
+   (row.recording_url&&(!recordingUrl(row.recording_url,env.MEETING_ARCHIVE_RECORDING_BASE_URL)||b.recordingChecked!==true)))
+   return reply.code(409).send({error:'Draft must include reviewed minutes and transcript; any recording must be an approved, checked media link.'})
+  const files=await db.query<RecordingTarget>('SELECT storage_key,content_type,size_bytes,version_id FROM public.meeting_archive_recordings WHERE archive_id=$1',[id])
+  if(files.rows[0]){
+   const file=files.rows[0]
+   if(row.recording_url||!recordingStorage||!file.version_id||b.recordingChecked!==true)
+    return reply.code(409).send({error:'Managed recording must be verified and reviewed before publication.'})
+   try{if(await recordingStorage.verify(file)!==file.version_id)throw Error('Version changed')}
+   catch{return reply.code(409).send({error:'Managed recording is not verified or available.'})}
+  }
+  const updated=await db.query("UPDATE public.meeting_archive SET state='published',published_at=now(),published_by=$2,updated_at=now() WHERE id=$1 RETURNING id,state",[id,actor])
+  return {meeting:updated.rows[0]}
+ })
+})
+app.post('/api/admin/meeting-archive/:id/retract',async(request,reply)=>{
+ const u=request.user!,mode=archiveMode(env),{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Meeting archive is unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query("UPDATE public.meeting_archive SET state='retracted',retracted_at=now(),updated_at=now() WHERE id=$1 AND is_test=$2 AND state='published' RETURNING id,state",[id,mode])
+  return r.rows[0]?{meeting:r.rows[0]}:reply.code(409).send({error:'No published record found.'})
+ })
+})
+
 app.post('/api/admin/meeting-notes',async(request,reply)=>{
  const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
  const b=request.body as {event_id?:string|null;title?:string;notes_markdown?:string;visibility?:string;published?:boolean}
