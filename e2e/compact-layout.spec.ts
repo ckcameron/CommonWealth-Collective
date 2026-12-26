@@ -28,8 +28,10 @@ for (const viewport of [{width:320,height:640},{width:390,height:844},{width:128
       await page.goto('http://127.0.0.1:4173'+path)
       await expect(page.locator('h1').first()).toBeVisible()
       await page.waitForLoadState('networkidle')
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth),path).toBeLessThanOrEqual(viewport.width+1)
-      expect(await page.evaluate(()=>document.documentElement.scrollHeight),path+' initial reading budget').toBeLessThanOrEqual(viewport.height*2+4)
+      // Collect every route's dimensional failures in one CI run. Soft assertions
+      // still fail the test and preserve the same strict viewport budget.
+      expect.soft(await page.evaluate(()=>document.documentElement.scrollWidth),path).toBeLessThanOrEqual(viewport.width+1)
+      expect.soft(await page.evaluate(()=>document.documentElement.scrollHeight),path+' initial reading budget').toBeLessThanOrEqual(viewport.height*2+4)
     }
     await page.goto('http://127.0.0.1:4173/terms-and-privacy#agreement')
     await expect(page.locator('#agreement')).toHaveAttribute('open','')

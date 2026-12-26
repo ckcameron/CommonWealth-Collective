@@ -94,6 +94,6 @@ export function RiskPolicies(){
       <h2>{active.title}</h2>
       <details className="risk-reader compact-disclosure" id="risk-policy-reader" open={active.id!=='risk-management'}><summary>Read full document</summary><DocumentBody markdown={active.markdown}/></details>
     </article>
-    <p className="risk-contact">Questions about approved activities or completed forms? Contact <a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a>. Do not email sensitive identity documents.</p>
+    <CompactDisclosure title="Questions and private submissions"><p className="risk-contact">Questions about approved activities or completed forms? Contact <a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a>. Do not email sensitive identity documents.</p></CompactDisclosure>
   </section>
 }

@@ -65,3 +65,13 @@
  .risk-document{padding:0}
  .risk-document h2{font-size:22pt}
 }
+
+/* At very narrow widths, keep document actions side by side. Long labels
+   wrap inside equal-width targets; keep the minimum touch target intact. */
+@media screen and (max-width:390px){
+ .risk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+ .risk-actions button{width:100%;min-height:44px;padding:.35rem .45rem}
+ .risk-intro h2{margin:.3rem 0}
+ .risk-brand{padding-bottom:.35rem}
+ .risk-contact{font-size:.85rem;line-height:1.4}
+}
