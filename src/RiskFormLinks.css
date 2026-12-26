@@ -1,0 +1,10 @@
+.risk-form-links{margin-top:1.25rem}
+.risk-form-links h3{font:800 1.25rem/1.15 'Barlow Condensed',sans-serif;letter-spacing:.03em;text-transform:uppercase;margin:0 0 .5rem}
+.risk-form-links p{font-size:.95rem;line-height:1.6}
+.risk-form-links ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem 1rem}
+.risk-form-links a{display:inline-block;text-decoration:underline;text-underline-offset:3px;line-height:1.5;overflow-wrap:anywhere}
+.risk-form-links-about a{color:var(--ink)}
+.risk-form-links-footer{margin:1.5rem 0;padding:1rem 0;border-top:1px solid var(--line)}
+.risk-form-links-footer ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+.risk-form-links-footer a{font-size:.9rem;color:inherit}
+@media(max-width:700px){.risk-form-links ul,.risk-form-links-footer ul{grid-template-columns:1fr}}

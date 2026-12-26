@@ -1,3 +1,4 @@
+import { riskDocumentsMarkup,bindRiskDocuments } from './riskDocuments'
 import { operationsMarkup, bindOperations } from './operations'
 import { financialMarkup,bindFinancial } from './finance'
 import { meetingArchiveMarkup, bindMeetingArchive } from './meetingArchive'
@@ -74,10 +75,12 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   ${operationsMarkup(writable)}
   ${meetingArchiveMarkup(writable)}
   ${financialMarkup(writable)}
+  ${riskDocumentsMarkup()}
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a></section>`)
   bindOperations(root,api,writable)
   bindMeetingArchive(root,api,writable)
   bindFinancial(root,api,writable)
+  bindRiskDocuments(root)
   const form=root.querySelector<HTMLFormElement>('#certificate')
   if(form){
     const status=form.querySelector('p')!

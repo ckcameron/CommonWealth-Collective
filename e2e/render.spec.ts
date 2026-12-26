@@ -231,3 +231,23 @@ test('risk policy and blank forms are available anonymously without collecting s
   await expect(page.locator('form').getByRole('link',{name:'Safety policies and forms'})).toHaveAttribute('href','/policies-and-forms')
   expect(errors).toEqual([])
 })
+
+test('all nine individual safety forms are directly linked in About and the footer',async({page})=>{
+  const errors=await isolate(page)
+  await page.goto('http://127.0.0.1:4173/about')
+  const about=page.getByRole('region',{name:'About page safety forms'})
+  const footer=page.getByRole('region',{name:'Footer safety forms'})
+  await expect(about.getByRole('link')).toHaveCount(9)
+  await expect(footer.getByRole('link')).toHaveCount(9)
+  for(const [id,title] of [['01-volunteer-participation','Volunteer participation and risk acknowledgment'],['03-driver-verification','Driver and vehicle verification'],['09-broker-quote-checklist','Insurance broker quote checklist']]){
+    await expect(about.getByRole('link',{name:title,exact:true})).toHaveAttribute('href','/policies-and-forms#'+id)
+    await expect(footer.getByRole('link',{name:title,exact:true})).toHaveAttribute('href','/policies-and-forms#'+id)
+  }
+  await about.getByRole('link',{name:'Driver and vehicle verification'}).click()
+  await expect(page).toHaveURL(/\/policies-and-forms#03-driver-verification$/)
+  await expect(page.locator('.risk-document')).toContainText(/driver and vehicle/i)
+  await footer.getByRole('link',{name:'Optional media consent'}).click()
+  await expect(page).toHaveURL(/#02-media-consent$/)
+  await expect(page.locator('.risk-document')).toContainText(/media/i)
+  expect(errors).toEqual([])
+})

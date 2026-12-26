@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { pageForPath, pagePaths } from '../src/lib/routes.ts'
+import { riskFormIndex } from '../src/lib/risk-form-index.ts'
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('risk management document and blank policy forms are public, draft and in the exact build inputs',()=>{
   assert.equal(pageForPath('/policies-and-forms'),'riskPolicies')
@@ -34,4 +35,13 @@ test('revised acceptance is version-bound, acknowledges safety, and does not wai
     assert.match(legal,/24 hours/,path)
   }
   assert.match(read('docs/proposed-founding-bylaws.md'),/Insurance, risk management and operational safeguards/)
+})
+
+test('each canonical blank form has an individual public About/footer link',()=>{
+  const files=readdirSync(new URL('../docs/risk-forms/',import.meta.url)).filter(x=>x.endsWith('.md')&&x!=='README.md').sort()
+  assert.deepEqual(riskFormIndex.map(([id])=>id+'.md').sort(),files)
+  assert.equal(new Set(riskFormIndex.map(([id])=>id)).size,files.length)
+  assert.match(read('src/App.tsx'),/RiskFormLinks placement="about"/)
+  assert.match(read('src/App.tsx'),/RiskFormLinks placement="footer"/)
+  assert.match(read('src/RiskFormLinks.tsx'),/pagePaths.riskPolicies\+'#'\+id/)
 })

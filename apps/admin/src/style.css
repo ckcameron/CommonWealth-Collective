@@ -16,3 +16,14 @@
 @media(max-width:620px){.operations-form{grid-template-columns:1fr}}
 
 #meeting-archive-panel [hidden]{display:none!important}
+
+#risk-document-preview{border:1px solid var(--line);padding:18px;margin-top:18px}
+#risk-document-preview h3{color:var(--yellow);font-size:1rem}
+#risk-document-text{white-space:pre-wrap;overflow-wrap:break-word;font:0.9rem/1.55 monospace}
+@media print{
+  body.risk-document-print,body.risk-document-print #app,body.risk-document-print .container{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;max-width:none!important;min-height:0!important}
+  body.risk-document-print .topbar,body.risk-document-print footer,body.risk-document-print .container>:not(#risk-document-panel),body.risk-document-print .risk-document-controls{display:none!important}
+  body.risk-document-print #risk-document-panel,body.risk-document-print #risk-document-preview{background:#fff!important;color:#000!important;border:0!important;margin:0!important;padding:0!important}
+  body.risk-document-print #risk-document-preview h3{color:#000!important;font-size:11pt}
+  body.risk-document-print #risk-document-text{font-size:10pt;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+}
