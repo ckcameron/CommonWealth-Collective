@@ -92,6 +92,14 @@ jobs:
           node-version: 24
       - name: Package isolated preview build inputs
         run: bash scripts/package-preview-release.sh HEAD "$RUNNER_TEMP/preview-source"
+      # CodeBuild runs the frontend suite against the archive, not the checkout.
+      - name: Test extracted preview source
+        run: |
+          mkdir "$RUNNER_TEMP/extracted-preview"
+          unzip -q "$RUNNER_TEMP/preview-source/"*.zip -d "$RUNNER_TEMP/extracted-preview"
+          cd "$RUNNER_TEMP/extracted-preview"
+          npm ci
+          npm test
       - name: Package admin host release bundle
         run: |
           bash scripts/package-admin-release.sh "$RUNNER_TEMP/release"

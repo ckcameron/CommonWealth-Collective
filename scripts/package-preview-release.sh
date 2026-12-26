@@ -21,13 +21,13 @@ git archive --format=zip --output="$tmp" "$commit" -- \
   docs/proposed-founding-bylaws.md docs/website-terms-and-privacy.md docs/governance-legal-review.md \
   docs/insurance-risk-management-policy.md docs/risk-forms \
   apps/api/.dockerignore apps/api/Dockerfile apps/api/package.json \
-  apps/api/package-lock.json apps/api/tsconfig.json apps/api/src apps/api/test scripts/verify-certificate.mjs \
+  apps/api/package-lock.json apps/api/tsconfig.json apps/api/src apps/api/test scripts/verify-certificate.mjs scripts/package-preview-release.sh \
   database/aurora infra/nginx/container.conf infra/aws/application-test/buildspec.yml
 python3 - "$tmp" <<'PY'
 import pathlib, stat, sys, zipfile
 required = {
  "README.md", "docs/proposed-founding-bylaws.md", "docs/website-terms-and-privacy.md", "docs/insurance-risk-management-policy.md", "docs/risk-forms/README.md", "package.json", "package-lock.json", "Dockerfile.web", "apps/api/Dockerfile",
- "apps/api/package-lock.json", "database/aurora/000_roles.sql",
+ "apps/api/package-lock.json", "scripts/package-preview-release.sh", "database/aurora/000_roles.sql",
  "database/aurora/tests/workspace.sql", "database/aurora/tests/governance.sql",
  "infra/nginx/container.conf", "infra/aws/application-test/buildspec.yml",
 }
