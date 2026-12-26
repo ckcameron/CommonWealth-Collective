@@ -158,6 +158,33 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     assert.equal((await app.inject({url:url+'/'+publicId+'/replies',headers:volunteer})).json().replies[0].body,'A reply')
   })
 
+  await t.test('structured skill exchange validates organization claims, filters, ownership and closure',async()=>{
+    const url='/api/forum',fetchForum=async(headers:typeof member,q='')=>(await app.inject({url:url+q,headers})).json()
+    const feed=await fetchForum(member),help=feed.categories.find(c=>c.slug==='help-needed').id,skills=feed.categories.find(c=>c.slug==='skills-offered').id
+    const org=feed.organizations[0]
+    assert.ok(org)
+    const payload={category_id:help,exchange_kind:'organization_need',title:'Fictional project',body:'We need woodworking help',skill_role:'Carpentry',organization_id:org.id,location_label:'Remote'}
+    assert.equal((await app.inject({method:'POST',url,headers:volunteer,payload})).statusCode,400)
+    const create=await app.inject({method:'POST',url,headers:member,payload})
+    assert.equal(create.statusCode,201,create.body)
+    const id=create.json().post.id
+    const result=await fetchForum(volunteer,'?kind=organization_need&q=carpentry')
+    assert.equal(result.posts.length,1)
+    assert.equal(result.posts[0].organization_label,org.name)
+    assert.equal(result.posts[0].owned,false)
+    assert.equal(result.posts[0].author_id,undefined)
+    const offer={category_id:skills,exchange_kind:'skill_offer',title:'Fictional offer',body:'Teaching repair',skill_role:'Repair'}
+    assert.equal((await app.inject({method:'POST',url,headers:volunteer,payload:{...offer,category_id:help}})).statusCode,404)
+    assert.equal((await app.inject({method:'POST',url,headers:volunteer,payload:offer})).statusCode,201)
+    assert.equal((await app.inject({method:'PUT',url:url+'/'+id,headers:volunteer,payload:{closed:true}})).statusCode,404)
+    assert.equal((await app.inject({method:'PUT',url:url+'/'+id,headers:member,payload:{title:'Edited project',body:'Updated description'}})).statusCode,200)
+    assert.equal((await app.inject({method:'PUT',url:url+'/'+id,headers:member,payload:{closed:true}})).statusCode,200)
+    assert.equal((await fetchForum(volunteer,'?kind=organization_need&open=true')).posts.length,0)
+    assert.equal((await app.inject({method:'POST',url:url+'/'+id+'/replies',headers:volunteer,payload:{body:'No reply after close'}})).statusCode,404)
+    assert.equal((await app.inject({method:'PUT',url:url+'/'+id,headers:member,payload:{closed:false}})).statusCode,200)
+    assert.equal((await app.inject({method:'POST',url:url+'/'+id+'/replies',headers:volunteer,payload:{body:'Fictional response'}})).statusCode,201)
+    assert.equal((await app.inject({url:url+'?page=0',headers:member})).statusCode,400)
+  })
   await t.test('only the participant may attest a completed draft, once', async () => {
     const payload = {
       title: 'Planting', description: 'Garden', category: 'community_action',

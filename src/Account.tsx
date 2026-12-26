@@ -71,7 +71,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
 
   return <section className="account-panel">
     <h2>{title}.</h2>
-    {step === 'signup' && <p>Use at least 14 characters with an uppercase letter, a lowercase letter, a number and a symbol. You’ll need an authenticator app to sign in. We know volunteers by the name they provide; no identity documents are required.</p>}
+    {step === 'signup' && <p>Use 14+ characters, including upper and lowercase letters, a number and symbol. You’ll need an authenticator app. Names are self-reported; no ID documents required.</p>}
     {step === 'confirm' && <p>Enter the code sent to {email}.</p>}
     {challenge?.setupKey && <>
       <p>In your authenticator app, add a time-based account for CommonWealth Collective using this private setup key. Keep the key secret.</p>

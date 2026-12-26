@@ -1,0 +1,225 @@
+/* Public layout: content remains in ordinary document flow; only optional
+   expanded sections grow. No viewport-height clipping or nested scroll. */
+.site-header{height:auto;min-height:64px;padding:.6rem clamp(1rem,3vw,2.5rem);gap:1rem;flex-wrap:wrap}
+.wordmark{flex:0 0 auto}
+.nav{flex:1 1 48rem;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem .85rem}
+.nav-link,.nav-join{padding:.5rem .35rem;line-height:1.35;font-size:.72rem;letter-spacing:.02em}
+.nav-join{padding:.65rem .75rem;gap:.35rem}
+.mobile-menu{min-height:44px;min-width:44px}
+.hero{height:auto;min-height:0}
+.hero-content{padding:clamp(1.25rem,4vw,3rem);max-width:100%}
+.hero h1{font-size:clamp(2.8rem,7vw,6rem);line-height:.9}
+.hero-bottom{margin-top:1rem;gap:.75rem}
+.hero-bottom p{font-size:1rem;line-height:1.45;max-width:45ch}
+.hero-side,.hero-index{display:none}
+.page-hero{min-height:0;height:auto;padding:1rem clamp(1rem,4vw,3rem)}
+.page-hero h1{font-size:clamp(2.5rem,5vw,4.5rem);line-height:.9;margin:1rem 0;overflow-wrap:anywhere}
+.page-hero-top,.page-hero-bottom{font-size:.67rem;gap:.4rem;flex-wrap:wrap}
+.page-hero-top .eyebrow{font-size:.7rem}
+.section-pad,.prose-grid,.callout,.recording,.governance,.excellent,.work-requirements-position,.dues,.meeting-card,.people-intro,.people-featured,.people-board,.people-leadership{padding:clamp(1rem,3vw,2rem) clamp(1rem,5vw,4rem)}
+.prose-grid,.governance-grid,.membership-steps{gap:1rem}
+.prose-grid h2,.section-pad h2,.callout h2,.governance h2,.recording h2,.dues h2,.meeting-card h2{font-size:clamp(1.75rem,3.8vw,3.5rem);line-height:1}
+.prose-grid p,.callout p,.governance p{line-height:1.5;margin:.6rem 0}
+.values-strip>div,.membership-steps>div{padding:1rem}
+.hero-bottom,.footer-top,.footer-bottom,.page-hero-bottom{flex-wrap:wrap}
+.compact-disclosure,.compact-legal{background:var(--paper);color:var(--ink);border-bottom:1px solid #c1bbad;margin:0;padding:0;min-width:0;overflow-wrap:anywhere}
+.compact-disclosure summary,.compact-legal summary,.fundraising-details summary{cursor:pointer;padding:.9rem clamp(1rem,5vw,4rem);font:700 1rem/1.35 'DM Sans',sans-serif;list-style-position:inside}
+.compact-disclosure summary:focus-visible,.compact-legal summary:focus-visible,.fundraising-details summary:focus-visible{outline:3px solid #a11b1b;outline-offset:-3px}
+.compact-disclosure summary:hover,.compact-legal summary:hover{background:#ded9cf}
+.compact-body{min-width:0}
+.legal-content{padding:1rem clamp(1rem,4vw,2.5rem);overflow-wrap:anywhere}
+.legal-updated{margin-bottom:1rem}
+.legal-section.compact-legal{display:block;padding:0;border-top:0}
+.compact-legal summary{padding:.8rem 0}
+.compact-legal summary h2{display:inline;font-size:1rem}
+.compact-legal[open]>div{padding:.5rem 0 1rem}
+.legal-contact{margin-top:1rem;padding:.75rem;gap:.65rem}
+.people-page{padding-bottom:1rem}
+.people-intro h1{font-size:clamp(2.75rem,6vw,5rem);line-height:.9}
+.founder-card{min-width:0}
+.fundraising-roadmap,.risk-library{padding:1rem clamp(1rem,4vw,2.5rem)}
+.fundraising-summary,.fundraising-tiers{gap:1rem;margin-bottom:1rem}
+.fundraising-tier{padding:.8rem}
+.fundraising-details summary{padding:.25rem}
+.fundraising-details summary h2{font-size:1.25rem}
+.risk-document-nav{gap:.4rem;margin:.75rem 0}
+.risk-document-nav a,.risk-actions button{font-size:.8rem;padding:.65rem}
+.risk-actions{margin:0 0 .75rem}
+.risk-intro h2{font-size:clamp(1.5rem,4vw,2.25rem);margin:.6rem 0}
+.risk-document{padding:1rem;max-width:100%}
+.risk-document h2{font-size:clamp(1.5rem,4vw,2.3rem);margin:.75rem 0}
+.risk-reader{background:white;padding:0}
+.risk-reader summary{padding:.6rem}
+.public-meeting-archive{overflow-wrap:anywhere}
+.archive-entry{padding:.75rem;margin:.75rem 0}
+.account-panel{max-width:46rem;margin:auto;padding:1.1rem clamp(1rem,4vw,2rem) 1.5rem;min-height:0;overflow-wrap:anywhere}
+.account-panel h2{font-size:clamp(2rem,5vw,3.5rem);margin:.5rem 0}
+.account-panel>p{line-height:1.45;margin:.5rem 0}
+.account-form{max-width:none;margin:1rem 0 .5rem;gap:.75rem}
+.account-form input:not([type=checkbox]){font-size:16px;padding:.75rem;min-height:44px}
+.account-form label{gap:.3rem;font-size:.75rem}
+.account-submit{min-height:44px}
+.agreement-checkbox p{margin:.25rem 0;font-size:.84rem;line-height:1.5}
+.agreement-checkbox label{display:grid;grid-template-columns:1.4rem minmax(0,1fr);align-items:start;gap:.5rem;font-size:.82rem;letter-spacing:normal;line-height:1.45}
+.agreement-checkbox input[type="checkbox"]{width:1.25rem;height:1.25rem;margin:.12rem 0 0;accent-color:#a11b1b}
+.footer{padding:1rem clamp(1rem,4vw,2.5rem)}
+.footer-top{gap:1rem}
+.footer-brand{font-size:clamp(1.5rem,4vw,2.75rem)}
+.footer-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem .75rem}
+.footer-links a{font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.footer .compact-disclosure{background:transparent;color:var(--paper);border-color:#555}
+.footer .compact-disclosure summary:hover{background:#333}
+.footer .compact-disclosure summary{padding:.75rem 0}
+.footer .risk-form-links{margin:.5rem 0}
+@media(max-width:900px){
+  .site-header{justify-content:space-between;gap:.4rem}
+  .mobile-menu{display:inline-flex;align-items:center;justify-content:center}
+  .nav{display:none;position:static;height:auto;min-height:0;max-height:none;width:100%;flex-basis:100%;background:transparent;padding:.4rem 0;gap:.35rem}
+  .nav.nav-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav-link,.nav-join{display:flex;min-height:44px;align-items:center;white-space:normal}
+  .footer-top{display:block}
+  .footer-links{margin:1rem 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .footer-note{margin:.5rem 0}
+}
+@media(max-width:480px){
+  .hero-content{position:relative;inset:auto;transform:none}
+  .hero-bottom{display:flex;align-items:flex-start}
+  .hero h1{letter-spacing:-.04em}
+  .page-hero h1,.people-intro h1{font-size:clamp(2rem,10vw,3.3rem)}
+  .prose-grid,.recording,.dues,.next-grid,.membership-steps,.governance-grid{grid-template-columns:minmax(0,1fr)}
+  .page-hero-top .eyebrow{overflow-wrap:anywhere}
+  .founder-card{grid-template-columns:minmax(0,1fr)}
+  .founder-card img{width:min(100%,190px);height:auto}
+  .fundraising-tiers,.fundraising-summary{grid-template-columns:minmax(0,1fr)}
+  .legal-contact a{font-size:.85rem}
+  .risk-document-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .risk-document-nav a{overflow-wrap:anywhere}
+  .risk-actions button{width:100%}
+}
+@media print{
+  .risk-reader summary{display:none!important}
+  .risk-reader{padding:0;border:0}
+  .risk-reader[open]{display:block}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.footer-directory{min-width:0}
+.footer-directory .compact-disclosure{margin-bottom:.5rem}
+.footer-directory .footer-links{margin:.5rem 0}
+.footer-top .footer-note{font-size:.85rem;line-height:1.3;margin:0}
+.footer-bottom{gap:.25rem .75rem;padding-top:.75rem}
+.ticker{padding:.3rem 0;overflow:hidden}.ticker div{font-size:.75rem}
+.values-strip{padding:.25rem clamp(1rem,4vw,2rem);gap:.5rem}
+.values-strip>div{padding:.6rem}
+.values-strip>div p{font-size:.85rem;line-height:1.35;margin:.2rem 0}
+.values-strip>div b{font-size:1rem}
+@media(max-width:480px){.hero h1{font-size:clamp(2.3rem,12vw,3.1rem)}.hero-bottom .round-link{min-width:44px;width:44px;height:44px}.footer-links{gap:.35rem .7rem}.footer-brand{font-size:1.4rem}.footer-top p{margin:.25rem 0}.footer-note{font-size:.75rem}.footer-bottom span{font-size:.6rem}}
+.account-hero{padding:.5rem 1rem}
+.account-hero h1{font-size:1.75rem;margin:.3rem 0}
+.account-hero h1 br{display:none}
+.account-hero .page-hero-bottom{font-size:.58rem}
+.fundraising-summary,.fundraising-disclosures,.fundraising-tiers{padding:1rem}
+.fundraising-summary>div:first-child>strong{font-size:clamp(3rem,7vw,5.5rem)}
+.fundraising-summary h2,.fundraising-disclosures h2{font-size:clamp(1.5rem,4vw,2.4rem)}
+.fundraising-tier header{padding-bottom:.25rem}
+.fundraising-tier header strong{font-size:1.75rem}
+.fundraising-tier h2{margin:.35rem 0}
+.fundraising-tier footer{padding:.3rem 0;margin:.6rem 0}
+@media(max-width:480px){.account-panel{padding:.75rem 1rem}.account-form{gap:.55rem}.account-form input:not([type=checkbox]){padding:.5rem}.agreement-checkbox label{line-height:1.35}.legal-content{padding:.65rem 1rem}.compact-legal summary{padding:.6rem 0}.page-hero h1{line-height:.95}}
+
+/* Registration remains one tap away on narrow screens, without opening the navigation. */
+.mobile-account-action { display:none }
+@media(max-width:900px){
+ .mobile-account-action { display:flex; align-items:center; margin-left:auto }
+ .mobile-account-action a { background:var(--red); color:var(--ink); font-weight:800; font-size:.72rem; display:flex; align-items:center; min-height:44px; padding:.5rem .65rem; text-decoration:none; white-space:nowrap }
+}
+
+/* Compact initial reading flow. Keep text in the document and let explicit
+   disclosures grow; shorten decorative spacing instead of clipping content. */
+.footer-top{padding-bottom:.55rem;gap:.65rem}
+.footer-top .footer-note{margin:0}
+.footer-bottom{padding-top:.5rem}
+.footer .compact-disclosure summary{padding:.45rem 0;font-size:.86rem}
+.footer-directory .compact-disclosure{margin-bottom:.25rem}
+.footer-directory .footer-links{margin:.25rem 0}
+.hero h1{margin:.9rem 0 1.2rem}
+.page-hero h1{margin:.55rem 0}
+.callout h2,.meeting-card h2,.recording h2,.governance h2{margin:.5rem 0 .75rem}
+.text-link,.light-link{margin-top:.5rem;padding:.55rem 0}
+.calendar-empty{padding:1.2rem;text-align:left}
+.calendar-empty h2{font-size:clamp(1.7rem,4vw,3rem);line-height:1;margin:.6rem 0}
+.calendar-empty h2 br{display:none}
+.calendar-icon svg{width:28px;height:28px}
+.calendar-empty p{margin:0;max-width:none}
+.event-archive{padding:1.1rem clamp(1rem,5vw,3rem)}
+.event-archive .section-label{margin-bottom:.55rem}
+.workspace-page{min-height:0;padding:1rem clamp(.8rem,4vw,2rem) 1.5rem;max-width:none}
+.workspace-title{padding-bottom:.65rem;margin-bottom:.75rem}
+.workspace-title h1{font-size:clamp(2.1rem,5vw,3rem);margin:.4rem 0 0}
+.legal-contact{font-size:.78rem;letter-spacing:0;gap:.25rem;padding:.6rem;margin-top:.75rem;align-items:flex-start}
+.legal-contact b:not(:first-child){margin-top:.3rem}
+.legal-contact a{font-size:.78rem}
+.fundraising-summary,.fundraising-tiers{padding:.75rem;gap:.5rem;margin:0}
+.fundraising-summary p{margin:.4rem 0;font-size:.9rem;line-height:1.45}
+.fundraising-summary h2{margin:0 0 .4rem}
+.fundraising-summary .fundraising-pledge{margin:.35rem 0;padding:.5rem .75rem;min-height:44px}
+.fundraising-tier{padding:.5rem}
+.fundraising-details summary header{display:flex;align-items:center;justify-content:space-between;padding:0;gap:.5rem}
+.fundraising-tier header span{font-size:.65rem;letter-spacing:0;line-height:1.25}
+.fundraising-tier header strong{font-size:1.45rem;line-height:1.1}
+.fundraising-details summary h2{font-size:1.05rem;line-height:1.1;margin:.2rem 0}
+.fundraising-details summary{padding:.2rem}
+.account-form .agreement-checkbox label{font-family:'DM Sans',sans-serif;font-size:.86rem;line-height:1.38}
+@media(max-width:900px){
+ .footer-top{display:block}
+ .footer-top .footer-note,.footer-top>div:first-child>p{display:none}
+ .footer-brand br{display:none}
+ .footer-brand span{margin-left:.2em}
+ .footer-brand{font-size:1.05rem;margin-bottom:.25rem;line-height:1.1}
+ .footer-links a{font-size:.76rem;line-height:1.2}
+ .footer-top .footer-directory .footer-links{gap:.35rem .6rem}
+ .footer-bottom{font-size:.64rem}
+}
+@media(max-width:480px){
+ .hero-content{padding:1rem}
+ .hero h1{font-size:clamp(2.25rem,11vw,3.1rem);margin:.8rem 0 1rem}
+ .hero-bottom{gap:.55rem;flex-wrap:nowrap;align-items:center}
+ .hero-bottom p{font-size:.9rem}
+ .hero-bottom .round-link{flex:none}
+ .account-hero{padding:.4rem .9rem}
+ .account-panel>p{font-size:.88rem}
+ .legal-updated{font-size:.68rem;margin-bottom:.5rem}
+ .compact-legal summary{padding:.45rem 0}
+ .compact-legal summary h2{font-size:.86rem;line-height:1.15}
+ .fundraising-summary>div:first-child>strong{font-size:2.5rem}
+ .fundraising-summary h2{font-size:1.3rem}
+ .fundraising-tiers{gap:.35rem}
+ .calendar-empty{padding:.75rem}
+ .footer-top .footer-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px){
+  .page-hero-top,.page-hero-bottom { display:none }
+  .page-hero { padding:.65rem 1rem }
+  .page-hero h1 { font-size:clamp(1.85rem,9vw,2.6rem); margin:.25rem 0;line-height:1 }
+  .account-hero h1 { font-size:1.35rem;line-height:1.1 }
+  .footer { padding:.6rem .8rem }
+  .footer-top .footer-directory .footer-links { gap:.25rem .4rem }
+  .footer-bottom { gap:.15rem;line-height:1.25;font-size:.58rem }
+  .footer .compact-disclosure summary { padding:.3rem 0 }
+  .test-environment-notice { padding:.45rem .65rem;font-size:.75rem;line-height:1.3 }
+  .account-panel { padding:.65rem .8rem }
+  .account-panel h2 { font-size:1.7rem;margin:.25rem 0 }
+  .account-panel>p { font-size:.8rem;line-height:1.35;margin:.25rem 0 }
+  .account-form { gap:.45rem;margin:.5rem 0 }
+  .account-form label { font-size:.72rem }
+  .account-form .agreement-checkbox label { font-size:.79rem;line-height:1.35 }
+  .callout { padding:.75rem 1rem }
+  .callout p { margin:.3rem 0;line-height:1.4 }
+  .callout h2 { font-size:1.5rem;margin:.35rem 0 }
+  .compact-disclosure summary { padding:.65rem .85rem;font-size:.92rem }
+  .fundraising-summary p { font-size:.85rem;line-height:1.35 }
+}
+.event-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;padding-top:.5rem}
+.event-pagination button{min-height:44px;padding:.45rem .7rem;border:1px solid currentColor;background:transparent}
+.event-pagination span{font-size:.83rem}
+.event-archive summary{cursor:pointer}
+.public-meeting-archive nav{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}

@@ -18,6 +18,22 @@ export function AnnouncementFeed(){
  return <section className="announcements section-pad"><div className="section-label">LATEST / ANNOUNCEMENTS</div>{status!=='ready'?<p role="status">{status==='loading'?'Loading announcements…':'Announcements are temporarily unavailable.'}</p>:items.length===0?<p>No announcements have been published yet.</p>:<div className="announcement-list">{items.map(item=><article key={item.id}><span>COMMONWEALTH NOTICE</span><h3>{item.title}</h3><p>{item.body}</p>{item.publish_at&&<small>{new Date(item.publish_at).toLocaleDateString()}</small>}</article>)}</div>}</section>
 }
 
+
+function EventList({items,empty}:{items:EventItem[];empty:string}){
+  const [page,setPage]=useState(1),size=3
+  const lastPage=Math.max(1,Math.ceil(items.length/size)),current=Math.min(page,lastPage)
+  if(!items.length)return <p className="empty-archive">{empty}</p>
+  return <>
+    {items.slice((current-1)*size,current*size).map(e=><article className="event-row" key={e.id}>
+      <span>{new Date(e.starts_at).toLocaleString()}</span><div><h3>{e.title}</h3>
+      <small>{e.location_label??'Location not announced'}</small>
+      <details><summary>Event details</summary><p>{e.description}</p>{e.status==='completed'&&<p className="event-media-note">Consent-cleared event photographs and media will appear here when published.</p>}</details>
+      </div>
+    </article>)}
+    {lastPage>1&&<nav className="event-pagination" aria-label="Event pages"><button disabled={current===1} onClick={()=>setPage(current-1)}>Previous</button><span>Page {current} of {lastPage}</span><button disabled={current===lastPage} onClick={()=>setPage(current+1)}>Next</button></nav>}
+  </>
+}
+
 export function EventArchive(){
  const [upcoming,setUpcoming]=useState<EventItem[]>([])
  const [past,setPast]=useState<EventItem[]>([])
@@ -37,8 +53,7 @@ export function EventArchive(){
  if (state !== 'ready') return <section className="event-archive" role="status">
    {state === 'loading' ? 'Loading events…' : 'The calendar is temporarily unavailable. Please try again later.'}
  </section>
- const list=(items:EventItem[],empty:string)=><>{items.length?items.map(e=><article className="event-row" key={e.id}><span>{new Date(e.starts_at).toLocaleString()}</span><div><h3>{e.title}</h3><p>{e.description}</p><small>{e.location_label??'Location not announced'}</small>{e.status==='completed'&&<div className="event-media-note">Consent-cleared event photographs and media will appear here when published.</div>}</div></article>):<p className="empty-archive">{empty}</p>}</>
- return <><section className="event-archive"><div className="section-label">UPCOMING EVENTS</div>{upcoming.length?list(upcoming,'No upcoming public events have been announced yet.'):<div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><h2>GOOD THINGS<br/>ARE IN THE WORKS.</h2><p>Confirmed public events will appear here.</p></div>}</section><section className="event-archive past-events"><div className="section-label">PAST EVENTS / THE ARCHIVE</div>{list(past,'Past events will appear here after they are completed and published.')}</section></>
+ return <><section className="event-archive"><div className="section-label">UPCOMING EVENTS</div>{upcoming.length?<EventList items={upcoming} empty="No upcoming public events have been announced yet."/>:<div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><h2>GOOD THINGS<br/> ARE IN THE WORKS.</h2><p>Confirmed public events will appear here.</p></div>}</section><details className="event-archive past-events"><summary>PAST EVENTS / THE ARCHIVE</summary><EventList items={past} empty="Past events will appear here after they are completed and published."/></details></>
 }
 
 export function UpcomingEvents(){

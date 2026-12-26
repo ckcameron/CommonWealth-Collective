@@ -14,24 +14,24 @@ export function canManageAdmin(roles: readonly string[]): boolean {
   return roles.some(role => role === 'manager' || role === 'admin')
 }
 
-export function validateTicketInput(input: {
-  category?: string
-  title?: string
-  description?: string
-  priority?: string
-}): string | null {
+/** Validate untrusted JSON before treating it as structured ticket input.
+ * A TypeScript cast at the route boundary does not validate a request body. */
+export function validateTicketInput(value: unknown): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'invalid ticket'
+  const input = value as Record<string, unknown>
   const categories = new Set(['bug', 'task', 'content', 'security', 'accessibility'])
   const priorities = new Set(['low', 'normal', 'high', 'urgent'])
-  if (!categories.has(input.category ?? '')) return 'invalid category'
-  if (!priorities.has(input.priority ?? 'normal')) return 'invalid priority'
-  const title = input.title?.trim() ?? ''
-  const description = input.description?.trim() ?? ''
+  if (typeof input.category !== 'string' || !categories.has(input.category)) return 'invalid category'
+  if (input.priority !== undefined && (typeof input.priority !== 'string' || !priorities.has(input.priority))) return 'invalid priority'
+  const title = typeof input.title === 'string' ? input.title.trim() : ''
+  const description = typeof input.description === 'string' ? input.description.trim() : ''
   if (title.length < 5 || title.length > 160) return 'invalid title'
   if (description.length < 10 || description.length > 5000) return 'invalid description'
   return null
 }
 
-export function validateMonth(value: string): boolean {
+export function validateMonth(value: unknown): boolean {
+  if (typeof value !== 'string') return false
   const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value)
   if (!match) return false
   const year = Number(match[1])

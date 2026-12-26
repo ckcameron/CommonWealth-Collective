@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import mark from './assets/commonwealth-mark.svg'
 import policy from '../docs/insurance-risk-management-policy.md?raw'
 import './RiskPolicies.css'
+import {CompactDisclosure} from './CompactDisclosure'
 
 const formFiles = import.meta.glob<string>('../docs/risk-forms/*.md', {query:'?raw',import:'default',eager:true})
 type Document = {id:string; title:string; markdown:string; file:string}
@@ -79,18 +80,19 @@ export function RiskPolicies(){
     <div className="risk-intro">
       <p className="legal-updated">DRAFTS FOR REVIEW · NO ADOPTION OR INSURANCE COVERAGE IMPLIED</p>
       <h2>Care is a practice. Safety is a responsibility.</h2>
-      <p>These are the Collective’s proposed operational safeguards and blank forms for volunteers, authorized drivers, partner hosts and event participants. Before official use, the board must adopt the policies and approve the forms after legal and insurance review.</p>
-      <p>Read or print a blank template, or download its editable Markdown source. Do not enter personal details here or post completed forms to GitHub. Completed forms, incident reports, driver credentials, insurance documents and equipment details must be handled privately by the authorized manager.</p>
+      <p>Blank drafts for volunteer safety and operations. Do not enter personal details or post completed forms here.</p>
+      <CompactDisclosure title="Review and private submission instructions"><p>These are the Collective’s proposed operational safeguards and blank forms for volunteers, authorized drivers, partner hosts and event participants. Before official use, the board must adopt the policies and approve the forms after legal and insurance review.</p>
+      <p>Read or print a blank template, or download its editable Markdown source. Do not enter personal details here or post completed forms to GitHub. Completed forms, incident reports, driver credentials, insurance documents and equipment details must be handled privately by the authorized manager.</p></CompactDisclosure>
     </div>
-    <nav className="risk-document-nav" aria-label="Policies and forms">
+    <CompactDisclosure title="Choose a policy or blank form (10 documents)"><nav className="risk-document-nav" aria-label="Policies and forms">
       {docs.map(d=><a key={d.id} href={'#'+d.id} aria-current={active.id===d.id?'page':undefined} onClick={()=>setActive(d)}>{d.title}</a>)}
-    </nav>
-    <div className="risk-actions"><button type="button" onClick={download}>DOWNLOAD EDITABLE TEMPLATE (.MD)</button><button type="button" onClick={()=>window.print()}>PRINT / SAVE AS PDF</button></div>
+    </nav></CompactDisclosure>
+    <div className="risk-actions"><button type="button" onClick={download}>DOWNLOAD EDITABLE TEMPLATE (.MD)</button><button type="button" onClick={()=>{const reader=document.getElementById('risk-policy-reader') as HTMLDetailsElement|null;const wasOpen=reader?.open;if(reader)reader.open=true;window.print();if(reader)reader.open=Boolean(wasOpen)}}>PRINT / SAVE AS PDF</button></div>
     <article className="risk-document" aria-label={active.title} key={active.id}>
       <div className="risk-brand"><img src={mark} alt="" width="50" height="50"/><div><b>COMMONWEALTH COLLECTIVE</b><span>BE EXCELLENT TO EACH OTHER.</span></div></div>
       <p className="risk-draft">DRAFT · SUBJECT TO BOARD, LEGAL AND INSURANCE REVIEW</p>
       <h2>{active.title}</h2>
-      <DocumentBody markdown={active.markdown}/>
+      <details className="risk-reader compact-disclosure" id="risk-policy-reader" open={active.id!=='risk-management'}><summary>Read full document</summary><DocumentBody markdown={active.markdown}/></details>
     </article>
     <p className="risk-contact">Questions about approved activities or completed forms? Contact <a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a>. Do not email sensitive identity documents.</p>
   </section>

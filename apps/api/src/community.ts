@@ -1,3 +1,4 @@
+import {exchangeInput,exchangeKinds} from './skill-exchange.js'
 import {openContact,seal} from './privacy.js'
 import type { FastifyInstance } from 'fastify'
 import type { Pool, PoolClient } from 'pg'
@@ -163,36 +164,59 @@ export function registerCommunity(
     return { ok: true }
   })
 
+  // Keep the exchange feed bounded for phones. RLS is evaluated on every
+  // joined row, so neither filters nor a client-provided category reveal
+  // governance posts to volunteers who cannot see those categories.
   app.get('/api/forum', async (request, reply) => {
-    const user = request.user!
-    const forum = await withUserContext(user.cognitoSub, user.displayName, async (client) => {
-      const categories = await client.query(`
-        SELECT id,name,description FROM public.forum_categories WHERE NOT is_locked ORDER BY sort_order,id`)
-      const posts = await client.query(`
-        SELECT id,title,body,created_at,category_id FROM public.forum_posts
-        WHERE status='published' AND EXISTS (SELECT 1 FROM public.forum_categories c WHERE c.id=category_id) ORDER BY created_at DESC,id LIMIT 50`)
-      return { categories: categories.rows, posts: posts.rows }
+    const user=request.user!,q=request.query as {page?:string;kind?:string;category?:string;q?:string;open?:string}
+    const page=Number(q.page??'1')
+    if(!Number.isSafeInteger(page)||page<1||page>10000||(q.kind&&!exchangeKinds.includes(q.kind as typeof exchangeKinds[number]))||
+      (q.category&&!uuid.test(q.category))||(q.q!==undefined&&(typeof q.q!=='string'||q.q.length>120))||(q.open!==undefined&&!['true','false'].includes(q.open)))return reply.code(400).send({error:'Invalid exchange filter.'})
+    return withUserContext(user.cognitoSub,user.displayName,async(c,id,roles)=>{
+      const categories=await c.query('SELECT id,slug,name,description FROM public.forum_categories WHERE NOT is_locked ORDER BY sort_order,id')
+      const posts=await c.query(`SELECT p.id,title,body,p.created_at,p.category_id,exchange_kind,organization_label,organization_id,skill_role,location_label,activity_date::text,closed_at,
+      (author_id=$1 AND NOT fc.is_locked AND ($7::boolean OR fc.slug IN ('events','help-needed','skills-offered'))) AS owned
+      FROM public.forum_posts p JOIN public.forum_categories fc ON fc.id=p.category_id WHERE p.status='published'
+      AND ($2::text IS NULL OR exchange_kind=$2) AND ($3::uuid IS NULL OR p.category_id=$3)
+      AND ($4::text IS NULL OR strpos(lower(concat_ws(' ',title,body,skill_role,location_label,organization_label)),lower($4))>0)
+      AND ($5::boolean IS NOT TRUE OR closed_at IS NULL) ORDER BY p.created_at DESC,p.id DESC LIMIT 4 OFFSET $6`,
+      [id,q.kind||null,q.category||null,q.q?.trim()||null,q.open==='true',(page-1)*3,roles.includes('member')])
+      const linked=await c.query(`SELECT o.id,o.name FROM public.organizations o JOIN public.volunteer_organizations l ON l.organization_id=o.id
+      WHERE l.user_id=$1 AND o.is_active ORDER BY o.name,o.id`,[id])
+      return {categories:categories.rows,posts:posts.rows.slice(0,3),hasMore:posts.rows.length>3,organizations:linked.rows}
     })
-    return forum ?? reply.code(403).send({ error: 'Membership required.' })
   })
 
-  app.post<{ Body: { category_id?: unknown; title?: unknown; body?: unknown } }>('/api/forum', async (request, reply) => {
-    const { category_id, title, body } = request.body ?? {}
-    if (typeof category_id !== 'string' || !uuid.test(category_id) ||
-        typeof title !== 'string' || !title.trim() || title.length > 180 ||
-        typeof body !== 'string' || !body.trim() || body.length > 12000) {
-      return reply.code(400).send({ error: 'Check the topic, title and message.' })
-    }
-    const user = request.user!
-    const result = await withUserContext(user.cognitoSub, user.displayName, async (client, id, roles) => {
-      return client.query(`
-        INSERT INTO public.forum_posts(category_id,author_id,title,body)
-        SELECT id,$2,$3,$4 FROM public.forum_categories WHERE id=$1 AND NOT is_locked AND ($5::boolean OR slug IN ('events','help-needed','skills-offered'))
-        RETURNING id`, [category_id, id, title.trim(), body.trim(), roles.includes('member')])
+  app.post('/api/forum',async(request,reply)=>{
+    const input=exchangeInput(request.body),b=request.body as {category_id?:unknown}|undefined,user=request.user!
+    if(!input||typeof b?.category_id!=='string'||!uuid.test(b.category_id))return reply.code(400).send({error:'Check the topic and exchange fields.'})
+    return withUserContext(user.cognitoSub,user.displayName,async(c,id,roles)=>{
+      let label=input.label
+      if(input.organization){
+        const r=await c.query(`SELECT o.name FROM public.organizations o JOIN public.volunteer_organizations l ON l.organization_id=o.id
+        WHERE l.user_id=$1 AND o.id=$2 AND o.is_active`,[id,input.organization])
+        if(!r.rows.length)return reply.code(400).send({error:'Choose an active organization linked to your account, or enter a self-reported organization name.'})
+        label=r.rows[0].name
+      }
+      const r=await c.query(`INSERT INTO public.forum_posts(category_id,author_id,title,body,exchange_kind,organization_label,organization_id,skill_role,location_label,activity_date)
+       SELECT id,$2,$3,$4,$6,$7,$8,$9,$10,$11 FROM public.forum_categories
+       WHERE id=$1 AND NOT is_locked AND ($5::boolean OR slug IN ('events','help-needed','skills-offered')) AND ($12::text IS NULL OR slug=$12) RETURNING id`,
+       [b.category_id,id,input.title,input.body,roles.includes('member'),input.kind,label,input.organization,input.role,input.location,input.date,input.slug])
+      return r.rows[0]?reply.code(201).send({post:r.rows[0]}):reply.code(404).send({error:'Topic unavailable.'})
     })
-    if (!result) return reply.code(403).send({ error: 'Membership required.' })
-    if (!result.rows.length) return reply.code(404).send({ error: 'Topic unavailable.' })
-    return reply.code(201).send({ post: result.rows[0] })
+  })
+  // Owner can edit or close/reopen only a visible, published post, never moderation status or category.
+  app.put<{Params:{postId:string}}>('/api/forum/:postId',async(request,reply)=>{
+    const {postId}=request.params,user=request.user!,b=request.body as {closed?:unknown;title?:unknown;body?:unknown}|undefined
+    if(!uuid.test(postId)||!b)return reply.code(400).send({error:'Invalid post.'})
+    const closing=typeof b.closed==='boolean'
+    if(!closing&&(typeof b.title!=='string'||!b.title.trim()||b.title.length>180||typeof b.body!=='string'||!b.body.trim()||b.body.length>12000||b.title.includes('\0')||b.body.includes('\0')))return reply.code(400).send({error:'Invalid edit.'})
+    return withUserContext(user.cognitoSub,user.displayName,async(c,id,roles)=>{
+      const guard=" WHERE p.id=$1 AND p.author_id=$2 AND p.status='published' AND EXISTS(SELECT 1 FROM public.forum_categories fc WHERE fc.id=p.category_id AND NOT fc.is_locked AND ($3::boolean OR fc.slug IN ('events','help-needed','skills-offered')))"
+      const r=closing?await c.query("UPDATE public.forum_posts p SET closed_at=CASE WHEN $4::boolean THEN now() ELSE NULL END,updated_at=now()"+guard+" AND exchange_kind<>'discussion' RETURNING id",[postId,id,roles.includes('member'),b.closed]):
+      await c.query("UPDATE public.forum_posts p SET title=$4,body=$5,updated_at=now()"+guard+" RETURNING id",[postId,id,roles.includes('member'),(b.title as string).trim(),(b.body as string).trim()])
+      return r.rows[0]?{post:r.rows[0]}:reply.code(404).send({error:'Post unavailable.'})
+    })
   })
 
   app.get<{Params:{postId:string}}>('/api/forum/:postId/replies', async (request,reply)=>{
@@ -201,17 +225,19 @@ export function registerCommunity(
     return withUserContext(user.cognitoSub,user.displayName,async c=>{
       const parent=await c.query("SELECT id FROM public.forum_posts WHERE id=$1 AND status='published' AND EXISTS(SELECT 1 FROM public.forum_categories fc WHERE fc.id=category_id)",[postId])
       if(!parent.rowCount)return reply.code(404).send({error:'post unavailable'})
-      const r=await c.query("SELECT id,body,created_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at,id LIMIT 200",[postId])
-      return {replies:r.rows}
+      const page=Number((request.query as {page?:string}).page??'1')
+      if(!Number.isSafeInteger(page)||page<1||page>10000)return reply.code(400).send({error:'Invalid reply page.'})
+      const r=await c.query("SELECT id,body,created_at FROM public.forum_replies WHERE post_id=$1 AND status='published' ORDER BY created_at,id LIMIT 9 OFFSET $2",[postId,(page-1)*8])
+      return {replies:r.rows.slice(0,8),hasMore:r.rows.length>8}
     })
   })
   app.post<{Params:{postId:string};Body:{body?:unknown}}>('/api/forum/:postId/replies',async(request,reply)=>{
     const postId=request.params.postId,user=request.user!,body=request.body?.body
-    if(!uuid.test(postId)||typeof body!=='string'||!body.trim()||body.length>8000)return reply.code(400).send({error:'invalid reply'})
+    if(!uuid.test(postId)||typeof body!=='string'||!body.trim()||body.length>8000||body.includes('\0'))return reply.code(400).send({error:'invalid reply'})
     return withUserContext(user.cognitoSub,user.displayName,async(c,id,roles)=>{
       const r=await c.query(`INSERT INTO public.forum_replies(post_id,author_id,body)
         SELECT p.id,$2,$3 FROM public.forum_posts p JOIN public.forum_categories fc ON fc.id=p.category_id
-        WHERE p.id=$1 AND p.status='published' AND NOT fc.is_locked AND ($4::boolean OR fc.slug IN ('events','help-needed','skills-offered'))
+        WHERE p.id=$1 AND p.status='published' AND p.closed_at IS NULL AND NOT fc.is_locked AND ($4::boolean OR fc.slug IN ('events','help-needed','skills-offered'))
         RETURNING id,body,created_at`,[postId,id,body.trim(),roles.includes('member')])
       if(!r.rowCount)return reply.code(404).send({error:'post unavailable'})
       return reply.code(201).send({reply:r.rows[0]})

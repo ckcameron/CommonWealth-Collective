@@ -70,7 +70,13 @@ test('first login through reviewed monthly certificate in a disposable database'
   await call('director',review,403,approved)
   await call('volunteer',review,403,approved)
   await call('manager',review,400,{outcome:'partially_confirmed',verified_minutes:121})
+  await call('manager',review,201,approved)
+  // A subsequent correction must not leave the same activity counted in
+  // multiple dashboard outcomes or inflate the verified duration.
   await call('manager',review,201,{outcome:'partially_confirmed',verified_minutes:90})
+  const dashboard = await call('director','/api/admin/dashboard',200)
+  assert.deepEqual(dashboard.verification,{submitted:1,confirmed:0,partial:1,disputed:0})
+  assert.equal(dashboard.summary.verified_minutes,90)
   await call('director',issue,403,{})
   assert.match((await call('manager',issue,409,{})).error,/disabled/)
   env.DEPLOYMENT_ENVIRONMENT='production'

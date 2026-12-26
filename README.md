@@ -4,7 +4,7 @@
 
 [Brand and printable vector artwork](docs/brand.md)
 
-Responsive public-facing community site and volunteer/community data foundation.
+Responsive public-facing community site and volunteer/community data foundation. The canonical source repository is [CommonWealth-Collective/CommonWealth-Collective](https://github.com/CommonWealth-Collective/CommonWealth-Collective). The project is in a pre-launch, synthetic-data-only phase; source implementation, a built artifact, deployment and formal organizational adoption are distinct milestones.
 
 **Synthetic data only.** [Open the preview](https://preview.commonwealthcollective.website/). The apex and www serve the same test environment. Do not submit real personal information or issue genuine certificates.
 
@@ -34,10 +34,18 @@ Published filing-fee references checked December 2026: [California nonprofit art
 
 ## Front end
 - React 19, TypeScript, Vite, Lucide icons.
-- Public Home, About, Get Involved, Membership, Calendar, Fundraising, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
+- Public Home, About, People, Get Involved, Membership, Calendar, Fundraising, Financial Accountability, Meeting Archive, Account, Terms & Privacy, Volunteer Confirmation, Proposed Bylaws, and Safety Policies and Forms views; authenticated volunteer workspace and discussion forum.
 - The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: +1 (213) 875-1186, admin@commonwealthcollective.website; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.website.
 - Punk/zine-inspired visual system.
-- Local development with Node 22.18+ or 24: `npm ci && npm run dev`. Run `npm test` and `npm run build` before review.
+- Node 24 is the tested CI and release baseline. See [local development and release verification](docs/development-and-release.md) for the public UI, API and private admin workflows.
+
+## Volunteer workspace and community exchange
+
+The responsive volunteer workspace uses compact, keyboard-accessible sections for profile details, organizations, contribution records, certificates and private media. Long policies and forms use explicit disclosures, so the first view remains concise; deliberately expanded content can scroll normally and is never clipped. The profile overview summarizes the volunteer’s reported name, biography, skills and reviewed qualifying hours.
+
+The [private media workflow](docs/profile-media.md) supports images and videos with per-file optional promotional consent, revocation, deletion and short-lived owner-only previews. The default is private, including for profiles with a public visibility preference; there is no automatic website publication. A separate isolated, encrypted test storage stack and migration must be deployed before uploads are available. Production requires a reviewed malware-screening and promotional publication process.
+
+The [community exchange](docs/skill-exchange.md) supports authenticated skill offers, requests for volunteers, organizational needs, discussion threads, search, filters and author closing/reopening. Affiliations are self-reported; no contact details are pulled from profiles. Governance topics remain membership-restricted. Existing disclosure, attestation and moderation controls remain in force.
 
 ## Public meeting archive
 
@@ -54,8 +62,8 @@ Amazon Cognito handles account login. See [authentication setup and self-reporte
 
 ## Private administration
 - Separate Cognito-authenticated admin SPA under `apps/admin`, served by Nginx on a dedicated private EC2 host.
-- The same host runs the API process on loopback only; Nginx proxies `/api/` to it. The API uses IAM database authentication and the Aurora Global Database writer endpoint.
-- Admin host has no public IP, no SSH ingress, IMDSv2 required, KMS-encrypted EBS, Systems Manager management, TLS-only ingress from configured VPN CIDRs, and scoped IAM permissions.
+- The same host runs the API process on loopback only; Nginx proxies `/api/` to it. The API uses IAM database authentication. The isolated test uses the regional test writer; the proposed production topology uses the Aurora Global Database writer endpoint.
+- Admin host has no public IP, no SSH ingress, IMDSv2 required, KMS-encrypted EBS, Systems Manager management, TLS-only ingress via approved VPN connectivity or Systems Manager loopback tunnel, and scoped IAM permissions.
 - Directors are read-only; managers/admins can triage tickets. The dashboard reports monthly/all-time volunteer leaders, totals, collective-building subset, and members eligible to apply under the current approved membership policy.
 - The single-instance admin host is not AZ-resilient. A warm standby is required for high availability.
 
@@ -64,24 +72,24 @@ Amazon Cognito handles account login. See [authentication setup and self-reporte
 - Contact details are stored separately from discoverable profile data. Profile and contact visibility are independently controlled.
 - Directors are read-only for private contacts and qualifying-hours records. Manager/admin actions are privileged and audited.
 - Qualifying membership time is a separate append-only ledger with actor and reason; it is not a participant-editable total and must not be inferred from unreviewed activity.
-- Forum access is member-only; moderator controls are manager/admin.
+- Forum access is authenticated: operational/community categories support volunteers; governance and collective-development categories require formal membership. Manager/admin moderation and row-level authorization remain distinct from ordinary participation.
 - Admin must be a separately deployed private-network application accessible only through AWS Systems Manager or approved VPN connectivity. It must not be a hidden public route or bundled into the public frontend.
 - Target AWS topology, encryption, retention, backup, regional failover, and post-quantum crypto-agility are documented in [production architecture](docs/production-architecture.md).
 - Feature boundaries are documented in [volunteer and admin features](docs/volunteer-and-admin-features.md).
 - Public-facing [website terms and privacy policy](docs/website-terms-and-privacy.md) are a draft and require formal organizational adoption and California counsel review before launch.
-- Monthly certification signer is configured as CK Cameron, Founder and Executive Director. Certificate issuance remains disabled until the authorized actual signature asset is uploaded to encrypted private storage.
+- Monthly certification signer is designated as CK Cameron, Founder and Executive Director. The source implements itemized HTML certificates and ML-DSA proofs. Genuine issuance is disabled on test/public surfaces and must remain off until the exact approved signature asset is privately installed, the pinned digest and signing key are verified, and production gates are met.
 
 ## Deployment status
 
-On December 24, 2026, the regional preview passed all 16 public HTTPS checks. CloudFront connects over HTTPS to a private load balancer. ECS scales from two to six Fargate tasks in Oregon. The isolated administration host serves HTTPS on loopback over an SSM tunnel. The API connects to Aurora using IAM and certificate-validated TLS.
+A prior regional preview passed HTTPS smoke checks on December 24, 2026; that does not attest this checkout or a future release. The source is the release candidate, not a declaration that every feature below is live. CloudFront connects over HTTPS to a private load balancer. ECS scales from two to six Fargate tasks in Oregon. The isolated administration host serves HTTPS on loopback over an SSM tunnel. The API connects to Aurora using IAM and certificate-validated TLS.
 
 The [cryptography guide](docs/cryptography.md) explains how to verify the negotiated groups. We observed X25519MLKEM768 on sampled viewer and load-balancer-to-task connections. Aurora negotiated P-256. The preview publishes an ML-DSA-87 [test verification key](https://commonwealthcollective.website/api/public/certificate-keys). Genuine issuance is disabled.
 
 ## Launch gates
-Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.
+Before public launch: verify the precise source commit and deployed artifacts; repeat authenticated flows on isolated Aurora and Cognito; validate RLS for every role and ownership boundary; review media authorization, consent, object lifecycle and retention; complete scoped private administration, monitoring, WAF, VPN and backups; exercise failover and restores; and complete legal, privacy and security reviews. Track open issues in the [canonical repository](https://github.com/CommonWealth-Collective/CommonWealth-Collective/issues).
 
 ## Governance decisions still required
-Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.
+Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. The draft bylaws propose 20 qualifying hours and name the current proposed founder and executive director; the actual membership application threshold is controlled by an adopted, effective database policy, not by draft copy.
 
 ## Proposed founding governance
 

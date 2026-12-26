@@ -50,7 +50,7 @@ export function MeetingArchive(){
   {error?<p role="alert">The archive is temporarily unavailable.</p>:!feed?<p role="status">Loading meeting archive…</p>:
    feed.meetings.length===0?<p>No public meeting records have been published yet.</p>:feed.meetings.map(row=><article key={row.id} className="archive-entry">
     <header><time dateTime={row.meeting_date.slice(0,10)}>{row.meeting_date.slice(0,10)}</time>{row.is_test&&<strong>FICTIONAL TEST RECORD</strong>}</header>
-    <h3>{row.title}</h3><h4>PUBLIC AGENDA</h4><p>{row.agenda}</p>
+    <h3>{row.title}</h3><h4>PUBLIC AGENDA</h4>{row.agenda.length>140?<details><summary>Read full agenda</summary><p>{row.agenda}</p></details>:<p>{row.agenda}</p>}
     <button type="button" className="archive-toggle" aria-expanded={open===row.id} onClick={()=>setOpen(open===row.id?null:row.id)}>{open===row.id?'CLOSE RECORD':'READ MINUTES / TRANSCRIPT / RECORDING'}</button>
     {open===row.id&&<MeetingDetail key={row.id} id={row.id}/>}
    </article>)}
