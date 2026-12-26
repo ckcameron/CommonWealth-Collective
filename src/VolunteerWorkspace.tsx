@@ -4,6 +4,7 @@ import { ArrowUpRight, CalendarDays, Clock3, UserRound } from 'lucide-react'
 import { api, type Session } from './lib/api'
 import { VolunteerCertificates } from './VolunteerCertificates'
 import {ProfileMedia} from './ProfileMedia'
+import {ForumProfileCard} from './ForumProfileCard'
 
 type ProfileData = {
   displayName: string | null
@@ -12,6 +13,7 @@ type ProfileData = {
     interests: string[]
     skills_offered: string[]
     profile_visibility: 'private' | 'members' | 'public'
+    forum_consent_at: string | null
   } | null
   contact: {
     contact_email: string | null
@@ -129,6 +131,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
       interests,
       skills_offered,
       profile_visibility: field(fields, 'profile_visibility'),
+      forum_share: fields.get('forum_share')==='on' && field(fields,'profile_visibility')!=='private',
       contact_email: field(fields, 'contact_email') || null,
       contact_phone: field(fields, 'contact_phone') || null,
       contact_website: field(fields, 'contact_website') || null,
@@ -137,15 +140,15 @@ function ProfileWorkspace({ session }: { session: Session }) {
     return 'Profile saved.'
   })
   return <div className="profile-overhaul">
-    <header className="profile-summary"><UserRound size={42}/><div><strong>{data?.displayName&&data.displayName.toLowerCase()!=='new member'?data.displayName:session.reportedName??'Volunteer'}</strong><span>{session.email}</span></div></header>
-    <nav className="profile-tabs" aria-label="Profile sections">{['overview','organizations','contributions','certificates','media'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}</nav>
+    <header className="profile-summary"><UserRound size={42}/><div><strong>{data?.displayName&&data.displayName.toLowerCase()!=='new member'?data.displayName:session.reportedName??'Volunteer'}</strong><span>Volunteer profile</span></div></header>
+    <nav className="profile-tabs" aria-label="Profile sections">{['overview','forum profile','organizations','contributions','certificates','media'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}</nav>
     {tab==='overview'&&<section className="workspace-card profile-card">
       <h2>YOUR DETAILS</h2>
       {status}
       {data&&<div className="profile-overview">
         <p className="profile-bio">{profile?.biography||'Tell the Collective a little about yourself, your interests, and the skills you offer.'}</p>
         <div className="profile-tags" aria-label="Skills offered">{profile?.skills_offered.slice(0,8).map((skill,i)=><span key={i}>{skill}</span>)}</div>
-        <small>Profile preference: {profile?.profile_visibility??'private'}. Personal media always remains private until separately authorized and reviewed.</small>
+        <small>Profile preference: {profile?.profile_visibility??'private'}. Forum sharing: {profile?.forum_consent_at?'enabled':'off'}. Personal media remains private.</small>
       </div>}
       {data && <details className="profile-edit"><summary>EDIT PROFILE</summary><form onSubmit={save.submit} className="workspace-form">
         <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName && data.displayName.toLowerCase() !== 'new member' ? data.displayName : session.reportedName ?? ''}/></label>
@@ -154,8 +157,9 @@ function ProfileWorkspace({ session }: { session: Session }) {
         <label>INTERESTS (comma separated)<input name="interests" defaultValue={profile?.interests.join(', ')}/></label>
         <label>SKILLS OFFERED (comma separated)<input name="skills_offered" defaultValue={profile?.skills_offered.join(', ')}/></label>
         <label>PROFILE VISIBILITY<select name="profile_visibility" defaultValue={profile?.profile_visibility ?? 'private'}>
-          <option value="private">Private</option><option value="members">Members</option><option value="public">Public</option>
+          <option value="private">Private</option><option value="members">Members</option><option value="public">All signed-in forum participants</option>
         </select></label>
+        <label className="forum-consent"><input name="forum_share" type="checkbox" defaultChecked={Boolean(profile?.forum_consent_at)}/> I explicitly agree to share my self-reported name, biography, interests and skills with the selected audience in the skill exchange forum. Do not put private details in these fields. Private visibility overrides this choice; uncheck and save to withdraw.</label>
         <details><summary>OPTIONAL CONTACT INFORMATION</summary><div className="profile-fields">
         <label>CONTACT EMAIL<input name="contact_email" type="email" maxLength={254} defaultValue={contact?.contact_email ?? ''}/></label>
         <label>PHONE<input name="contact_phone" type="tel" maxLength={40} defaultValue={contact?.contact_phone ?? ''}/></label>
@@ -163,6 +167,11 @@ function ProfileWorkspace({ session }: { session: Session }) {
         </div></details><button className="account-submit" disabled={save.busy}>SAVE PROFILE <ArrowUpRight size={15}/></button>
       </form></details>}{save.status}
     </section>}
+      {tab==='forum profile'&&<section className="workspace-card"><h2>YOUR SKILL EXCHANGE PROFILE</h2>{status}
+        {data&&<><p>{!profile?.forum_consent_at?'Private preview only. Enable sharing and choose an audience in Edit Profile.':profile.profile_visibility==='members'?'Visible to signed-in voting members on your forum contributions.':'Visible to signed-in forum participants on your forum contributions.'}</p>
+        <ForumProfileCard profile={{display_name:data.displayName||session.reportedName||'Volunteer',biography:profile?.biography??null,interests:profile?.interests??[],skills_offered:profile?.skills_offered??[]}}/>
+        <button className="account-switch" onClick={()=>setTab('overview')}>Edit profile and sharing preferences</button></>}
+      </section>}
       {tab==='organizations'&&<Organizations session={session}/>}
       {tab==='overview'&&qualifyingMinutes !== undefined && <section className="workspace-card">
         <div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>

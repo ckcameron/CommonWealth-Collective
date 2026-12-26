@@ -84,6 +84,7 @@ test('mobile skill exchange creates an organization request, opens the thread an
       posts.unshift({...b,id:'fictional-thread',created_at:'2026-01-01T00:00:00Z',closed_at:null,owned:true})
       return route.fulfill({status:201,json:{post:{id:'fictional-thread'}}})
     }
+    if(u.pathname==='/api/forum/fictional-thread/author-profile')return route.fulfill({json:{profile:{display_name:'Fictional profile author',biography:'Shared biography',interests:['community'],skills_offered:['repair']}}})
     if(u.pathname==='/api/forum/fictional-thread/replies'){
       if(req.method()==='GET')return route.fulfill({json:{replies,hasMore:false}})
       replies.push({id:'reply1',body:req.postDataJSON().body,created_at:'2026-01-01T00:00:00Z'})
@@ -103,9 +104,50 @@ test('mobile skill exchange creates an organization request, opens the thread an
   await composer.getByRole('button',{name:'POST',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Volunteer repair day'})).toBeVisible()
   await expect(page.getByText(/Fictional Local Group.*self-reported/)).toBeVisible()
+  await page.getByRole('button',{name:'View author profile'}).click()
+  await expect(page.getByText('Fictional profile author',{exact:true})).toBeVisible()
+  await expect(page.getByText('Shared biography',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Close author profile'}).click()
   await page.getByRole('button',{name:'Open discussion and replies'}).click()
   await page.getByLabel('Reply',{exact:true}).fill('I can volunteer for this event.')
   await page.getByRole('button',{name:'Post reply',exact:true}).click()
   await expect(page.getByText('I can volunteer for this event.',{exact:true})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+})
+
+test('volunteer author card sharing is off until affirmatively selected and can be withdrawn',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  let visibility='private',sharing=false
+  const choices:boolean[]=[]
+  await page.route('**/api/profile',async route=>{
+    const req=route.request()
+    expect(req.headers().authorization).toBe('Bearer synthetic-test-token')
+    if(req.method()==='PUT'){
+      const b=req.postDataJSON()
+      visibility=b.profile_visibility; sharing=b.forum_share;choices.push(sharing)
+      return route.fulfill({json:{ok:true}})
+    }
+    return route.fulfill({json:{displayName:'Synthetic Volunteer',profile:{biography:'A fictional profile',interests:['learning'],skills_offered:['repair'],profile_visibility:visibility,forum_consent_at:sharing?'2026-12-26T00:00:00Z':null},contact:null,qualifyingMinutes:0,membershipThresholdMinutes:null}})
+  })
+  await page.goto(fixture)
+  await page.getByText('EDIT PROFILE',{exact:true}).click()
+  const consent=page.getByRole('checkbox',{name:/explicitly agree to share/})
+  await expect(consent).not.toBeChecked()
+  await page.getByLabel('PROFILE VISIBILITY').selectOption('public')
+  await expect(consent).not.toBeChecked()
+  await consent.check()
+  await page.getByRole('button',{name:/SAVE PROFILE/}).click()
+  await expect(page.getByText('Profile saved.',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Forum profile',exact:true}).click()
+  await expect(page.getByText('Visible to signed-in forum participants on your forum contributions.')).toBeVisible()
+  await expect(page.getByText('A fictional profile',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:/Edit profile and sharing preferences/}).click()
+  await page.getByText('EDIT PROFILE',{exact:true}).click()
+  await expect(consent).toBeChecked()
+  await consent.uncheck()
+  await page.getByRole('button',{name:/SAVE PROFILE/}).click()
+  await expect(page.getByText('Profile saved.',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Forum profile',exact:true}).click()
+  await expect(page.getByText(/Private preview only/)).toBeVisible()
+  expect(choices).toEqual([true,false])
 })

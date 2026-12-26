@@ -29,7 +29,7 @@ test('revised acceptance is version-bound, acknowledges safety, and does not wai
   assert.match(read('src/App.tsx'),/riskAcknowledged:true/)
   for(const path of ['src/TermsPrivacy.tsx','docs/website-terms-and-privacy.md']){
     const legal=read(path)
-    assert.match(legal,/2026-12-25-v4/,path)
+    assert.match(legal,/2026-12-26-v5/,path)
     assert.match(legal,/own negligence/,path)
     assert.match(legal,/media consent.{0,35}(?:optional|separate)/i,path)
     assert.match(legal,/24 hours/,path)

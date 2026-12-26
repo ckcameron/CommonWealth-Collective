@@ -81,7 +81,14 @@ export function RiskPolicies(){
       <p className="legal-updated">DRAFTS FOR REVIEW · NO ADOPTION OR INSURANCE COVERAGE IMPLIED</p>
       <h2>Care is a practice. Safety is a responsibility.</h2>
       <p>Blank drafts for volunteer safety and operations. Do not enter personal details or post completed forms here.</p>
-      <CompactDisclosure title="Review and private submission instructions"><p>These are the Collective’s proposed operational safeguards and blank forms for volunteers, authorized drivers, partner hosts and event participants. Before official use, the board must adopt the policies and approve the forms after legal and insurance review.</p>
+      <CompactDisclosure title="Documents & private submissions"><p>These are the Collective’s proposed operational safeguards and blank forms for volunteers, authorized drivers, partner hosts and event participants. Before official use, the board must adopt the policies and approve the forms after legal and insurance review.</p>
+      <h3>Organizational documents</h3><ul>
+        <li><a href="/bylaws">Complete proposed founding bylaws</a> (pending formal adoption)</li>
+        <li><a href="/terms-and-privacy">Terms, privacy policy and user agreement</a></li>
+        <li><a href="/volunteer-confirmation">Volunteer confirmation and certification information</a></li>
+        <li><a href="/financial-accountability">Financial records and fundraising</a></li>
+        <li><a href="https://github.com/CommonWealth-Collective/CommonWealth-Collective/tree/main/docs" target="_blank" rel="noopener noreferrer">Public organizational documentation and source repository</a></li>
+      </ul>
       <p>Read or print a blank template, or download its editable Markdown source. Do not enter personal details here or post completed forms to GitHub. Completed forms, incident reports, driver credentials, insurance documents and equipment details must be handled privately by the authorized manager.</p></CompactDisclosure>
     </div>
     <CompactDisclosure title="Choose a policy or blank form (10 documents)"><nav className="risk-document-nav" aria-label="Policies and forms">

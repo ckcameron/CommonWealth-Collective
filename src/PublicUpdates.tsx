@@ -34,7 +34,7 @@ function EventList({items,empty}:{items:EventItem[];empty:string}){
   </>
 }
 
-export function EventArchive(){
+export function EventArchive({showPast=false}:{showPast?:boolean}={}){
  const [upcoming,setUpcoming]=useState<EventItem[]>([])
  const [past,setPast]=useState<EventItem[]>([])
  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -50,10 +50,11 @@ export function EventArchive(){
      .catch(() => { if (active) setState('error') })
    return () => { active = false }
  }, [])
- if (state !== 'ready') return <section className="event-archive" role="status">
+ useEffect(()=>{if(showPast&&state==='ready')document.getElementById('past-events')?.scrollIntoView({block:'start'})},[showPast,state])
+ if (state !== 'ready') return <section id="past-events" className="event-archive" role="status">
    {state === 'loading' ? 'Loading events…' : 'The calendar is temporarily unavailable. Please try again later.'}
  </section>
- return <><section className="event-archive"><div className="section-label">UPCOMING EVENTS</div>{upcoming.length?<EventList items={upcoming} empty="No upcoming public events have been announced yet."/>:<div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><h2>GOOD THINGS<br/> ARE IN THE WORKS.</h2><p>Confirmed public events will appear here.</p></div>}</section><details className="event-archive past-events"><summary>PAST EVENTS / THE ARCHIVE</summary><EventList items={past} empty="Past events will appear here after they are completed and published."/></details></>
+ return <><section className="event-archive"><div className="section-label">UPCOMING EVENTS</div>{upcoming.length?<EventList items={upcoming} empty="No upcoming public events have been announced yet."/>:<div className="calendar-empty"><div className="calendar-icon"><CalendarDays size={48}/></div><h2>GOOD THINGS<br/> ARE IN THE WORKS.</h2><p>Confirmed public events will appear here.</p></div>}</section><details id="past-events" className="event-archive past-events" open={showPast||undefined}><summary>PAST EVENTS, MEDIA & STORIES</summary><p>Read published event stories and descriptions. Consent-cleared media will appear when published; no unpublished media is shown.</p><EventList items={past} empty="Past events will appear here after they are completed and published."/></details></>
 }
 
 export function UpcomingEvents(){
@@ -107,7 +108,7 @@ export function MemberMeetings({session,onSignIn,showNotes=false}:{session:Sessi
     {!session?<button className="member-meeting-action" onClick={onSignIn}>Sign in to view member meetings</button>:error?<p role="status">{error}</p>:!data?<p role="status">Loading member meetings…</p>:<>
       {meetings?.length?<div className="announcement-list">{meetings.map(meeting=>{
         const url=safeMeetingUrl(meeting.join_url)
-        return <article key={meeting.id}><h3>{meeting.title}</h3><p><time dateTime={meeting.starts_at}>{new Date(meeting.starts_at).toLocaleString()}</time> – <time dateTime={meeting.ends_at}>{new Date(meeting.ends_at).toLocaleString()}</time></p>{url&&<a className="member-meeting-action" href={url} target="_blank" rel="noopener noreferrer">Join {meeting.title}</a>}</article>
+        return <article key={meeting.id}><h3>{meeting.title}</h3><p><time dateTime={meeting.starts_at}>{new Date(meeting.starts_at).toLocaleString()}</time> – <time dateTime={meeting.ends_at}>{new Date(meeting.ends_at).toLocaleString()}</time></p>{url&&<a className="member-meeting-action" href={url} target="_blank" rel="noopener noreferrer">Join {meeting.title}</a>}{!url&&<p>Join link currently unavailable.</p>}</article>
       })}</div>:<p>No upcoming member meetings have been scheduled yet.</p>}
       {showNotes&&<div className="member-notes"><h3>PUBLISHED MEETING NOTES</h3>{data.notes.length?data.notes.map(note=><details key={note.id}><summary>{note.title} · {new Date(note.published_at).toLocaleDateString()}</summary><p>{note.notes_markdown}</p></details>):<p>No meeting notes have been published yet.</p>}</div>}
     </>}

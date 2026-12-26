@@ -25,6 +25,7 @@ Apply all numbered scripts in filename order to a new Aurora PostgreSQL database
 18. `015_financial_accountability.sql` adds exact-cent funding and expenditure records with manager review, public publication, and audit history. See [financial accountability](../../docs/financial-accountability.md).
 19. `016_profile_media.sql` adds owner-only version-pinned private profile media, explicit consent receipts and revocation. See [profile media](../../docs/profile-media.md).
 20. `017_skill_exchange.sql` extends existing forum posts with structured opportunities and closes replies on closed exchanges while preserving category RLS. See [skill exchange](../../docs/skill-exchange.md).
+21. `018_forum_profiles.sql` adds explicit opt-in sharing for forum author cards. See [forum profiles](../../docs/forum-profiles.md).
 
 ## Request identity
 

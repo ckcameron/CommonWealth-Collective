@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react'
 import type { Login } from './lib/auth'
 import type { Session } from './lib/api'
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Menu, Plus, X } from 'lucide-react'
@@ -9,7 +9,7 @@ import { CommunityForum } from './CommunityForum'
 import { AnnouncementFeed, EventArchive, OrganizationDirectory, UpcomingEvents, MemberMeetings } from './PublicUpdates'
 import { TermsPrivacy } from './TermsPrivacy'
 import { CompactDisclosure } from './CompactDisclosure'
-import { People } from './People'
+import { People, FounderPortrait } from './People'
 import collectiveMark from './assets/commonwealth-mark.svg'
 import { FundraisingRoadmap } from './Fundraising'
 import { FinancialAccountability } from './FinancialAccountability'
@@ -23,21 +23,16 @@ import { pageForPath, pagePaths, pageTitles, type Page } from './lib/routes'
 
 const RiskPolicies = lazy(()=>import('./RiskPolicies').then(module=>({default:module.RiskPolicies})))
 
-const nav: { id: Page; label: string }[] = [
-  { id: 'about', label: 'ABOUT' },
-  { id: 'people', label: 'PEOPLE' },
-  { id: 'terms', label: 'TERMS & PRIVACY' },
-  { id: 'riskPolicies', label: 'SAFETY & FORMS' },
-  { id: 'confirmation', label: 'VOLUNTEER CONFIRMATION' },
-  { id: 'volunteer', label: 'GET INVOLVED' },
-  { id: 'membership', label: 'MEMBERSHIP' },
-  { id: 'fundraising', label: 'FUNDRAISING' },
-  { id: 'calendar', label: 'CALENDAR' },
-  { id: 'meetingArchive', label: 'MEETING ARCHIVE' },
-  { id: 'forum', label: 'SKILLS EXCHANGE' },
-  { id: 'profile', label: 'MY PROFILE' },
+type NavigationItem={id:Page;label:string;anchor?:string}
+const navigationGroups:{label:string;items:NavigationItem[]}[]=[
+  {label:'ABOUT',items:[
+    {id:'about',label:'Organization & mission'},{id:'people',label:'Members & board'},{id:'finance',label:'Financial records'},
+    {id:'meetingArchive',label:'Meetings, notes & announcements'},{id:'bylaws',label:'Proposed founding bylaws'},
+    {id:'riskPolicies',label:'Forms & documentation'},{id:'terms',label:'Terms & privacy'},{id:'confirmation',label:'Volunteer confirmation'}]},
+  {label:'GET INVOLVED',items:[{id:'volunteer',label:'Volunteer opportunities'},{id:'signup',label:'Sign up'},{id:'forum',label:'Skills exchange'},{id:'membership',label:'Membership'}]},
+  {label:'EVENTS',items:[{id:'calendar',label:'Calendar'},{id:'calendar',anchor:'past-events',label:'Past events, media & stories'},{id:'calendar',anchor:'meeting-conference',label:'Meeting conferences'}]},
+  {label:'ACCOUNT',items:[{id:'account',label:'Account information / sign in'},{id:'profile',label:'My profile'}]},
 ]
-
 function follow(event: MouseEvent<HTMLAnchorElement>, page: Page, go: (p: Page) => void) {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
@@ -52,21 +47,44 @@ function followLegal(event: MouseEvent<HTMLAnchorElement>, section: 'terms'|'pri
   window.history.replaceState(null, '', pagePaths.terms+'#'+section)
 }
 
-function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
+function Header({ page, go }: { page: Page | null; go: (p: Page, anchor?:string) => void }) {
   const [open, setOpen] = useState(false)
-  return <header className="site-header">
-    <a href={pagePaths.home} className="wordmark" onClick={event => follow(event, 'home', go)} aria-label="CommonWealth Collective home">
+  const [group,setGroup]=useState<string|null>(null)
+  const headerRef=useRef<HTMLElement>(null)
+  const mobileRef=useRef<HTMLButtonElement>(null)
+  const close=()=>{setOpen(false);setGroup(null)}
+  useEffect(()=>{
+    const outside=(event:PointerEvent)=>{if(!headerRef.current?.contains(event.target as Node))close()}
+    document.addEventListener('pointerdown',outside)
+    return()=>document.removeEventListener('pointerdown',outside)
+  },[])
+  return <header className="site-header" ref={headerRef} onKeyDown={event=>{
+    if(event.key!=='Escape')return
+    if(group){event.preventDefault();headerRef.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"].nav-group-toggle')?.focus();setGroup(null)}
+    else if(open){event.preventDefault();close();mobileRef.current?.focus()}
+  }}>
+    <a href={pagePaths.home} className="wordmark" onClick={event => follow(event, 'home',p=>{go(p);close()})} aria-label="CommonWealth Collective home">
       <img className="wordmark-icon" src={collectiveMark} alt="" width="42" height="42"/>
       <span className="wordmark-name">COMMONWEALTH<br />COLLECTIVE</span>
     </a>
-    <div className="mobile-account-action">
-      {signupAvailable ? <a href={pagePaths.signup} onClick={event => follow(event, 'signup', p => {go(p); setOpen(false)})}>SIGN UP</a> : <a href={pagePaths.account} onClick={event => follow(event, 'account', p => {go(p); setOpen(false)})}>SIGN IN</a>}
-    </div>
-    <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open} aria-controls="main-navigation">{open ? <X /> : <Menu />}</button>
-    <nav id="main-navigation" className={open ? 'nav nav-open' : 'nav'} aria-label="Main navigation">
-      {nav.map(item => <a key={item.id} href={pagePaths[item.id]} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'nav-link active' : 'nav-link'} onClick={event => follow(event, item.id, p => { go(p); setOpen(false) })}>{item.label}</a>)}
-      {signupAvailable && <a href={pagePaths.signup} className="nav-join" onClick={event => follow(event, 'signup', p => { go(p); setOpen(false) })}>SIGN UP <ArrowUpRight size={15} /></a>}
-      <a href={pagePaths.account} className="nav-join" onClick={event => follow(event, 'account', p => { go(p); setOpen(false) })}>ACCOUNT / SIGN IN <ArrowUpRight size={15} /></a>
+    <div className="mobile-account-action">{signupAvailable ?
+      <a href={pagePaths.signup} onClick={event=>follow(event,'signup',p=>{go(p);close()})}>SIGN UP</a>:
+      <a href={pagePaths.account} onClick={event=>follow(event,'account',p=>{go(p);close()})}>SIGN IN</a>}</div>
+    <button ref={mobileRef} className="mobile-menu" onClick={()=>{setOpen(!open);setGroup(null)}} aria-label="Toggle navigation" aria-expanded={open} aria-controls="main-navigation">{open?<X/>:<Menu/>}</button>
+    <nav id="main-navigation" className={open?'nav grouped-nav nav-open':'nav grouped-nav'} aria-label="Main navigation">
+      {navigationGroups.map((entry,index)=><div className="nav-group" key={entry.label}>
+        <button className={'nav-group-toggle nav-link'+(entry.items.some(item=>item.id===page)?' active':'')} type="button"
+          aria-expanded={group===entry.label} aria-controls={'nav-group-'+index} onClick={()=>setGroup(group===entry.label?null:entry.label)}>
+          {entry.label}<span aria-hidden="true">▾</span>
+        </button>
+        <ul id={'nav-group-'+index} className="nav-submenu" hidden={group!==entry.label}>
+          {entry.items.filter(item=>item.id!=='signup'||signupAvailable).map(item=><li key={item.id+(item.anchor??'')}>
+            <a href={pagePaths[item.id]+(item.anchor?'#'+item.anchor:'')} aria-current={page===item.id&&!item.anchor?'page':undefined}
+              onClick={event=>follow(event,item.id,p=>{go(p,item.anchor);close()})}>{item.label}</a>
+          </li>)}
+          {entry.label==='ABOUT'&&<li><a href="https://github.com/CommonWealth-Collective/CommonWealth-Collective" target="_blank" rel="noopener noreferrer" onClick={close}>Git repository ↗</a></li>}
+        </ul>
+      </div>)}
     </nav>
   </header>
 }
@@ -95,6 +113,7 @@ function Home({ go, session }: { go: (p: Page) => void; session: Session | null 
       <div className="hero-side">LOS ANGELES · EVERYWHERE<br />EST. BY THE PEOPLE</div>
       <div className="hero-index">01 / 05</div>
     </section>
+    <section className="home-fundraising" aria-labelledby="home-fundraising-heading"><div><h2 id="home-fundraising-heading">HELP FUND THE $5,000 LAUNCH.</h2><p>Proposed startup budget: formation, first-year services, insurance and outreach. Not funds received.</p></div><a className="text-link" href={pagePaths.fundraising} onClick={event=>follow(event,'fundraising',go)}>VIEW FUNDRAISING &amp; PLEDGE OPTIONS <ArrowUpRight size={17}/></a></section>
     <CompactDisclosure title="Announcements"><AnnouncementFeed /></CompactDisclosure>
     <CompactDisclosure title="Upcoming events"><UpcomingEvents /></CompactDisclosure>
     <CompactDisclosure title="Weekly member meetings"><MemberMeetings key={session?.sub ?? 'anonymous'} session={session} onSignIn={()=>go('account')}/></CompactDisclosure>
@@ -136,7 +155,7 @@ function About({go}:{go:(p:Page)=>void}) {
       <p>We consider these requirements a slight and an insult to the struggle of people who are already struggling. Access to healthcare and food should not be turned into an administrative test of deservingness. Our commitment is to dignity, practical solidarity, and policies that reduce hardship rather than compound it.</p>
     </section></CompactDisclosure>
     <CompactDisclosure title="Be excellent to each other"><section className="excellent"><Eyebrow>OUR CULTURAL NORTH STAR</Eyebrow><h2>BE EXCELLENT<br />TO EACH OTHER<span>.</span></h2><p>This principle was inspired in part by the founder's time at Noisebridge, the community-run hackerspace in San Francisco. It is a reminder that how we treat one another is not separate from what we build — it is the foundation of it. This principle guides everything we do.</p><p>Patriarchy, racism, sexism, ableism, homophobia, transphobia and other oppressive dynamics have no place here and will not be tolerated.</p><p>CommonWealth Collective is independently organized and is not affiliated with Noisebridge.</p></section></CompactDisclosure>
-    <CompactDisclosure title="Governance and founding leadership"><section className="governance"><Eyebrow>HOW WE ORGANIZE</Eyebrow><h2>POWER FLOWS<br />THROUGH THE PEOPLE.</h2><div className="governance-grid"><div><b>THE MEMBERS</b><p>Members are the ultimate authority in the shared space, elect the board and shape the Collective’s direction, subject to law and the board’s statutory duties. The proposed initial membership comprises the board, manager/executive director and selected founding members. Member meetings are weekly, never less than monthly.</p></div><div><b>THE BOARD</b><p>Directors are selected by the voting members and share responsibility for official operations, corporate affairs and fiduciary oversight. The board selects and may remove the manager/executive director.</p></div><div><b>THE COLLECTIVE MANAGER</b><p>The manager/executive director coordinates daily operations, maintains and administers the website, implements authorized decisions and reports to the board and membership.</p></div></div><p>Infrastructure access is limited to specifically authorized members and directors, granted at the discretion of existing authorized access holders subject to manager confirmation, least privilege and lawful oversight. No office or membership automatically confers access.</p><p>Proposed amendments may be discussed at any member meeting and adopted by consensus, or consensus minus one when circumstances warrant and lawful voting requirements are met.</p><a className="text-link" href={pagePaths.bylaws}>READ THE PROPOSED FOUNDING BYLAWS <ArrowUpRight size={17}/></a><p className="small-note">Draft for discussion; not yet formally adopted.</p><div className="founder-about"><Eyebrow>FOUNDING LEADERSHIP</Eyebrow><h3>CK CAMERON</h3><p>Founder, Executive Director and interim manager. CK is an enterprise systems and cloud architect, engineer, and community organizer with a background in sociology, technical education, and conflict mediation. His time at Noisebridge and Free Geek informs the Collective’s belief that knowledge and practical skills are a common resource.</p><a className="text-link" href={pagePaths.people}>READ CK’S BIOGRAPHY <ArrowUpRight size={17}/></a></div><section className="board-about" aria-label="Proposed founding board"><Eyebrow>PROPOSED FOUNDING BOARD</Eyebrow>{foundingBoardCandidates.map(candidate=><div key={candidate.name}><h3>{candidate.name}</h3><p>{candidate.role}</p><p className="small-note">{candidate.status}.</p></div>)}<a className="text-link" href={pagePaths.people}>VIEW THE FOUNDING BOARD <ArrowUpRight size={17}/></a></section><p className="small-note">Director biographies and photos will be published once the initial directors have confirmed their appointments and approved publication.</p></section></CompactDisclosure>
+    <CompactDisclosure title="Governance and founding leadership"><section className="governance"><Eyebrow>HOW WE ORGANIZE</Eyebrow><h2>POWER FLOWS<br />THROUGH THE PEOPLE.</h2><div className="governance-grid"><div><b>THE MEMBERS</b><p>Members are the ultimate authority in the shared space, elect the board and shape the Collective’s direction, subject to law and the board’s statutory duties. The proposed initial membership comprises the board, manager/executive director and selected founding members. Member meetings are weekly, never less than monthly.</p></div><div><b>THE BOARD</b><p>Directors are selected by the voting members and share responsibility for official operations, corporate affairs and fiduciary oversight. The board selects and may remove the manager/executive director.</p></div><div><b>THE COLLECTIVE MANAGER</b><p>The manager/executive director coordinates daily operations, maintains and administers the website, implements authorized decisions and reports to the board and membership.</p></div></div><p>Infrastructure access is limited to specifically authorized members and directors, granted at the discretion of existing authorized access holders subject to manager confirmation, least privilege and lawful oversight. No office or membership automatically confers access.</p><p>Proposed amendments may be discussed at any member meeting and adopted by consensus, or consensus minus one when circumstances warrant and lawful voting requirements are met.</p><a className="text-link" href={pagePaths.bylaws}>READ THE PROPOSED FOUNDING BYLAWS <ArrowUpRight size={17}/></a><p className="small-note">Draft for discussion; not yet formally adopted.</p><div className="founder-about"><Eyebrow>FOUNDING LEADERSHIP</Eyebrow><FounderPortrait/><h3>CK CAMERON</h3><p>Founder, Executive Director and interim manager. CK is an enterprise systems and cloud architect, engineer, and community organizer with a background in sociology, technical education, and conflict mediation. His time at Noisebridge and Free Geek informs the Collective’s belief that knowledge and practical skills are a common resource.</p><a className="text-link" href={pagePaths.people}>READ CK’S BIOGRAPHY <ArrowUpRight size={17}/></a></div><section className="board-about" aria-label="Proposed founding board"><Eyebrow>PROPOSED FOUNDING BOARD</Eyebrow>{foundingBoardCandidates.map(candidate=><div key={candidate.name}><h3>{candidate.name}</h3><p>{candidate.role}</p><p className="small-note">{candidate.status}.</p></div>)}<a className="text-link" href={pagePaths.people}>VIEW THE FOUNDING BOARD <ArrowUpRight size={17}/></a></section><p className="small-note">Director biographies and photos will be published once the initial directors have confirmed their appointments and approved publication.</p></section></CompactDisclosure>
     <CompactDisclosure title="Safety policies and forms"><section className="section-pad"><Eyebrow>SAFETY AND INSURANCE</Eyebrow><h2>CARE IN PRACTICE.</h2><p>We are developing written safeguards for mutual aid, volunteer placements, authorized drivers, events, equipment and insurance. Our operational documents and blank templates are public for review and independent reuse; completed records remain private. Formal adoption and coverage confirmation are required before official use.</p><a className="text-link" href={pagePaths.riskPolicies}>VIEW SAFETY POLICIES AND FORMS <ArrowUpRight size={17}/></a><RiskFormLinks placement="about" go={go}/></section></CompactDisclosure>
     <CompactDisclosure title="Financial accountability"><section className="section-pad"><Eyebrow>FINANCIAL ACCOUNTABILITY</Eyebrow><h2>EVERY DOLLAR.<br/><em>IN THE OPEN.</em></h2><p>We commit to publishing the sources and exact amounts of organizational funding received and itemized expenses paid by month, subject to privacy and consent safeguards. Fundraising budgets and goals are separate from actual receipts and spending.</p><a className="text-link" href={pagePaths.finance}>VIEW PUBLIC FINANCIAL ACCOUNTING <ArrowUpRight size={17}/></a></section></CompactDisclosure>
   </PageShell>
@@ -167,10 +186,11 @@ function Membership({session,go}:{session:Session|null;go:(p:Page)=>void}) {
   </PageShell>
 }
 
-function Calendar() {
+function Calendar({go,session,showPast,showMeeting}:{go:(p:Page)=>void;session:Session|null;showPast:boolean;showMeeting:boolean}) {
   return <PageShell number="04" title={<>MAKE TIME<br /><em>TOGETHER.</em></>} kicker="CALENDAR & GATHERINGS">
     <CompactDisclosure title="About our gatherings"><div className="prose-grid"><div><h2>COMMUNITY DOESN'T HAPPEN BY ACCIDENT.</h2></div><div><p>Gatherings are where ideas become relationships and relationships become action. This calendar will list public events, workshops, volunteer days, performances, and community meetings.</p><p>Events shown here will be published once dates, locations, and hosts are confirmed. No placeholder event listings are presented as scheduled activities.</p></div></div></CompactDisclosure>
-    <EventArchive />
+    <EventArchive showPast={showPast}/>
+    <div id="meeting-conference"><CompactDisclosure title="Meeting conferences" initiallyOpen={showMeeting}><MemberMeetings key={session?.sub??'anonymous'} session={session} onSignIn={()=>go('account')}/></CompactDisclosure></div>
   </PageShell>
 }
 
@@ -231,6 +251,7 @@ function AgreementGate({login,onAccepted,onSignOut}:{login:Login;onAccepted:()=>
 
 export default function App() {
   const [page, setPage] = useState<Page | null>(() => pageForPath(window.location.pathname))
+  const [anchor,setAnchor]=useState(()=>window.location.hash.slice(1))
   const [login, setLogin] = useState<Login | null>(null)
   const [acceptedLogin,setAcceptedLogin]=useState<Login|null>(null)
   const session = acceptedLogin===login ? login?.session ?? null : null
@@ -254,18 +275,26 @@ export default function App() {
     }
   }, [login])
   useEffect(() => {
-    const onHistory = () => setPage(pageForPath(window.location.pathname))
+    const onHistory = () => {setPage(pageForPath(window.location.pathname));setAnchor(window.location.hash.slice(1))}
     window.addEventListener('popstate', onHistory)
-    return () => window.removeEventListener('popstate', onHistory)
+    window.addEventListener('hashchange', onHistory)
+    return () => {window.removeEventListener('popstate', onHistory);window.removeEventListener('hashchange',onHistory)}
   }, [])
   useEffect(() => {
     document.title = (page ? pageTitles[page] : 'Page not found') + ' | CommonWealth Collective'
   }, [page])
-  const go = (p: Page) => {
-    const path = pagePaths[p]
-    if (window.location.pathname !== path) window.history.pushState(null, '', path)
-    setPage(p)
-    window.scrollTo({ top: 0, behavior: 'auto' })
+  useEffect(()=>{
+    if(page==='calendar'&&['past-events','meeting-conference'].includes(anchor)){
+      const frame=requestAnimationFrame(()=>document.getElementById(anchor)?.scrollIntoView({block:'start'}))
+      return()=>cancelAnimationFrame(frame)
+    }
+  },[page,anchor])
+  const go = (p: Page, section='') => {
+    const path = pagePaths[p]+(section?'#'+section:'')
+    if (window.location.pathname+window.location.hash !== path) window.history.pushState(null, '', path)
+    setPage(p);setAnchor(section)
+    if(!section)window.scrollTo({ top: 0, behavior: 'auto' })
+    else requestAnimationFrame(()=>document.getElementById(section)?.scrollIntoView({block:'start'}))
   }
   // The router does not grant authorization. Only an authenticated session
   // whose current agreement acceptance has been confirmed may reach member
@@ -288,9 +317,9 @@ export default function App() {
       case 'about': return <About go={go}/>
       case 'people': return <People/>
       case 'finance':
-        return <PageShell number="09" title={<>FINANCIAL<br/><em>ACCOUNTABILITY.</em></>} kicker="PUBLIC FINANCIAL RECORDS"><FinancialAccountability/></PageShell>
+        return <PageShell number="09" title={<>FINANCIAL<br/><em>ACCOUNTABILITY.</em></>} kicker="PUBLIC FINANCIAL RECORDS"><section className="financial-fundraising-link"><a href={pagePaths.fundraising} onClick={event=>follow(event,'fundraising',go)}>View the startup fundraising roadmap and pledge options <ArrowUpRight size={17}/></a></section><FinancialAccountability/></PageShell>
       case 'meetingArchive':
-        return <PageShell number="07" title={<>MEETING<br/><em>ARCHIVE.</em></>} kicker="PUBLIC MEETING RECORDS"><MeetingArchive/></PageShell>
+        return <PageShell number="07" title={<>MEETING<br/><em>ARCHIVE.</em></>} kicker="PUBLIC MEETING RECORDS"><MeetingArchive/><CompactDisclosure title="Published announcements"><AnnouncementFeed/></CompactDisclosure><CompactDisclosure title="Member meeting notes and conferences"><MemberMeetings key={session?.sub??'anonymous'} session={session} onSignIn={()=>go('account')} showNotes/></CompactDisclosure></PageShell>
       case 'fundraising':
         return <PageShell number="06" title={<>FUND THE<br/><em>FUTURE.</em></>} kicker="FUNDRAISING / STARTUP ROADMAP"><FundraisingRoadmap/></PageShell>
       case 'riskPolicies':
@@ -303,7 +332,7 @@ export default function App() {
       case 'confirmation': return <VolunteerConfirmation/>
       case 'volunteer': return <Volunteer go={go}/>
       case 'membership': return <Membership go={go} session={session}/>
-      case 'calendar': return <Calendar/>
+      case 'calendar': return <Calendar go={go} session={session} showPast={anchor==='past-events'} showMeeting={anchor==='meeting-conference'}/>
       // The subject key clears component state on sign-out or account change.
       case 'profile': return <VolunteerProfile key={session?.sub} session={session}/>
       case 'forum': return <CommunityForum key={session?.sub} session={session}/>
