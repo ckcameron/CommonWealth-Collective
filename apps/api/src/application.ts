@@ -1,6 +1,6 @@
 import {openContact} from './privacy.js'
 import { signProof } from './proof.js'
-import { signatureImage } from './certificate.js'
+import { signatureImage, certificatePreviewDocument } from './certificate.js'
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
@@ -192,6 +192,54 @@ app.get('/api/admin/tickets', async (request, reply) => {
   })
 })
 
+// A volunteer may download the fixed sample regardless of hours, but may only
+// retrieve their own current issued certificate or a conspicuously unsigned test preview.
+app.get('/api/certifications/example', async () => ({
+  document: certificatePreviewDocument('Example Volunteer (fictitious)', '2026-01', 750, true),
+  kind: 'sample',
+}))
+
+app.get('/api/certifications/:month', async (request, reply) => {
+  const user=request.user
+  if(!user)return reply.code(401).send({error:'unauthorized'})
+  const {month}=request.params as {month:string}
+  if(!validateMonth(month))return reply.code(400).send({error:'invalid month'})
+  return withUserContext(user.cognitoSub,user.displayName,async (client,userId) => {
+    if(env.DEPLOYMENT_ENVIRONMENT==='test'){
+      const aggregate=await client.query(`
+        SELECT u.display_name,COALESCE(sum(
+          CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
+               WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END
+        ),0)::integer AS total_minutes
+        FROM public.app_users u
+        LEFT JOIN public.activities a ON a.participant_id=u.id
+          AND a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
+          AND a.participant_legal_attestation=$3
+          AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
+        LEFT JOIN LATERAL (SELECT outcome,verified_minutes FROM public.activity_verifications
+          WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1) v ON true
+        WHERE u.id=$1 GROUP BY u.id,u.display_name
+      `,[userId,month+'-01',participantDeclaration])
+      const row=aggregate.rows[0]
+      if(!row || !Number.isInteger(row.total_minutes) || row.total_minutes<=0)
+        return reply.code(409).send({error:'No reviewed, participant-attested hours in this month. Use the sample instead.'})
+      if(!row.display_name?.trim() || row.display_name.trim().toLowerCase()==='new member')
+        return reply.code(409).send({error:'Enter your self-reported name in your profile first.'})
+      return {document:certificatePreviewDocument(row.display_name,month,row.total_minutes,false),kind:'test'}
+    }
+    if(env.DEPLOYMENT_ENVIRONMENT!=='production')
+      return reply.code(409).send({error:'Certification retrieval is unavailable in this environment.'})
+    const record=await client.query(`
+      SELECT p.document FROM public.monthly_volunteer_certifications c
+      JOIN public.certificate_proofs p ON p.certificate_id=c.id
+      JOIN LATERAL app.certificate_status(c.id) s ON s.state='issued'
+      WHERE c.participant_id=$1 AND c.reporting_month=$2::date AND c.status='issued'
+    `,[userId,month+'-01'])
+    if(!record.rows[0])return reply.code(404).send({error:'No current issued certificate for this month. A manager must review and issue your certificate.'})
+    return {document:record.rows[0].document,kind:'issued'}
+  })
+})
+
 app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:participantId',handler: async (request, reply) => {
   const user = request.user
   if (!user) return reply.code(401).send({ error: 'unauthorized' })
@@ -216,6 +264,7 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
         SELECT id,issued_at,total_minutes,activity_count,certification_statement,signer_name,signer_title
         FROM public.monthly_volunteer_certifications WHERE participant_id=$1 AND reporting_month=$2::date
         AND status='issued' AND signature_sha256=$3 AND signer_name=$4 AND signer_title=$5
+        AND EXISTS (SELECT 1 FROM app.certificate_status(id) AS s WHERE s.state='issued')
       `,[params.participantId,params.month+'-01',signer.signature_sha256,signer.name,signer.title])
       const record=existing.rows[0]
       if(!record)return reply.code(404).send({error:'matching issued certificate not found'})

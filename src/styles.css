@@ -133,3 +133,6 @@
 .member-notes details{border-top:1px solid #c9c4b9;padding:14px 0}
 .member-notes summary{cursor:pointer;font-weight:700}
 .member-notes details p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Founding leadership on the Who We Are page. */
+.founder-about{margin-top:40px;max-width:760px;border-top:1px solid #c8c2b6;padding-top:28px}.founder-about h3{font:800 clamp(30px,4vw,48px)/1 Barlow Condensed,sans-serif;margin:18px 0 12px}.founder-about p{color:#5d584f;font-size:15px;line-height:1.7}.founder-about .text-link{margin-top:4px;color:var(--ink)}

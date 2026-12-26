@@ -30,6 +30,14 @@ function follow(event: MouseEvent<HTMLAnchorElement>, page: Page, go: (p: Page) 
   go(page)
 }
 
+function followLegal(event: MouseEvent<HTMLAnchorElement>, section: 'terms'|'privacy'|'agreement', go: (p: Page) => void) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if (window.location.pathname === pagePaths.terms) return
+  event.preventDefault()
+  go('terms')
+  window.history.replaceState(null, '', pagePaths.terms+'#'+section)
+}
+
 function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
   return <header className="site-header">
@@ -49,7 +57,7 @@ function Header({ page, go }: { page: Page | null; go: (p: Page) => void }) {
 function Footer({ go }: { go: (p: Page) => void }) {
   return <footer className="footer">
     <div className="footer-top"><div><div className="footer-brand">COMMONWEALTH<br /><span>COLLECTIVE.</span></div><p>Shared power. Common future.</p></div>
-      <div className="footer-links"><a href={pagePaths.about} onClick={event => follow(event, 'about', go)}>About</a><a href={pagePaths.volunteer} onClick={event => follow(event, 'volunteer', go)}>Get involved</a><a href={pagePaths.membership} onClick={event => follow(event, 'membership', go)}>Membership</a><a href={pagePaths.calendar} onClick={event => follow(event, 'calendar', go)}>Calendar</a><a href="/terms-and-privacy#terms">Terms of Use</a><a href="/terms-and-privacy#privacy">Privacy Policy</a><a href="/terms-and-privacy#agreement">Site Login / User Agreement</a><a href={pagePaths.confirmation} onClick={event => follow(event, 'confirmation', go)}>Volunteer confirmation</a><a href="mailto:admin@commonwealthcollective.website">Contact</a><a href="tel:+12138751186">+1 (213) 875-1186</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
+      <div className="footer-links"><a href={pagePaths.about} onClick={event => follow(event, 'about', go)}>About</a><a href={pagePaths.volunteer} onClick={event => follow(event, 'volunteer', go)}>Get involved</a><a href={pagePaths.membership} onClick={event => follow(event, 'membership', go)}>Membership</a><a href={pagePaths.calendar} onClick={event => follow(event, 'calendar', go)}>Calendar</a><a href="/terms-and-privacy#terms" onClick={event => followLegal(event, 'terms', go)}>Terms of Use</a><a href="/terms-and-privacy#privacy" onClick={event => followLegal(event, 'privacy', go)}>Privacy Policy</a><a href="/terms-and-privacy#agreement" onClick={event => followLegal(event, 'agreement', go)}>Site Login / User Agreement</a><a href={pagePaths.confirmation} onClick={event => follow(event, 'confirmation', go)}>Volunteer confirmation</a><a href="mailto:admin@commonwealthcollective.website">Contact</a><a href="tel:+12138751186">+1 (213) 875-1186</a><a href="mailto:abuse@commonwealth.la">Report abuse</a></div>
       <div className="footer-note">A community is something<br />we make together.</div></div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} COMMONWEALTH COLLECTIVE</span><span>BE EXCELLENT TO EACH OTHER.</span><span>INDEPENDENTLY ORGANIZED · LOS ANGELES</span></div>
   </footer>
@@ -110,7 +118,7 @@ function About() {
       <p>We consider these requirements a slight and an insult to the struggle of people who are already struggling. Access to healthcare and food should not be turned into an administrative test of deservingness. Our commitment is to dignity, practical solidarity, and policies that reduce hardship rather than compound it.</p>
     </section>
     <section className="excellent"><Eyebrow>OUR CULTURAL NORTH STAR</Eyebrow><h2>BE EXCELLENT<br />TO EACH OTHER<span>.</span></h2><p>This principle was inspired in part by the founder's time at Noisebridge, the community-run hackerspace in San Francisco. It is a reminder that how we treat one another is not separate from what we build — it is the foundation of it.</p><p>CommonWealth Collective is independently organized and is not affiliated with Noisebridge.</p></section>
-    <section className="governance"><Eyebrow>HOW WE ORGANIZE</Eyebrow><h2>POWER FLOWS<br />THROUGH THE PEOPLE.</h2><div className="governance-grid"><div><b>THE MEMBERS</b><p>Members participate in assemblies, shape priorities, and elect the board. Meetings are intended to be open gatherings, with formal voting rights reserved to voting members.</p></div><div><b>THE BOARD</b><p>Directors provide accountable corporate governance and carry the legal and fiduciary responsibilities assigned to the board.</p></div><div><b>THE COLLECTIVE MANAGER</b><p>The manager coordinates day-to-day operations and helps turn member decisions into practical work.</p></div></div><p className="small-note">Founding and leadership biographies will be published here once the initial directors and manager have confirmed their roles and approved their bios.</p></section>
+    <section className="governance"><Eyebrow>HOW WE ORGANIZE</Eyebrow><h2>POWER FLOWS<br />THROUGH THE PEOPLE.</h2><div className="governance-grid"><div><b>THE MEMBERS</b><p>Members participate in assemblies, shape priorities, and elect the board. Meetings are intended to be open gatherings, with formal voting rights reserved to voting members.</p></div><div><b>THE BOARD</b><p>Directors provide accountable corporate governance and carry the legal and fiduciary responsibilities assigned to the board.</p></div><div><b>THE COLLECTIVE MANAGER</b><p>The manager coordinates day-to-day operations and helps turn member decisions into practical work.</p></div></div><div className="founder-about"><Eyebrow>FOUNDING LEADERSHIP</Eyebrow><h3>CK CAMERON</h3><p>Founder, Executive Director and interim manager. CK is an enterprise systems and cloud architect, engineer, and community organizer with a background in sociology, technical education, and conflict mediation. His time at Noisebridge and Free Geek informs the Collective’s belief that knowledge and practical skills are a common resource.</p><a className="text-link" href={pagePaths.people}>READ CK’S BIOGRAPHY <ArrowUpRight size={17}/></a></div><p className="small-note">Director biographies will be published once the initial directors have confirmed their appointments and approved publication.</p></section>
   </PageShell>
 }
 

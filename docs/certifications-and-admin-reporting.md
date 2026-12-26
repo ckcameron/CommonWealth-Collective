@@ -14,14 +14,14 @@ The issued monthly certificate uses this organization statement, with computed v
 
 > CommonWealth Collective affirms that **[participant display name]** volunteered with the organization for **[X hours and Y minutes]** during **[month and year]**, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. The total represents positively verified, participant-attested time for that month, excluding unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.
 
-This is an affirmation about the organization's records, not a guarantee that a government agency will accept the certificate or that every activity was independently verified. Never describe participant-attested time as independently verified. Show verified and participant-attested totals separately in administrative reporting.
+This is an affirmation about the organization's records, not a guarantee that a government agency will accept the certificate or that every activity was independently verified. The organization knows volunteers by the names they report and attests to their identity as reported, rather than certifying an independently verified legal identity. Never describe participant-attested time as independently verified. Show verified and participant-attested totals separately in administrative reporting.
 
 Signer block:
 - CK Cameron
 - Founder and Executive Director
 - CK Cameron's user-authorized actual signature image, to be stored as a private encrypted object-storage asset
 
-CK Cameron has explicitly authorized use of the actual signature image. A usable standalone signature asset has not yet been verified; the image must be supplied directly, uploaded through a manager-only, audited workflow to encrypted private object storage, and its object key and SHA-256 digest stored in the certification snapshot. Never generate, trace, or simulate the handwritten signature. Do not issue a signed certificate while the actual asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, actual latest participant-attestation timestamp, and immutable activity snapshot including each exact participant declaration. A completed identity verification is required. Do not produce a zero-hour certification.
+CK Cameron has explicitly authorized use of the actual signature image. A usable standalone signature asset has not yet been verified; the image must be supplied directly, uploaded through a manager-only, audited workflow to encrypted private object storage, and its object key and SHA-256 digest stored in the certification snapshot. Never generate, trace, or simulate the handwritten signature. Do not issue a signed certificate while the actual asset is absent. The certificate records the signer name/title, signature object key/digest, issue timestamp, reporting month, computed totals, actual latest participant-attestation timestamp, and immutable activity snapshot including each exact participant declaration. The name must be the volunteer’s self-reported profile name, not an independently verified legal identity. Do not produce a zero-hour certification.
 
 The private API fails closed unless DEPLOYMENT_ENVIRONMENT is production, API_SURFACE is private, CERTIFICATION_ISSUANCE_ENABLED is explicitly true and CERTIFICATION_APPROVED_SIGNATURE_SHA256 pins the approved digest independently from the mutable signer setting. The signer setting must mark the asset verified and match the pinned digest. These are additional release guards, not a replacement for fetching and verifying the private S3 object bytes and generating a signed PDF; keep issuance disabled until that pipeline is implemented and tested.
 
@@ -46,3 +46,7 @@ Director access is read-only. Manager/admin access may manage tickets and issue/
 - Do not double-count collective-building minutes.
 - The qualifying-hours threshold comes from the effective, formally approved policy version; no default threshold is presumed.
 - Certification issuance must fail closed until the actual signature asset and required signer configuration are present.
+
+## Volunteer profile
+
+The monthly certification card downloads only the authenticated volunteer’s own non-revoked, manager-issued production document. Test deployment generates unsigned letters from that account’s reviewed, attested minutes without issuing any certificate. A fictional sample remains available regardless of hours; both test and sample omit signature, certificate number, verification QR, and signed proof.

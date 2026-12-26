@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
 import { api, type Session } from './lib/api'
+import { VolunteerCertificates } from './VolunteerCertificates'
 
 type ProfileData = {
   displayName: string | null
@@ -139,7 +140,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
       <p className="muted">Your profile photo will appear here when private image storage and upload controls are enabled.</p>
       {status}
       {data && <form onSubmit={save.submit} className="workspace-form">
-        <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName?.toLowerCase() === 'new member' ? '' : data.displayName ?? ''}/></label>
+        <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName && data.displayName.toLowerCase() !== 'new member' ? data.displayName : session.reportedName ?? ''}/></label>
         <small>We know you by the name you supply, and attest to your identity as you report it. We do not independently verify legal identity or require ID documents.</small>
         <label>BIOGRAPHY<textarea name="biography" maxLength={3000} defaultValue={profile?.biography ?? ''}/></label>
         <label>INTERESTS (comma separated)<input name="interests" defaultValue={profile?.interests.join(', ')}/></label>
@@ -167,6 +168,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
             </>}
         <small>Only manager-entered qualifying ledger adjustments count here. Participant-reported activity is shown separately and is not automatically qualifying time.</small>
       </section>}
+      <VolunteerCertificates session={session}/>
       <Contributions session={session}/>
     </div>
   </div>

@@ -1,4 +1,4 @@
-export type Session = { email: string; sub: string; accessToken: string }
+export type Session = { email: string; sub: string; accessToken: string; reportedName?: string }
 
 export async function api<T>(
   session: Session | null, path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown,

@@ -99,3 +99,17 @@ test('test signup is bookmarkable and linked from public navigation and voluntee
   await expect(page).toHaveURL('http://127.0.0.1:4173/signup')
   expect(errors).toEqual([])
 })
+
+test('Who We Are links to the actual founder biography', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/about')
+  await expect(page.locator('.founder-about')).toContainText('CK CAMERON')
+  await page.getByRole('link', { name: 'READ CK’S BIOGRAPHY' }).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/people')
+  const bio = page.locator('.founder-card')
+  await expect(bio).toContainText('Portland State University')
+  await expect(bio).toContainText('Noisebridge')
+  await expect(bio).toContainText('Scality')
+  await expect(bio.getByRole('link', { name: 'GITHUB' })).toHaveAttribute('href', 'https://github.com/ckcameron')
+  expect(errors).toEqual([])
+})
