@@ -1,8 +1,28 @@
 # CommonWealth Collective
 
+![CommonWealth Collective wordmark](src/assets/commonwealth-logo.svg)
+
+[Brand and printable vector artwork](docs/brand.md)
+
 Responsive public-facing community site and volunteer/community data foundation.
 
 **Synthetic data only.** [Open the preview](https://preview.commonwealthcollective.website/). The apex and www serve the same test environment. Do not submit real personal information or issue genuine certificates.
+
+## Fundraising | first-year launch target: $5,000
+
+Help the Collective establish its legal foundation, sustain a lean first-year website, and build accountable community operations. [See the startup fundraising roadmap](https://commonwealthcollective.website/fundraising) or **[pledge / ask how to donate](mailto:admin@commonwealthcollective.website?subject=CommonWealth%20Collective%20-%20fundraising%20pledge)**.
+
+| Stage | Additional target | Cumulative target | Planned allocations |
+|---|---:|---:|---|
+| 1. Formation | $1,000 | $1,000 | California nonprofit articles $30; initial Statement of Information $20; charity CT-1 registration $50; federal Form 1023 $600; first-year registered agent $150; filing preparation/copies/reserve $150 |
+| 2. First-year technology | $1,800 | $2,800 | Domain registration/renewal $50; hosting/core infrastructure $1,200; email hosting and archiving $300; data backups, monitoring and security $250 (all 12-month allowances) |
+| 3. Operations and outreach | $1,200 | $4,000 | Organizational phone service (12 months) $240; basic bookkeeping setup and first-year support $600; initial promotional materials and distribution $360 |
+| 4. Community reach and reserves | $1,000 | $5,000 | Additional printing and distribution $600; bookkeeping/reporting reserve $250; infrastructure/renewals contingency $150 |
+| **Total startup target** | **$5,000** | **$5,000** | Proposed first-year launch budget |
+
+These are illustrative fundraising allowances, not funds received, actual incurred expenses, or vendor quotes. The technology budget is a lean first-year launch contribution, subject to cloud credits and usage, not a cost estimate for the proposed multi-region AWS production architecture. Formation and applicable fundraising registration and tax-exempt recognition are not established. No payment is collected through this repository or website and no tax deductibility is represented. Contact the organization about a nonbinding pledge and approved future donation arrangements.
+
+Published filing-fee references checked December 2026: [California nonprofit articles ($30)](https://bpd.cdn.sos.ca.gov/corp/pdf/articles/arts-pb.pdf), [nonprofit Statement of Information ($20)](https://www.sos.ca.gov/business-programs/customer-alerts/misleading-statement-information-solicitations), [charity registration ($50)](https://oag.ca.gov/charities/forms), [IRS Form 1023 ($600) or eligible Form 1023-EZ ($275)](https://www.irs.gov/charities-non-profits/form-1023-and-1023-ez-amount-of-user-fee), and [California exemption application fee eliminated](https://www.ftb.ca.gov/forms/misc/3500-booklet.html). The plan reserves the full federal application fee rather than assuming Form 1023-EZ eligibility.
 
 ## System map
 
@@ -14,8 +34,8 @@ Responsive public-facing community site and volunteer/community data foundation.
 
 ## Front end
 - React 19, TypeScript, Vite, Lucide icons.
-- Public Home, About, Get Involved, Membership, Calendar, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
-- The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: admin@commonwealthcollective.website; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.website.
+- Public Home, About, Get Involved, Membership, Calendar, Fundraising, Account, Volunteer Profile, member Forum, Terms & Privacy, and Volunteer Confirmation views.
+- The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: +1 (213) 875-1186, admin@commonwealthcollective.website; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.website.
 - Punk/zine-inspired visual system.
 - Local development with Node 22.18+ or 24: `npm ci && npm run dev`. Run `npm test` and `npm run build` before review.
 
