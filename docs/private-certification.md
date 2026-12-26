@@ -15,3 +15,5 @@ Reprints use the stored statement and original issue date. They fail closed if t
 ## Volunteer test letters and sample
 
 The profile offers a fixed fictitious unsigned sample without prerequisites. In test deployment only, choose a month to generate an unsigned preview from your own latest confirmed or partially confirmed participant-attested minutes. Both demonstration files display prominent NOT VALID markings, omit the real signature, certificate number, QR and cryptographic proof, and never create an issued record. The HTML downloads can be opened locally and printed or saved as PDF.
+
+The sample and new signed/unsigned monthly letters include event-by-event reported and reviewed minutes, descriptions and beneficiary labels. Only positive independently reviewed and participant-attested minutes are certified. Other entries are listed separately and clearly excluded. The full itemized document is signed for official issuance; downloads of historical signed certificates are unchanged.

@@ -25,6 +25,8 @@ type Activity = {
   title: string
   category: string
   description: string
+  certificate_description: string | null
+  certificate_beneficiary: string | null
   location_label: string | null
   started_at: string
   ended_at: string
@@ -216,6 +218,8 @@ function Contributions({ session }: { session: Session }) {
     await api(session, '/api/activities', 'POST', {
       title: field(fields, 'title'),
       description: field(fields, 'description'),
+      certificate_description: field(fields, 'certificate_description') || null,
+      certificate_beneficiary: field(fields, 'certificate_beneficiary') || null,
       category: field(fields, 'category'),
       started_at: new Date(start).toISOString(),
       ended_at: new Date(end).toISOString(),
@@ -238,6 +242,9 @@ function Contributions({ session }: { session: Session }) {
       <form onSubmit={create.submit} className="workspace-form">
         <label>ACTIVITY<input name="title" required maxLength={160}/></label>
         <label>DESCRIPTION<textarea name="description" required maxLength={5000}/></label>
+        <label>FOR WHOM / ORGANIZATION (optional)<input name="certificate_beneficiary" maxLength={160} placeholder="Organization name or general beneficiary group"/></label>
+        <label>BRIEF DESCRIPTION FOR CERTIFICATE (optional)<textarea name="certificate_description" maxLength={280} placeholder="Briefly describe the work you performed"/></label>
+        <small>Use shareable descriptions and organization/group names only. Do not include private individuals’ names, contact details, addresses, links or sensitive information. Certificates may use a shortened activity description if no separate summary is supplied.</small>
         <label>CATEGORY<select name="category" defaultValue="community_action">
           {categories.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
         </select></label>
@@ -260,6 +267,8 @@ function Contributions({ session }: { session: Session }) {
           <summary>Review draft</summary>
           <p>{activity.category.replaceAll('_', ' ')}{activity.location_label && ' · ' + activity.location_label}</p>
           <p>{activity.description}</p>
+          {activity.certificate_beneficiary&&<p>For: {activity.certificate_beneficiary}</p>}
+          {activity.certificate_description&&<p>Certificate summary: {activity.certificate_description}</p>}
           {Date.parse(activity.ended_at) > Date.now()
             ? <p>Return after the activity ends to attest.</p>
             : <form onSubmit={attest.submit}>

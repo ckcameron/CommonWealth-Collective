@@ -23,6 +23,10 @@ h1{font:700 38px/1.02 'Barlow Condensed',Arial,sans-serif;margin:1.2rem 0;color:
 p{margin:.8rem 0}
 .warning{background:var(--yellow);border-left:8px solid var(--red);padding:.75rem;font:700 23px/1.08 'Barlow Condensed',Arial,sans-serif;color:var(--ink)}
 img{display:block;width:180px;margin:1.7rem 0 0}
+h2{font:700 23px/1.1 'Barlow Condensed',Arial,sans-serif;color:var(--ink);margin:1.1rem 0 .45rem;text-transform:uppercase}
+.ledger{margin:.9rem 0}.ledger table{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.25;table-layout:fixed;overflow-wrap:anywhere}
+.ledger th{background:var(--ink);color:var(--paper);font-weight:700;text-align:left}.ledger th,.ledger td{padding:.42rem;border-bottom:1px solid #bcb8ae;vertical-align:top}.ledger th:first-child{width:20%}.ledger th:nth-child(2){width:37%}.ledger th:nth-child(3),.ledger th:nth-child(4){width:11%}.ledger th:last-child{width:21%}.ledger-note{font-size:11.5px;line-height:1.35}
+@media print{thead{display:table-header-group}tr{break-inside:avoid}h2{break-after:avoid}.ledger-note{break-inside:avoid}}
 footer{border-top:2px solid var(--red);margin-top:1.5rem;padding-top:.8rem;font:12px/1.55 'DM Mono',monospace;overflow-wrap:anywhere}
 @media print{html,body{background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;max-width:none;padding:0}header,footer,.warning{break-inside:avoid}}
 @page{size:letter;margin:.62in}`

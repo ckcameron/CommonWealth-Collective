@@ -332,18 +332,20 @@ export function registerCommunity(
   app.get('/api/activities',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
    return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-    const r=await c.query(`SELECT id,organization_id,category,title,description,location_label,started_at,ended_at,duration_minutes,
+    const r=await c.query(`SELECT id,organization_id,category,title,description,certificate_description,certificate_beneficiary,location_label,started_at,ended_at,duration_minutes,
      visibility,participant_attested_at,record_status,created_at,updated_at FROM public.activities
      WHERE participant_id=$1 ORDER BY started_at DESC LIMIT 100`,[id]);return {activities:r.rows}
    })
   })
   app.post('/api/activities',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
-   const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
+   const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;certificate_description?:string|null;certificate_beneficiary?:string|null;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
    if(!b || typeof b.title !== 'string' || typeof b.description !== 'string' ||
       typeof b.started_at !== 'string' || typeof b.ended_at !== 'string' ||
       (b.organization_id!=null && !uuid.test(b.organization_id)) ||
-      (b.location_label!=null && typeof b.location_label!=='string'))
+      (b.location_label!=null && typeof b.location_label!=='string') ||
+      (b.certificate_beneficiary!=null && (typeof b.certificate_beneficiary!=='string' || b.certificate_beneficiary.length>160)) ||
+      (b.certificate_description!=null && (typeof b.certificate_description!=='string' || b.certificate_description.length>280)))
      return reply.code(400).send({error:'invalid activity fields'})
    const cats=['mutual_aid','education','storytelling_culture','external_volunteering','community_action','collective_building','other']
    const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??''),title=b.title?.trim()??'',description=b.description?.trim()??''
@@ -351,9 +353,9 @@ export function registerCommunity(
      !Number.isFinite(s)||!Number.isFinite(e)||e-s<60000||e-s>86400000||!['private','members','public'].includes(b.visibility??'private'))
     return reply.code(400).send({error:'invalid activity fields'})
    const activity = await withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-    const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
-     [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
+    const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,certificate_description,certificate_beneficiary,record_status)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,certificate_description,certificate_beneficiary,record_status`,
+     [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private',b.certificate_description?.trim()||null,b.certificate_beneficiary?.trim()||null])
     return r.rows[0]
    })
    return reply.code(201).send({activity})

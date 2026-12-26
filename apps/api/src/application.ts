@@ -1,4 +1,5 @@
 import {openContact} from './privacy.js'
+import {monthlyCertificateLedger,sampleCertificateEvents} from './certificate-ledger.js'
 import { signProof } from './proof.js'
 import { signatureImage, certificatePreviewDocument } from './certificate.js'
 import Fastify from 'fastify'
@@ -7,7 +8,7 @@ import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import { registerCommunity } from './community.js'
 import type { Pool } from 'pg'
-import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner, participantDeclaration } from './security.js'
+import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner } from './security.js'
 
 export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof) {
 const app = Fastify({
@@ -195,7 +196,7 @@ app.get('/api/admin/tickets', async (request, reply) => {
 // A volunteer may download the fixed sample regardless of hours, but may only
 // retrieve their own current issued certificate or a conspicuously unsigned test preview.
 app.get('/api/certifications/example', async () => ({
-  document: certificatePreviewDocument('Example Volunteer (fictitious)', '2026-01', 750, true),
+  document: certificatePreviewDocument('Example Volunteer (fictitious)', '2026-01', 750, true,sampleCertificateEvents),
   kind: 'sample',
 }))
 
@@ -206,26 +207,12 @@ app.get('/api/certifications/:month', async (request, reply) => {
   if(!validateMonth(month))return reply.code(400).send({error:'invalid month'})
   return withUserContext(user.cognitoSub,user.displayName,async (client,userId) => {
     if(env.DEPLOYMENT_ENVIRONMENT==='test'){
-      const aggregate=await client.query(`
-        SELECT u.display_name,COALESCE(sum(
-          CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
-               WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END
-        ),0)::integer AS total_minutes
-        FROM public.app_users u
-        LEFT JOIN public.activities a ON a.participant_id=u.id
-          AND a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
-          AND a.participant_legal_attestation=$3
-          AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
-        LEFT JOIN LATERAL (SELECT outcome,verified_minutes FROM public.activity_verifications
-          WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1) v ON true
-        WHERE u.id=$1 GROUP BY u.id,u.display_name
-      `,[userId,month+'-01',participantDeclaration])
-      const row=aggregate.rows[0]
+      const row=await monthlyCertificateLedger(client,userId,month+'-01')
       if(!row || !Number.isInteger(row.total_minutes) || row.total_minutes<=0)
         return reply.code(409).send({error:'No reviewed, participant-attested hours in this month. Use the sample instead.'})
       if(!row.display_name?.trim() || row.display_name.trim().toLowerCase()==='new member')
         return reply.code(409).send({error:'Enter your self-reported name in your profile first.'})
-      return {document:certificatePreviewDocument(row.display_name,month,row.total_minutes,false),kind:'test'}
+      return {document:certificatePreviewDocument(row.display_name,month,row.total_minutes,false,row.activity_snapshot),kind:'test'}
     }
     if(env.DEPLOYMENT_ENVIRONMENT!=='production')
       return reply.code(409).send({error:'Certification retrieval is unavailable in this environment.'})
@@ -273,30 +260,7 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
       return {certification:record,document:proof.rows[0].document}
     }
     const monthStart = params.month + '-01'
-    const aggregate = await client.query(`
-      WITH verified AS (
-        SELECT a.id,a.title,a.started_at,a.ended_at,a.duration_minutes,a.category,a.participant_attested_at,a.participant_legal_attestation,
-          CASE WHEN v.outcome='confirmed' THEN COALESCE(v.verified_minutes,a.duration_minutes)
-               WHEN v.outcome='partially_confirmed' THEN COALESCE(v.verified_minutes,0) ELSE 0 END::integer AS verified_minutes
-        FROM public.activities a
-        JOIN LATERAL (SELECT outcome,verified_minutes FROM public.activity_verifications
-          WHERE activity_id=a.id ORDER BY created_at DESC,id DESC LIMIT 1) v
-          ON v.outcome IN ('confirmed','partially_confirmed')
-        WHERE a.participant_id=$1 AND a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
-          AND a.participant_legal_attestation=$3
-          AND a.started_at >= $2::date AND a.started_at < ($2::date + interval '1 month')
-      )
-      SELECT u.display_name,count(v.id)::integer AS activity_count,
-        COALESCE(sum(v.verified_minutes),0)::integer AS total_minutes,
-        max(v.participant_attested_at) AS last_participant_attested_at,
-        COALESCE(jsonb_agg(jsonb_build_object('activity_id',v.id,'title',v.title,'started_at',v.started_at,
-          'ended_at',v.ended_at,'reported_minutes',v.duration_minutes,'verified_minutes',v.verified_minutes,
-          'category',v.category,'participant_attested_at',v.participant_attested_at,
-          'participant_legal_attestation',v.participant_legal_attestation) ORDER BY v.started_at)
-          FILTER (WHERE v.id IS NOT NULL),'[]'::jsonb) AS activity_snapshot
-      FROM public.app_users u LEFT JOIN verified v ON true WHERE u.id=$1 GROUP BY u.id,u.display_name
-    `, [params.participantId,monthStart,participantDeclaration])
-    const row = aggregate.rows[0]
+    const row = await monthlyCertificateLedger(client,params.participantId,monthStart)
     if (!row) return reply.code(404).send({error:'participant not found'})
     if (!row.last_participant_attested_at || !Number.isInteger(row.total_minutes) || row.total_minutes <= 0)
       return reply.code(409).send({error:'no positive independently reviewed and participant-attested minutes in this reporting period'})
@@ -306,7 +270,7 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
         row.display_name.trim()!==name)
       return reply.code(409).send({error:'the participant’s self-reported profile name must match'})
     const hours = Math.floor(row.total_minutes/60), minutes = row.total_minutes%60
-    const statement = `CommonWealth Collective affirms that ${name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. CommonWealth Collective knows the volunteer by the name they supplied and attests to their identity as reported by them, not to an independently verified legal identity. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
+    const statement = `CommonWealth Collective affirms that ${name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. Only positively reviewed, participant-attested minutes are certified. Other logged time shown separately is excluded. Participant attestations and any separate third-party verifications are maintained as distinct records.`
     const declaration = 'The participant legally affirmed that the submitted activity descriptions, dates, periods, and durations represent volunteer work personally performed and are true and complete to the best of their knowledge.'
     const result = await client.query(`
       INSERT INTO public.monthly_volunteer_certifications
@@ -319,7 +283,7 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
     `, [params.participantId,monthStart,row.total_minutes,row.activity_count,statement,declaration,
       JSON.stringify(row.activity_snapshot ?? []),row.last_participant_attested_at,signer.name,signer.title,signer.signature_object_key,signer.signature_sha256])
     if (!result.rows[0]) return reply.code(409).send({error:'a certification already exists for this participant and month'})
-    const proof=await issueProof(result.rows[0],params.month,image,env.CERTIFICATION_KEY_ARN)
+    const proof=await issueProof({...result.rows[0],activity_snapshot:row.activity_snapshot},params.month,image,env.CERTIFICATION_KEY_ARN)
     await client.query('INSERT INTO public.certificate_proofs(certificate_id,document,digest,signing_key) VALUES($1,$2,$3,$4)',
       [result.rows[0].id,proof.document,proof.digest,proof.key])
     reply.code(201)

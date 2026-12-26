@@ -14,7 +14,7 @@ The issued monthly certificate uses this organization statement, with computed v
 
 > CommonWealth Collective affirms that **[participant display name]** volunteered with the organization for **[X hours and Y minutes]** during **[month and year]**, as reflected in the volunteer activity records submitted by the participant and maintained by the organization. The total represents positively verified, participant-attested time for that month, excluding unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.
 
-This is an affirmation about the organization's records, not a guarantee that a government agency will accept the certificate or that every activity was independently verified. The organization knows volunteers by the names they report and attests to their identity as reported, rather than certifying an independently verified legal identity. Never describe participant-attested time as independently verified. Show verified and participant-attested totals separately in administrative reporting.
+This is an affirmation about the organization's records, not a guarantee that a government agency will accept the certificate or that every activity was independently verified. The organization’s identity policy remains in the user agreement. The letter itself attests to reviewed hours only, without a statement concerning identity verification. Never describe participant-attested time as independently verified. Show verified and participant-attested totals separately in administrative reporting.
 
 Signer block:
 - CK Cameron
@@ -50,3 +50,5 @@ Director access is read-only. Manager/admin access may manage tickets and issue/
 ## Volunteer profile
 
 The monthly certification card downloads only the authenticated volunteer’s own non-revoked, manager-issued production document. Test deployment generates unsigned letters from that account’s reviewed, attested minutes without issuing any certificate. A fictional sample remains available regardless of hours; both test and sample omit signature, certificate number, verification QR, and signed proof.
+
+New certificates include an immutable itemized monthly activity list (UTC start/end, safe brief summary, beneficiary or linked organization if supplied, reported and positively reviewed minutes, review state). Unreviewed, unattested, disputed and withdrawn entries appear separately and do not alter certified totals. Activities are grouped by UTC start month. No location, contact, verifier notes, or credentials are included; volunteers must supply shareable non-sensitive labels. Recognizable sensitive strings are redacted. All displayed text is HTML escaped, and the signed proof covers the full document. Previously signed letters are not regenerated or mutated.
