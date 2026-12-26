@@ -26,7 +26,7 @@
     "qrcode": "1.5.4"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.11.10",
     "@types/qrcode": "1.5.6",
