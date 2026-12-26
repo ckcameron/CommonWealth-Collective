@@ -85,6 +85,12 @@ test('test signup is bookmarkable and linked from public navigation and voluntee
   await expect(page.getByLabel('DISPLAY NAME')).toBeVisible()
   await expect(page.getByLabel('EMAIL', { exact: true })).toBeVisible()
   await expect(page.getByLabel('PASSWORD', { exact: true })).toBeVisible()
+  await expect(page.getByRole('checkbox',{name:/I have read and agree/})).toBeVisible()
+  await expect(page.getByRole('checkbox',{name:/I have read and agree/})).not.toBeChecked()
+  for(const [name,anchor] of [['Terms of Use','terms'],['Privacy Policy','privacy'],['Site Login / User Agreement','agreement']]) {
+    await expect(page.locator('form').getByRole('link',{name,exact:true})).toHaveAttribute('href','/terms-and-privacy#'+anchor)
+    await expect(page.locator('footer').getByRole('link',{name,exact:true})).toHaveAttribute('href','/terms-and-privacy#'+anchor)
+  }
   await expect(page.getByText(/email address you can access/)).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'CREATE ACCOUNT.' })).toBeVisible()

@@ -38,6 +38,6 @@ Do not accept user IDs or roles from request bodies, query strings, or headers. 
 
 ## Incomplete
 
-Media upload authorization, Credflare proofing, signed PDF rendering and live Aurora integration tests remain outstanding. Run `npm ci && npm run test:coverage` in this directory for offline API, authorization and database checks.
+Media upload authorization, signed PDF rendering and live Aurora integration tests remain outstanding. Run `npm ci && npm run test:coverage` in this directory for offline API, authorization and database checks.
 
 The API discovers the current writer Region from the Aurora Global Database control plane before generating each IAM token, while using the stable global writer endpoint as the token hostname. The ECS task role must have rds:DescribeGlobalClusters and rds-db:connect permissions for every regional cluster resource ID. This follows the current AWS-recommended pattern; discovery caching, cross-region network reachability, and a real failover still require integration testing.

@@ -59,7 +59,7 @@ variable "availability_zones_by_region" {
   }
 }
 variable "enable_nat_gateways" {
-  description = "Creates one NAT Gateway per configured AZ in each region. Required for private tasks that call external services such as Credflare."
+  description = "Creates one NAT Gateway per configured AZ in each region. Required for private tasks that call external services."
   type        = bool
   default     = true
 }

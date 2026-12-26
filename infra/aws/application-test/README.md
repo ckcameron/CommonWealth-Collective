@@ -37,7 +37,7 @@ No real volunteer data, founder signature, valid certification,
 or production credentials are permitted in this test environment. The public
 API denies /api/admin, independently of nginx. Production deployment requires
 a separately secured private administrative host, full TLS, global Aurora,
-secondary regional services, approved DNS, audit logging, and Credflare
+secondary regional services, approved DNS, audit logging, and volunteer profile workflows
 integration.
 
 ## Runtime preview (not production)

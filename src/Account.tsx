@@ -1,5 +1,5 @@
 import { Fragment, useState, type FormEvent } from 'react'
-import { ArrowUpRight, LogOut, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, LogOut } from 'lucide-react'
 import { confirmEmail, createPool, register, resendCode, signIn, type Challenge, type Login } from './lib/auth'
 
 const isolatedTest = import.meta.env.VITE_DEPLOYMENT_ENVIRONMENT === 'test'
@@ -35,6 +35,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
     setMessage('')
     try {
       if (step === 'signup') {
+        if (fields.get('agree')!=='yes') { setMessage('Accept all three documents before creating your account.'); return }
         const confirmed = await register(pool, username, password, String(fields.get('name')).trim())
         if (confirmed) show('signin', 'Account created. Sign in to set up your authenticator.')
         else show('confirm', 'Check your email for a confirmation code.')
@@ -70,7 +71,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
 
   return <section className="account-panel">
     <h2>{title}.</h2>
-    {step === 'signup' && <p>Use at least 14 characters with an uppercase letter, a lowercase letter, a number and a symbol. You’ll need an authenticator app to sign in.</p>}
+    {step === 'signup' && <p>Use at least 14 characters with an uppercase letter, a lowercase letter, a number and a symbol. You’ll need an authenticator app to sign in. We know volunteers by the name they provide; no identity documents are required.</p>}
     {step === 'confirm' && <p>Enter the code sent to {email}.</p>}
     {challenge?.setupKey && <>
       <p>In your authenticator app, add a time-based account for CommonWealth Collective using this private setup key. Keep the key secret.</p>
@@ -83,6 +84,7 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
         <label>EMAIL<input type="email" required autoComplete="username" maxLength={254} disabled={busy} value={email} onChange={e => setEmail(e.target.value)}/></label>
         <label>PASSWORD<input name="password" type="password" required minLength={step === 'signup' ? 14 : undefined} maxLength={256} disabled={busy} autoComplete={step === 'signup' ? 'new-password' : 'current-password'}/></label>
       </> : <label>{challenge ? 'AUTHENTICATOR CODE' : 'EMAIL CODE'}<input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} disabled={busy}/></label>}
+      {step === 'signup' && <AgreementCheckbox disabled={busy}/>}
       <button type="submit" className="account-submit" disabled={busy}>{busy ? 'PLEASE WAIT…' : challenge ? 'VERIFY' : title} <ArrowUpRight size={16}/></button>
       {step === 'confirm' && <button type="submit" className="account-switch" disabled={busy} id="resend" formNoValidate>Send a new code</button>}
     </form>
@@ -94,19 +96,20 @@ function SignIn({ onLogin, startSignup }: { onLogin: (login: Login) => void; sta
   </section>
 }
 
+export function AgreementCheckbox({disabled=false}:{disabled?:boolean}) {
+  return <div className="agreement-checkbox">
+    <p>Review the <a href="/terms-and-privacy#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a>, <a href="/terms-and-privacy#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>, and <a href="/terms-and-privacy#agreement" target="_blank" rel="noopener noreferrer">Site Login / User Agreement</a>.</p>
+    <label><input name="agree" value="yes" type="checkbox" required disabled={disabled}/> I have read and agree to these policies, including the use of my self-reported name.</label>
+  </div>
+}
+
 export function Account({ login, onChange, startSignup = false }: { login: Login | null; onChange: (next: Login | null) => void; startSignup?: boolean }) {
   if (!pool) return <section className="account-panel"><h2>ACCOUNT SERVICES NOT CONFIGURED.</h2><p>Sign-in is unavailable on this site. No account data is being collected by this page.</p></section>
   if (!login) return <SignIn onLogin={onChange} startSignup={startSignup}/>
   return <section className="account-panel">
     <h2>YOU’RE IN.</h2>
     <p>Signed in as <strong>{login.session.email}</strong>. Refreshing or closing this page ends your session.</p>
-    <div className="verification-card">
-      <ShieldCheck size={28}/>
-      <div><b>IDENTITY VERIFICATION</b>
-        <p>Credflare identity verification is currently unavailable.</p>
-        <small>Signing in does not grant membership or verify your identity with Credflare.</small>
-      </div>
-    </div>
+    <p>Signing in secures your account and does not grant membership. Your identity is self-reported.</p>
     <button className="account-switch" onClick={() => { onChange(null); login.signOut() }}><LogOut size={15}/> SIGN OUT</button>
   </section>
 }

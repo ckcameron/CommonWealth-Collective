@@ -2,7 +2,7 @@
 
 ## Fresh database
 
-Apply all ten scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
+Apply all thirteen scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
 
 1. `000_roles.sql` creates the `cw_api` login and grants the RDS IAM role.
 2. `001_schema.sql` creates application tables, helper functions, baseline row-level security (RLS), and grants.
@@ -15,6 +15,9 @@ Apply all ten scripts in filename order to a new Aurora PostgreSQL database. Use
 9. `007_operational_audit_coverage.sql` extends operational audit coverage.
 10. `008_public_client_integrity.sql` allows volunteer community discussions while preserving membership-only governance and enforces completed-activity affirmation.
 11. `009_certificate_proofs.sql` adds immutable certificate proofs, revocations and a minimal public status lookup.
+12. `010_self_reported_names.sql` permits a volunteer to update their own reported name and retires application access to legacy identity-proofing metadata without deleting records.
+
+13. `011_user_agreements.sql` records immutable agreement acceptance per authenticated volunteer subject.
 
 ## Request identity
 
@@ -49,7 +52,7 @@ Both tests switch to `cw_api` for application queries and roll back their fixtur
 
 ## Required tests before production
 
-- Anonymous requests cannot read member records, private contact information, identity verification metadata, or forums.
+- Anonymous requests cannot read member records, private contact information, or forums. Migration 010 removes application privileges for all legacy external identity-proofing metadata, preserving the historical records for authorized retention review.
 - Member A cannot read or modify Member B's private profile, contacts, activity, or qualifying-hours ledger.
 - Members can read published member forums and create posts/replies as themselves.
 - Participants cannot create verification records for their own activity.

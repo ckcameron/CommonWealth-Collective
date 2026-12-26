@@ -54,4 +54,4 @@ Follow the [Aurora bootstrap order and role requirements](../database/aurora/REA
 
 ## Known gaps
 
-The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, Credflare API port, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.
+The private admin SPA currently exposes only the dashboard and ticket workflow, not every endpoint above. Media upload/download and private object storage, availability scheduling, complete application voting/decision recording, PDF rendering, passkeys, production ALB/WAF/Route 53, VPN deployment, ECS services, independent twice-daily backup/archive, and AZ/regional failover exercises remain incomplete. No AWS resources have been deployed and no Aurora migration has been applied or integration-tested.

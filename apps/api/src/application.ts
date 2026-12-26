@@ -224,12 +224,6 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
       return {certification:record,document:proof.rows[0].document}
     }
     const monthStart = params.month + '-01'
-    const identity = await client.query<{status:string;completed_at:Date|null}>(`
-      SELECT status,completed_at FROM public.identity_verifications
-      WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1
-    `, [params.participantId])
-    if (identity.rows[0]?.status !== 'completed' || !identity.rows[0].completed_at)
-      return reply.code(409).send({error:'participant identity verification is not complete'})
     const aggregate = await client.query(`
       WITH verified AS (
         SELECT a.id,a.title,a.started_at,a.ended_at,a.duration_minutes,a.category,a.participant_attested_at,a.participant_legal_attestation,
@@ -260,10 +254,10 @@ app.route({method:['GET','POST'],url:'/api/admin/certifications/:month/:particip
     const input=(request.body as {confirmedName?:unknown}|undefined)?.confirmedName
     const name=typeof input==='string'?input.trim():''
     if (!name || name.length>120 || name.toLowerCase()==='new member' || /[\p{Cc}\p{Cf}]/u.test(name) ||
-        (row.display_name.trim().toLowerCase()!=='new member' && row.display_name.trim()!==name))
-      return reply.code(409).send({error:'a confirmed participant name is required'})
+        row.display_name.trim()!==name)
+      return reply.code(409).send({error:'the participant’s self-reported profile name must match'})
     const hours = Math.floor(row.total_minutes/60), minutes = row.total_minutes%60
-    const statement = `CommonWealth Collective affirms that ${name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
+    const statement = `CommonWealth Collective affirms that ${name} volunteered with the organization for ${hours} hour${hours===1?"":"s"} and ${minutes} minute${minutes===1?"":"s"} during ${params.month}, as reflected in the participant-attested volunteer activity records reviewed and maintained by the organization. CommonWealth Collective knows the volunteer by the name they supplied and attests to their identity as reported by them, not to an independently verified legal identity. The total excludes unreviewed and disputed hours. Participant attestations and any separate third-party verifications are maintained as distinct records.`
     const declaration = 'The participant legally affirmed that the submitted activity descriptions, dates, periods, and durations represent volunteer work personally performed and are true and complete to the best of their knowledge.'
     const result = await client.query(`
       INSERT INTO public.monthly_volunteer_certifications

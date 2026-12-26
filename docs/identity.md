@@ -18,8 +18,10 @@ Run `npm ci && npm test && npm run build` in the repository root. Run `npm ci &&
 
 Before collecting data, repeat registration, MFA enrollment and challenge, expiry, sign-out, membership checks, cross-user isolation and failover against a dedicated test pool and Aurora cluster. Configure API environment variables as described in [apps/api](../apps/api/README.md). For Vite development, run the API on loopback port 3001 and include the exact Vite origin in APP_ORIGINS. The dev server proxies /api/ to that port.
 
-## Credflare
+## Self-reported volunteer identity
 
-Identity proofing is unavailable pending a server-side integration. It must remain separate from authentication, MFA and membership. Retain only case IDs and status metadata. Never persist documents, biometric data or hosted links. Test sandbox creation, status refresh, lost-link recovery, rejection, expiration, retries, rate limits and reconciliation before enabling it. Review vendor retention terms.
+The Collective knows volunteers by the names they supply and attests to their identities as they report them, not to independently verified legal identities. No identity documents or external identity-proofing provider are required. Sign-in, email confirmation and TOTP MFA authenticate access to an account, not legal identity. Membership and independent volunteer activity review remain separate.
 
-This change only replaces application code and setup files. It does not copy or delete hosted records, provision AWS resources, or enable signed certification.
+Volunteers enter or correct their self-reported name in their profile. Manager-issued certificates must match the volunteer’s non-placeholder profile name and include only independently reviewed, personally attested positive hours. No new identity-proofing records are collected; the migration 010 revokes application access to legacy proofing metadata without deleting records. Existing records are subject to the adopted privacy and retention policy.
+
+At registration, the public UI requires explicit acceptance of Terms of Use, Privacy Policy and Site Login / User Agreement. After Cognito email confirmation and mandatory TOTP sign-in, the application requires an authenticated copy of that acceptance recorded by `POST /api/agreements`, keyed to the internal account and current policy version. Public application writes return 428 until the current version is accepted. Private administrative operations are not blocked by this volunteer consent gate; their role checks remain mandatory. Cognito's direct registration API does not implement this app-specific policy; the application server enforces consent at its mutation boundary. Migration 011 must be applied before deploying this API.

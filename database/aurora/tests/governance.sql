@@ -34,7 +34,10 @@ PERFORM set_config('app.user_id','10000000-0000-0000-0000-000000000001',true);
 ASSERT app.has_role('member') AND NOT app.has_role('manager');
 ASSERT (SELECT count(*)=1 FROM public.volunteer_profiles), 'private profile isolation';
 ASSERT (SELECT count(*)=1 FROM public.volunteer_contact_private), 'private contact isolation';
-ASSERT NOT EXISTS(SELECT FROM public.identity_verifications), 'other volunteer identity metadata';
+BEGIN
+ PERFORM 1 FROM public.identity_verifications;
+ RAISE EXCEPTION 'legacy proofing records readable';
+EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 ASSERT NOT EXISTS(SELECT FROM public.activities), 'other volunteer activity isolation';
 UPDATE public.volunteer_contact_private SET contact_email='forbidden@example.invalid' WHERE user_id='10000000-0000-0000-0000-000000000002';
 ASSERT NOT FOUND, 'member changed another contact';

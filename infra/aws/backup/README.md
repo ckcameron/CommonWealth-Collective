@@ -43,7 +43,7 @@ isolated restore rehearsals before launch.
   catalog/data permissions and the **explicitly reviewed** ability to dump every
   RLS-protected table. The default pg_dump row_security=off mode deliberately
   errors if the role would silently omit protected rows. Never grant this role
-  to the web, private-admin or Credflare service. Use the regional Aurora
+  to the web or private-admin service. Use the regional Aurora
   **writer** endpoint; after authorized regional promotion, reconcile the
   scheduled task, endpoint, IAM rds-db:connect resource and native plan.
 - Configure the exact task definition revision and Scheduler role. Scope its

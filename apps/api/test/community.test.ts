@@ -87,15 +87,33 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     assert.equal(publicEvents.body.includes('meet.google.com'),false)
   })
 
-  await t.test('profile changes stay with the verified identity', async () => {
+  await t.test('agreement acceptance is explicit, versioned, and account scoped', async()=>{
+    const get=async(headers:typeof member)=>app.inject({url:'/api/agreements',headers})
+    const accept=(headers:typeof member,payload:object)=>app.inject({method:'POST',url:'/api/agreements',headers,payload})
+    const status=await get(member)
+    assert.equal(status.json().accepted,false)
+    const version=status.json().version
+    assert.equal((await app.inject({method:'PUT',url:'/api/profile',headers:member,payload:{biography:'No agreement'}})).statusCode,428)
+    assert.equal((await accept(member,{version,accepted:false})).statusCode,400)
+    assert.equal((await accept(member,{version:'stale',accepted:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true})).statusCode,200)
+    assert.equal((await get(member)).json().accepted,true)
+    assert.equal((await get(volunteer)).json().accepted,false)
+    assert.equal((await accept(volunteer,{version,accepted:true})).statusCode,200)
+    assert.equal((await accept(member,{version,accepted:true})).statusCode,200)
+  })
+
+  await t.test('self-reported name and profile changes stay with the authenticated account', async () => {
     const url = '/api/profile'
-    const payload = { biography: 'Example', contact_email: 'member@example.org', profile_visibility: 'private' }
+    const payload = { display_name:'Example volunteer',biography: 'Example', contact_email: 'member@example.org', profile_visibility: 'private' }
     const save = await app.inject({ method: 'PUT', url, headers: member, payload })
     assert.equal(save.statusCode, 204, save.body)
     const own = await app.inject({ url, headers: member })
+    assert.equal(own.json().displayName,payload.display_name)
     assert.equal(own.json().contact.contact_email, payload.contact_email, own.body)
     assert.equal(own.headers['cache-control'], 'no-store')
     const other = await app.inject({ url, headers: volunteer })
+    assert.notEqual(other.json().displayName,payload.display_name)
     assert.equal(other.json().contact, null, other.body)
     assert.equal(other.json().profile, null)
   })

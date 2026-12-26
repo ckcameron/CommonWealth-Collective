@@ -19,7 +19,7 @@ Aurora Global Database has one primary writer region and up to ten read-only sec
 
 - Amazon Cognito handles authentication. The Terraform stack defines a user pool with mandatory software-token MFA, verified email and a public web app client.
 - Passkeys/WebAuthn are a follow-on enhancement; do not claim they are active in this build.
-- Credflare remains the identity-proofing workflow only. It is not the login provider, MFA factor, or role-grant mechanism.
+- Volunteer identity is self-reported. Account authentication, MFA and role grants are separate and unchanged.
 - The API verifies Cognito access tokens and derives roles from the database. MFA enforcement depends on the user pool. Browser clients receive no database credentials.
 - The API foundation maps Cognito subject to an internal app_users UUID and sets transaction-local database context. It discovers the current Aurora writer Region dynamically, signs IAM database tokens for that Region, and connects through the stable global writer endpoint. The ECS task role policy covers rds-db:connect for all three regional cluster resource IDs and rds:DescribeGlobalClusters. Aurora RLS is defense in depth; the cw_api database role is not a table owner and must not have BYPASSRLS.
 - Role assignment is privileged and audited. Members cannot grant roles to themselves. Directors are read-only; the manager receives operational administration.
@@ -40,7 +40,7 @@ Aurora Global Database has one primary writer region and up to ten read-only sec
 - Separate production, backup, evidence/media, and archive buckets/accounts. Backups must not share the primary account's administrative blast radius. Use cross-account replication and Object Lock where legal and operationally appropriate.
 - Required backup objective: two recovery points per day, verified, with restore testing. Retain operational recovery points for at least 30 days; export eligible backup artifacts to a separate S3 archive and transition those objects to S3 Glacier after 30 days. Retain archive copies for five years, then expire only after legal-hold and records-policy checks.
 - Aurora automated backups currently have 35-day point-in-time retention in Terraform. The independent twice-daily native AWS Backup schedule, separate encrypted S3 archive and logical dump worker are implemented in source under infra/aws/backup, with scheduled logical backup disabled by default. Separate backup-account authorization, deployment, monitoring, and restore tests are still required. An exported object in Glacier is not directly restorable as an Aurora snapshot; test the full export, rehydration, and restore procedure.
-- Five-year retention is a proposed default for backup archives, not blanket retention for identity documents, biometrics, volunteer contact data, or forum content. Do not store Credflare source documents or biometrics in this application. Adopt data minimization, deletion, legal-hold, and consent policies before launch.
+- Five-year retention is a proposed default for backup archives, not blanket retention for identity documents, biometrics, volunteer contact data, or forum content. Do not collect or store identity proofing documents or biometrics in this application. Adopt data minimization, deletion, legal-hold, and consent policies before launch.
 - Keep KMS keys, credentials, and signing material out of images, source control, and frontend bundles. Use Secrets Manager and workload identity.
 
 ## Post-quantum cryptography
@@ -64,10 +64,10 @@ See the [system, outstation, and codebase maps](architecture-map.md) for the com
 - Use the public Route 53 zone `commonwealthcollective.website` for the apex, `www`, `preview` and `origin`. Verify registrar delegation and ACM validation before routing traffic. Use a viewer certificate in `us-east-1` and a separate regional certificate for the origin.
 - Shared multi-region CloudTrail management-event trail, KMS-encrypted S3 audit bucket with 30-day Glacier and five-year lifecycle, and KMS-encrypted Route 53 query log destination. CloudTrail has reported successful log delivery.
 
-- Isolated CloudFront VPC-origin, internal ALB, and one ECS/Fargate public application task deployed; CloudFormation completed, ECS reached steady state, ALB target healthy and all 15 credential-free HTTPS smoke checks passed on December 19, 2026 Pacific time. Private edge-to-origin HTTP is test-only. Authenticated Cognito enrollment, Credflare, and production certifications have not been validated.\n\n**Implemented in source, not yet verified end-to-end:**
+- Isolated CloudFront VPC-origin, internal ALB, and one ECS/Fargate public application task deployed; CloudFormation completed, ECS reached steady state, ALB target healthy and all 15 credential-free HTTPS smoke checks passed on December 19, 2026 Pacific time. Private edge-to-origin HTTP is test-only. Authenticated Cognito enrollment and production certifications have not been validated.\n\n**Implemented in source, not yet verified end-to-end:**
 - Fastify API with Cognito JWT verification, IAM database authentication, dynamic global-writer region discovery, transaction-local RLS context, and public/member/admin routes.
 - An isolated CloudFront VPC-origin/ALB/ECS test runtime template, immutable release gate, and credential-free HTTPS smoke-test utility. The first runtime creation failed on a managed-policy ID; the corrected ID was retrieved from AWS and regression tests were added. Do not consider it available until CloudFormation, ECS readiness, and HTTPS smoke checks pass.
-- Hosted Credflare identity-proofing adapter. Secure consent, case persistence, routing, credentials and end-to-end sandbox verification are pending.
+- Self-reported names; external provider proofing is retired. Legacy metadata is preserved for authorized retention review.
 
 **Production launch gates:**
 - Three-region Aurora Global Database and cross-AZ standby, regional Fargate services and autoscaling, WAF, end-to-end TLS, a private EC2 administrator instance and SSM/VPN access.
@@ -75,6 +75,6 @@ See the [system, outstation, and codebase maps](architecture-map.md) for the com
 - Independent twice-daily application backup jobs and archival/export/restore workflow. The audit-log lifecycle is not a substitute for database backups.
 - Data privacy, legal and governance approvals, operational failover and restore exercises, and post-quantum end-to-end interoperability validation.
 
-Do not collect real volunteer data on the isolated test stack. Do not apply the production Terraform until its costs, region choices, and operational recovery plan are reviewed. Do not cut over production data until authorization, Cognito MFA, Credflare, failover, and backup restore tests pass.
+Do not collect real volunteer data on the isolated test stack. Do not apply the production Terraform until its costs, region choices, and operational recovery plan are reviewed. Do not cut over production data until authorization, Cognito MFA, failover, and backup restore tests pass.
 
 See [Cryptography and release checks](cryptography.md) for the certificate format, trust anchors, contact encryption and negotiated TLS checks.

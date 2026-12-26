@@ -26,7 +26,7 @@ Use CONTACT_MIGRATION_READ=true only during legacy migration. Read and re-save e
 
 ## Certificate rollout
 
-Apply database/aurora/009_certificate_proofs.sql with the schema owner. Set CERTIFICATE_STATUS_ENABLED=true after migration on the public API. The private API requires an immutable ML_DSA_87 KMS key ARN in CERTIFICATION_KEY_ARN and GetPublicKey, Sign and Verify on that key only. Never grant signing access to the public API. Keep the production identity, artwork and approval gates intact. For rotation create a new key and publish both public keys before changing the signer. Pin the trusted SPKI through an independent channel. Publish CERTIFICATION_PUBLIC_KEYS_JSON as an array of objects with id (key ARN) and spki (base64 DER) at /api/public/certificate-keys. Never publish a private key.
+Apply database/aurora/009_certificate_proofs.sql with the schema owner. Set CERTIFICATE_STATUS_ENABLED=true after migration on the public API. The private API requires an immutable ML_DSA_87 KMS key ARN in CERTIFICATION_KEY_ARN and GetPublicKey, Sign and Verify on that key only. Never grant signing access to the public API. Keep production authentication, self-reported name matching, required artwork and hour-approval gates intact. For rotation create a new key and publish both public keys before changing the signer. Pin the trusted SPKI through an independent channel. Publish CERTIFICATION_PUBLIC_KEYS_JSON as an array of objects with id (key ARN) and spki (base64 DER) at /api/public/certificate-keys. Never publish a private key.
 
 Use Node 24.8+ with OpenSSL 3.5. Verify the exact downloaded HTML offline before opening. Do not use a reserialized or printed copy.
 

@@ -3,6 +3,7 @@ import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lu
 import { api, type Session } from './lib/api'
 
 type ProfileData = {
+  displayName: string | null
   profile: {
     biography: string | null
     interests: string[]
@@ -120,6 +121,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
     const skills_offered = list(fields, 'skills_offered')
     if (interests.length > 40 || skills_offered.length > 40) return 'Enter up to 40 interests and 40 skills.'
     await api<void>(session, '/api/profile', 'PUT', {
+      display_name: field(fields, 'display_name'),
       biography: field(fields, 'biography') || null,
       interests,
       skills_offered,
@@ -137,6 +139,8 @@ function ProfileWorkspace({ session }: { session: Session }) {
       <p className="muted">Your profile photo will appear here when private image storage and upload controls are enabled.</p>
       {status}
       {data && <form onSubmit={save.submit} className="workspace-form">
+        <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName?.toLowerCase() === 'new member' ? '' : data.displayName ?? ''}/></label>
+        <small>We know you by the name you supply, and attest to your identity as you report it. We do not independently verify legal identity or require ID documents.</small>
         <label>BIOGRAPHY<textarea name="biography" maxLength={3000} defaultValue={profile?.biography ?? ''}/></label>
         <label>INTERESTS (comma separated)<input name="interests" defaultValue={profile?.interests.join(', ')}/></label>
         <label>SKILLS OFFERED (comma separated)<input name="skills_offered" defaultValue={profile?.skills_offered.join(', ')}/></label>

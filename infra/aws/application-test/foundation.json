@@ -231,7 +231,7 @@
       "Metadata": {
         "com.aws.cloudformation.Context": {
           "why": "Separate synthetic test accounts; optionally enable controlled or unrestricted test self-enrollment",
-          "must": "TOTP mandatory; no production-user data; never bypass Credflare verification"
+          "must": "TOTP mandatory; no production-user data; use fictional profile names; never collect identity documents"
         }
       },
       "DeletionPolicy": "Retain",

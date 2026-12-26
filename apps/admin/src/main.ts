@@ -20,7 +20,7 @@ const memoryStorage = {
 }
 let roles: string[] = []
 
-function shell(content: string) { root.innerHTML = `<div class="topbar"><div class="brand">CW<span>✳</span> / ADMIN</div><div class="topnote">PRIVATE OPERATIONS CONSOLE</div></div><main class="container">${content}</main><footer>COMMONWEALTH COLLECTIVE · BE EXCELLENT TO EACH OTHER · PRIVATE SYSTEM</footer>` }
+function shell(content: string) { root.innerHTML = `<div class="topbar"><div class="brand">CW<span>✳</span> / ADMIN</div><div class="topnote">PRIVATE OPERATIONS CONSOLE</div></div><main class="container">${content}</main><footer>COMMONWEALTH COLLECTIVE · BE EXCELLENT TO EACH OTHER · PRIVATE SYSTEM · <a href="https://commonwealthcollective.website/terms-and-privacy#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a> · <a href="https://commonwealthcollective.website/terms-and-privacy#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="https://commonwealthcollective.website/terms-and-privacy#agreement" target="_blank" rel="noopener noreferrer">Site Login / User Agreement</a></footer>` }
 function loginView(error = '') {
   shell(`<section class="login"><p class="eyebrow">AUTHORIZED PERSONNEL ONLY</p><h1>ADMIN<br><em>ACCESS.</em></h1><p class="muted">Sign in with your organization account. Authenticator MFA is required.</p>${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}<form id="login"><label>Email<input name="username" type="email" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label><button class="primary">AUTHENTICATE ↗</button></form><p class="tiny">Access is logged. Directors have read-only permissions.</p></section>`)
   root.querySelector<HTMLFormElement>('#login')!.addEventListener('submit', e => { e.preventDefault(); const form = new FormData(e.currentTarget as HTMLFormElement); authenticate(String(form.get('username')),String(form.get('password'))) })
@@ -84,7 +84,7 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
       const path='/api/admin/certifications/'+month+'/'+id
       try{
         if(create){
-          if(!name||!confirm('Confirm the verified name '+name+' for '+id+' and issue an immutable certificate for '+month+'?'))return
+          if(!name||!confirm('Confirm the volunteer’s self-reported profile name '+name+' for '+id+' and issue an immutable certificate for '+month+'?'))return
         }
         const result=await api(path,create?{method:'POST',body:JSON.stringify({confirmedName:name})}:{})
         const link=document.createElement('a')

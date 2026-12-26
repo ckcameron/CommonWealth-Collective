@@ -6,7 +6,7 @@ Responsive public-facing community site and volunteer/community data foundation.
 
 ## System map
 
-[![CommonWealth Collective system map: public ECS service, private admin host, Cognito, Credflare, Aurora, CI/CD, audit, and three production outstations](docs/diagrams/system-map.svg)](docs/diagrams/system-map.svg)
+[![CommonWealth Collective system map: public ECS service, private admin host, Cognito, Aurora, CI/CD, audit, and three production outstations](docs/diagrams/system-map.svg)](docs/diagrams/system-map.svg)
 
 **Teal** = provisioned shared/test infrastructure · **Violet** = implemented source / pending service integration · **Amber** = production target or incomplete launch gate. Dotted paths are not active production connections. This is an architecture map, not a live health dashboard.
 
@@ -22,7 +22,7 @@ Responsive public-facing community site and volunteer/community data foundation.
 ## Backend direction
 **Amazon Aurora PostgreSQL Global Database is the approved system of record.** Terraform under infra/aws/aurora-global provisions a proposed primary in us-west-2, regional secondaries in us-east-1 and us-east-2, cross-AZ Aurora instances, encryption, and Cognito authenticator MFA. The database-native schema and initial authorization policies are under database/aurora/.
 
-Amazon Cognito handles account login. See [authentication setup and verification](docs/identity.md). A hosted Credflare adapter is implemented but identity proofing remains disabled until secure case persistence, consent, provider credentials, and live integration are verified.
+Amazon Cognito handles account login. See [authentication setup and self-reported names](docs/identity.md). We know volunteers by the names they supply and attest to their identities as reported; we do not independently verify legal identity or require government-issued ID.
 
 ## Private administration
 - Separate Cognito-authenticated admin SPA under `apps/admin`, served by Nginx on a dedicated private EC2 host.
@@ -50,7 +50,7 @@ On December 24, 2026, the regional preview passed all 16 public HTTPS checks. Cl
 The [cryptography guide](docs/cryptography.md) explains how to verify the negotiated groups. We observed X25519MLKEM768 on sampled viewer and load-balancer-to-task connections. Aurora negotiated P-256. The preview publishes an ML-DSA-87 [test verification key](https://commonwealthcollective.website/api/public/certificate-keys). Genuine issuance is disabled.
 
 ## Launch gates
-Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, port and test Credflare, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.
+Test the complete stack on isolated Aurora and Cognito resources. Validate RLS for every role and ownership boundary, complete private administration and media storage, provision networking, WAF, VPN and backups, exercise failover and restores, and complete privacy and security reviews.
 
 ## Governance decisions still required
 Legal entity and filings; approved board/manager identities; membership qualifying-hour threshold and policy; dues; meeting cadence; privacy/retention/media-consent policies; public contact details and meeting links. No threshold or leadership identity is hard-coded.

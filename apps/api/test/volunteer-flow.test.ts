@@ -52,7 +52,11 @@ test('first login through reviewed monthly certificate in a disposable database'
   }
   const {profile,roles}=await call('volunteer','/api/me',200)
   assert.deepEqual(roles,[])
-  await call('volunteer','/api/profile',204,{biography:'Synthetic volunteer',interests:['education']})
+  assert.equal((await site.inject({method:'PUT',url:'/api/profile',headers:{authorization:'volunteer'},payload:{display_name:'Volunteer <test>'}})).statusCode,428)
+  const currentAgreement=await call('volunteer','/api/agreements',200)
+  assert.equal(currentAgreement.accepted,false)
+  await call('volunteer','/api/agreements',200,{version:currentAgreement.version,accepted:true})
+  await call('volunteer','/api/profile',204,{display_name:'Volunteer <test>',biography:'Synthetic volunteer',interests:['education']})
   const {activity}=await call('volunteer','/api/activities',201,{category:'education',title:'Class',description:'Synthetic lesson',
     started_at:'2025-04-10T15:00:00Z',ended_at:'2025-04-10T17:00:00Z'})
   const review='/api/admin/activities/'+activity.id+'/verify'
@@ -79,12 +83,8 @@ test('first login through reviewed monthly certificate in a disposable database'
   writeFileSync(file,Buffer.concat([fixture,Buffer.from('changed')]))
   assert.match((await call('manager',issue,409,{})).error,/digest mismatch/)
   writeFileSync(file,fixture)
-  assert.match((await call('manager',issue,409,{})).error,/identity/)
-  await db.exec(`RESET ROLE;
-    INSERT INTO identity_verifications(user_id,provider_case_id,status,completed_at)
-      SELECT id,'fixture','completed',now() FROM app_users WHERE cognito_sub='volunteer';
-    SET ROLE cw_api;`)
-  assert.match((await call('manager',issue,409,{})).error,/participant name/)
+  assert.match((await call('manager',issue,409,{})).error,/self-reported profile name/)
+  assert.match((await call('manager',issue,409,{confirmedName:'Wrong name'})).error,/self-reported profile name/)
   const confirmed={confirmedName:'Volunteer <test>'}
   const {certification,activitySnapshot,document}=await call('manager',issue,201,confirmed)
   assert.ok(document.includes(fixture.toString('base64')))
@@ -94,6 +94,7 @@ test('first login through reviewed monthly certificate in a disposable database'
   assert.equal(certification.activity_count,1)
   assert.equal(activitySnapshot[0].activity_id,activity.id)
   assert.match(certification.certification_statement,/1 hour and 30 minutes/)
+  assert.match(certification.certification_statement,/identity as reported by them/)
   assert.match((await call('manager',issue,409,confirmed)).error,/already exists/)
   await call('director',issue,403)
   await call('manager',issue,404,undefined,site)

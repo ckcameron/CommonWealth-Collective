@@ -17,3 +17,6 @@ The admin interface is a separate application/deployment reachable only over VPN
 
 ## Current implementation status
 The volunteer workspace, member forum and public feeds use the Fastify API. Cognito handles email registration and authenticator MFA. The private admin UI covers the dashboard and ticket workflows. Media uploads, availability scheduling, forum reply UI, web-conference provider integration and deployment remain incomplete.
+
+
+Volunteer identity is self-reported. The Collective knows volunteers by their supplied names and attests to those identities as reported, not to independently verified legal identity. No identity documents are collected; email confirmation, MFA, role authorization and review of volunteer activities remain required for their respective purposes.
