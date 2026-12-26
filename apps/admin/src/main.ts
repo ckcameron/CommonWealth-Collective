@@ -1,4 +1,5 @@
 import { operationsMarkup, bindOperations } from './operations'
+import { financialMarkup,bindFinancial } from './finance'
 import { meetingArchiveMarkup, bindMeetingArchive } from './meetingArchive'
 import { AuthenticationDetails, CognitoUser, CognitoUserPool } from 'amazon-cognito-identity-js'
 import { escapeHtml, formatHours, isAdminWriter } from './security'
@@ -72,9 +73,11 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   ${writable ? '<section class="panel"><h2>Monthly service certificate</h2><form id="certificate"><label>Volunteer record ID<input name="id" required pattern="[a-fA-F0-9\\-]{36}"></label><label>Reporting month<input name="month" type="month" required></label><label>Self-reported volunteer profile name<input name="name" maxlength="120" required></label><button type="submit">Review and issue</button><button type="button" id="reprint">Download existing</button><p role="status"></p></form></section>' : ''}
   ${operationsMarkup(writable)}
   ${meetingArchiveMarkup(writable)}
+  ${financialMarkup(writable)}
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a></section>`)
   bindOperations(root,api,writable)
   bindMeetingArchive(root,api,writable)
+  bindFinancial(root,api,writable)
   const form=root.querySelector<HTMLFormElement>('#certificate')
   if(form){
     const status=form.querySelector('p')!

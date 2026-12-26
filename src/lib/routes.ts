@@ -6,6 +6,7 @@ export const pagePaths = {
   people: '/people',
   volunteer: '/volunteers',
   membership: '/membership',
+  bylaws: '/bylaws',
   calendar: '/calendar',
   account: '/account',
   signup: '/signup',
@@ -15,6 +16,7 @@ export const pagePaths = {
   confirmation: '/volunteer-confirmation',
   fundraising: '/fundraising',
   meetingArchive: '/meeting-archive',
+  finance: '/financial-accountability',
 } as const
 export type Page = keyof typeof pagePaths
 
@@ -35,7 +37,7 @@ export function pageForPath(pathname: string): Page | null {
 
 export const pageTitles: Record<Page, string> = {
   home: 'Home', about: 'About', people: 'People', volunteer: 'Volunteer',
-  membership: 'Membership', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
+  membership: 'Membership', bylaws: 'Proposed founding bylaws', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
   profile: 'My profile', forum: 'Community forum', terms: 'Terms and privacy',
-  confirmation: 'Volunteer confirmation', fundraising: 'Fundraising', meetingArchive: 'Meeting archive',
+  confirmation: 'Volunteer confirmation', fundraising: 'Fundraising', meetingArchive: 'Meeting archive', finance: 'Financial accountability',
 }

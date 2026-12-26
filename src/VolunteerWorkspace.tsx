@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { proposedMembershipHours, proposedMembershipMinutes } from './lib/governance'
 import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
 import { api, type Session } from './lib/api'
 import { VolunteerCertificates } from './VolunteerCertificates'
@@ -163,7 +164,9 @@ function ProfileWorkspace({ session }: { session: Session }) {
       {qualifyingMinutes !== undefined && <section className="workspace-card">
         <div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>
         {threshold == null
-          ? <p>A qualifying-hours threshold has not yet been published. Your reviewed ledger balance is {duration(qualifyingMinutes)}.</p>
+          ? <><p>The proposed threshold is {proposedMembershipHours} hours, pending formal adoption. Your reviewed ledger balance is {duration(qualifyingMinutes)}.</p>
+              <progress value={Math.max(0, Math.min(qualifyingMinutes, proposedMembershipMinutes))} max={proposedMembershipMinutes} aria-label="Proposed qualifying hours progress"/>
+              <p><strong>{duration(qualifyingMinutes)}</strong> of {duration(proposedMembershipMinutes)} (draft target only; no membership eligibility is granted).</p><a href="/bylaws">Read the proposed bylaws</a></>
           : <>
               {threshold > 0 && <progress value={Math.max(0, Math.min(qualifyingMinutes, threshold))} max={threshold} aria-label="Qualifying minutes"/>}
               <p><strong>{duration(qualifyingMinutes)}</strong> of {duration(threshold)}</p>

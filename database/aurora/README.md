@@ -22,6 +22,7 @@ Apply all numbered scripts in filename order to a new Aurora PostgreSQL database
 15. `012_public_meeting_archive.sql` adds an explicitly published public archive with manager-only writes and separate test/production records.
 16. `013_activity_certificate_beneficiary.sql` adds optional participant-reported, public-safe beneficiary and summary labels for new certificate ledgers.
 17. `014_meeting_recording_uploads.sql` adds version-pinned private media associations and role-limited access without storing signed URLs. See [public meeting archive](../../docs/public-meeting-archive.md).
+18. `015_financial_accountability.sql` adds exact-cent funding and expenditure records with manager review, public publication, and audit history. See [financial accountability](../../docs/financial-accountability.md).
 
 ## Request identity
 

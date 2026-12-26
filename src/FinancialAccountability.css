@@ -1,0 +1,5 @@
+.financial-table { overflow-x: auto; }
+.financial-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.financial-table th,.financial-table td { padding: .85rem; border-bottom: 1px solid currentColor; }
+.financial-table th { font-weight: 700; }
+.financial-table td { font-variant-numeric: tabular-nums; white-space: nowrap; }

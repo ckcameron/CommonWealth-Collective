@@ -1,6 +1,7 @@
 import {openContact} from './privacy.js'
 import {monthlyCertificateLedger,sampleCertificateEvents} from './certificate-ledger.js'
 import { signProof } from './proof.js'
+import { financialDraft,validFinanceMonth } from './finance.js'
 import { archiveMode, archiveDraft, recordingUrl } from './meeting-archive.js'
 import { createMeetingRecordingStorage, newRecordingKey, uploadDetails, type MeetingRecordingStorage, type RecordingTarget } from './meeting-recordings.js'
 import { signatureImage, certificatePreviewDocument } from './certificate.js'
@@ -634,6 +635,96 @@ app.post('/api/admin/meeting-archive/:id/retract',async(request,reply)=>{
   if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
   const r=await db.query("UPDATE public.meeting_archive SET state='retracted',retracted_at=now(),updated_at=now() WHERE id=$1 AND is_test=$2 AND state='published' RETURNING id,state",[id,mode])
   return r.rows[0]?{meeting:r.rows[0]}:reply.code(409).send({error:'No published record found.'})
+ })
+})
+
+// Published cash accounting, exact cents returned as decimal strings (no floating point).
+const financeFields='id,transaction_date::text,kind,amount_cents::text,category,source_label,description,is_test'
+app.get('/api/public/finance',async(request,reply)=>{
+ const mode=archiveMode(env)
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ const q=request.query as {month?:string;page?:string},page=Number(q.page??'1')
+ if((q.month!==undefined&&!validFinanceMonth(q.month))||!Number.isSafeInteger(page)||page<1||page>100000)return reply.code(400).send({error:'Invalid month or page.'})
+ // A single MVCC snapshot keeps totals and page contents consistent.
+ const result=await pool.query(`WITH monthly AS (
+ SELECT to_char(transaction_date,'YYYY-MM') AS month,
+ COALESCE(sum(amount_cents) FILTER(WHERE kind='funding'),0)::text AS funding_cents,
+ COALESCE(sum(amount_cents) FILTER(WHERE kind='expense'),0)::text AS expense_cents,
+ count(*) FILTER(WHERE kind='funding')::text AS funding_count,
+ count(*) FILTER(WHERE kind='expense')::text AS expense_count
+ FROM public.financial_entries WHERE is_test=$1 AND state='published' GROUP BY 1
+ ), selected AS (SELECT COALESCE($2::text,max(month)) AS month FROM monthly),
+ items AS (SELECT ${financeFields} FROM public.financial_entries,selected
+ WHERE is_test=$1 AND state='published' AND transaction_date >= (selected.month||'-01')::date
+ AND transaction_date < ((selected.month||'-01')::date+interval '1 month') ORDER BY transaction_date DESC,id DESC LIMIT 101 OFFSET $3)
+ SELECT (SELECT coalesce(jsonb_agg(monthly ORDER BY month DESC),'[]'::jsonb) FROM monthly) AS months,
+ (SELECT month FROM selected) AS month,
+ (SELECT coalesce(jsonb_agg(items ORDER BY transaction_date DESC,id DESC),'[]'::jsonb) FROM items) AS entries`,[mode,q.month??null,(page-1)*100])
+ const row=result.rows[0],rows=row.entries
+ return {months:row.months,month:row.month,entries:rows.slice(0,100),hasMore:rows.length>100,is_test:mode,currency:'USD'}
+})
+const financeAdminFields=financeFields+',state,updated_at::text,published_at::text'
+app.get('/api/admin/finance',async(request,reply)=>{
+ const mode=archiveMode(env),u=request.user!,q=request.query as {page?:string;month?:string},page=Number(q.page??'1')
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ if((q.month!==undefined&&!validFinanceMonth(q.month))||!Number.isSafeInteger(page)||page<1||page>100000)return reply.code(400).send({error:'Invalid month or page.'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canReadAdminPortal(roles))return reply.code(403).send({error:'forbidden'})
+  const rows=(await db.query(`SELECT ${financeAdminFields} FROM public.financial_entries WHERE is_test=$1
+   AND ($2::text IS NULL OR (transaction_date>=($2||'-01')::date AND transaction_date<(($2||'-01')::date+interval '1 month')))
+   ORDER BY transaction_date DESC,id DESC LIMIT 101 OFFSET $3`,[mode,q.month??null,(page-1)*100])).rows
+  return {entries:rows.slice(0,100),hasMore:rows.length>100,is_test:mode}
+ })
+})
+app.post('/api/admin/finance',async(request,reply)=>{
+ const mode=archiveMode(env),u=request.user!
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=financialDraft(request.body,mode)
+  if(!b)return reply.code(400).send({error:'Invalid financial draft or non-fictional test record.'})
+  const r=await db.query(`INSERT INTO public.financial_entries(transaction_date,kind,amount_cents,category,source_label,description,is_test,created_by)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${financeAdminFields}`,[b.transaction_date,b.kind,b.amount_cents,b.category,b.source_label,b.description,mode,actor])
+  return reply.code(201).send({entry:r.rows[0]})
+ })
+})
+app.patch('/api/admin/finance/:id',async(request,reply)=>{
+ const mode=archiveMode(env),u=request.user!,{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=financialDraft(request.body,mode)
+  if(!b)return reply.code(400).send({error:'Invalid financial draft or non-fictional test record.'})
+  const r=await db.query(`UPDATE public.financial_entries SET transaction_date=$2,kind=$3,amount_cents=$4,category=$5,source_label=$6,description=$7,
+   state='draft',updated_at=now(),published_at=NULL,published_by=NULL,retracted_at=NULL WHERE id=$1 AND is_test=$8 AND state<>'published' RETURNING ${financeAdminFields}`,
+   [id,b.transaction_date,b.kind,b.amount_cents,b.category,b.source_label,b.description,mode])
+  return r.rows[0]?{entry:r.rows[0]}:reply.code(409).send({error:'Retract the published entry before editing.'})
+ })
+})
+app.post('/api/admin/finance/:id/publish',async(request,reply)=>{
+ const mode=archiveMode(env),u=request.user!,{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const b=request.body as {reviewed?:unknown;consentCleared?:unknown;synthetic?:unknown;updated_at?:unknown}|undefined
+  if(b?.reviewed!==true||b?.consentCleared!==true||(mode&&b?.synthetic!==true)||typeof b.updated_at!=='string')
+   return reply.code(400).send({error:'Review and privacy consent, including the saved version, are required.'})
+  const r=await db.query(`UPDATE public.financial_entries SET state='published',published_at=now(),published_by=$2,updated_at=now()
+   WHERE id=$1 AND is_test=$3 AND state='draft' AND updated_at::text=$4 RETURNING ${financeAdminFields}`,[id,actor,mode,b.updated_at])
+  return r.rows[0]?{entry:r.rows[0]}:reply.code(409).send({error:'Draft changed or unavailable; reload and review again.'})
+ })
+})
+app.post('/api/admin/finance/:id/retract',async(request,reply)=>{
+ const mode=archiveMode(env),u=request.user!,{id}=request.params as {id:string}
+ if(mode===null)return reply.code(503).send({error:'Financial records unavailable.'})
+ if(!archiveId.test(id))return reply.code(404).send({error:'not found'})
+ return withUserContext(u.cognitoSub,u.displayName,async(db,_actor,roles)=>{
+  if(!canManageAdmin(roles))return reply.code(403).send({error:'forbidden'})
+  const r=await db.query(`UPDATE public.financial_entries SET state='retracted',retracted_at=now(),updated_at=now()
+   WHERE id=$1 AND is_test=$2 AND state='published' RETURNING ${financeAdminFields}`,[id,mode])
+  return r.rows[0]?{entry:r.rows[0]}:reply.code(409).send({error:'No published record found.'})
  })
 })
 

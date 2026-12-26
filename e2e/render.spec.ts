@@ -167,3 +167,40 @@ test('published managed recording requests a short-lived link only on user actio
   expect(requests).toBe(1)
   expect(errors).toEqual([])
 })
+
+test('proposed bylaws are public, linked from governance and membership, and do not claim adoption', async ({ page }) => {
+  const errors = await isolate(page)
+  await page.goto('http://127.0.0.1:4173/bylaws')
+  await expect(page.locator('.legal-updated')).toContainText('NOT ADOPTED')
+  await expect(page.getByRole('heading',{name:'Article II — Founding and subsequent membership'})).toBeVisible()
+  await expect(page.getByText(/20 membership-qualifying hours \(1,200 minutes\)/)).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Article VII — Volunteer safety and responsibility'})).toBeVisible()
+  await page.goto('http://127.0.0.1:4173/about')
+  await expect(page.getByRole('link',{name:'READ THE PROPOSED FOUNDING BYLAWS'})).toHaveAttribute('href','/bylaws')
+  await page.goto('http://127.0.0.1:4173/membership')
+  await expect(page.getByRole('link',{name:'READ THE PROPOSED FOUNDING BYLAWS'})).toHaveAttribute('href','/bylaws')
+  await expect(page.getByText(/After initial formation and formal adoption/)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('financial accountability links from About, shows exact dollars and distinguishes unpublished records', async ({page})=>{
+  await isolate(page)
+  await page.route('**/api/public/finance?page=1',route=>route.fulfill({json:{
+    months:[{month:'2025-01',funding_cents:'101',expense_cents:'0',funding_count:'1',expense_count:'0'}],month:'2025-01',
+    entries:[{id:'fiction-1',kind:'funding',transaction_date:'2025-01-01',amount_cents:'101',category:'donations',source_label:'Fictional donor',description:'Fictional test only'}],hasMore:false,is_test:true,currency:'USD'
+  }}))
+  await page.goto('http://127.0.0.1:4173/about')
+  await page.getByRole('link',{name:'VIEW PUBLIC FINANCIAL ACCOUNTING'}).click()
+  await expect(page).toHaveURL('http://127.0.0.1:4173/financial-accountability')
+  await expect(page.getByText('$1.01',{exact:true})).toHaveCount(2)
+  await expect(page.getByText('No published entries',{exact:true})).toBeVisible()
+  await expect(page.getByText(/Fictional entries only/)).toBeVisible()
+  await expect(page.getByText(/Fictional donor/)).toBeVisible()
+})
+test('financial ledger empty state does not invent zero balances', async ({page})=>{
+  await isolate(page)
+  await page.route('**/api/public/finance?page=1',route=>route.fulfill({json:{months:[],month:null,entries:[],hasMore:false,is_test:true,currency:'USD'}}))
+  await page.goto('http://127.0.0.1:4173/financial-accountability')
+  await expect(page.getByText(/No financial records have been published yet/)).toBeVisible()
+  await expect(page.getByText('$0.00',{exact:true})).toHaveCount(0)
+})
