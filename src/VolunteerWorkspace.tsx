@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { proposedMembershipHours, proposedMembershipMinutes } from './lib/governance'
 import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
 import { api, type Session } from './lib/api'
+import { VolunteerCertificates } from './VolunteerCertificates'
 
 type ProfileData = {
+  displayName: string | null
   profile: {
     biography: string | null
     interests: string[]
@@ -23,6 +26,8 @@ type Activity = {
   title: string
   category: string
   description: string
+  certificate_description: string | null
+  certificate_beneficiary: string | null
   location_label: string | null
   started_at: string
   ended_at: string
@@ -120,6 +125,7 @@ function ProfileWorkspace({ session }: { session: Session }) {
     const skills_offered = list(fields, 'skills_offered')
     if (interests.length > 40 || skills_offered.length > 40) return 'Enter up to 40 interests and 40 skills.'
     await api<void>(session, '/api/profile', 'PUT', {
+      display_name: field(fields, 'display_name'),
       biography: field(fields, 'biography') || null,
       interests,
       skills_offered,
@@ -137,6 +143,8 @@ function ProfileWorkspace({ session }: { session: Session }) {
       <p className="muted">Your profile photo will appear here when private image storage and upload controls are enabled.</p>
       {status}
       {data && <form onSubmit={save.submit} className="workspace-form">
+        <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName && data.displayName.toLowerCase() !== 'new member' ? data.displayName : session.reportedName ?? ''}/></label>
+        <small>We know you by the name you supply, and attest to your identity as you report it. We do not independently verify legal identity or require ID documents.</small>
         <label>BIOGRAPHY<textarea name="biography" maxLength={3000} defaultValue={profile?.biography ?? ''}/></label>
         <label>INTERESTS (comma separated)<input name="interests" defaultValue={profile?.interests.join(', ')}/></label>
         <label>SKILLS OFFERED (comma separated)<input name="skills_offered" defaultValue={profile?.skills_offered.join(', ')}/></label>
@@ -156,13 +164,16 @@ function ProfileWorkspace({ session }: { session: Session }) {
       {qualifyingMinutes !== undefined && <section className="workspace-card">
         <div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>
         {threshold == null
-          ? <p>A qualifying-hours threshold has not yet been published. Your reviewed ledger balance is {duration(qualifyingMinutes)}.</p>
+          ? <><p>The proposed threshold is {proposedMembershipHours} hours, pending formal adoption. Your reviewed ledger balance is {duration(qualifyingMinutes)}.</p>
+              <progress value={Math.max(0, Math.min(qualifyingMinutes, proposedMembershipMinutes))} max={proposedMembershipMinutes} aria-label="Proposed qualifying hours progress"/>
+              <p><strong>{duration(qualifyingMinutes)}</strong> of {duration(proposedMembershipMinutes)} (draft target only; no membership eligibility is granted).</p><a href="/bylaws">Read the proposed bylaws</a></>
           : <>
               {threshold > 0 && <progress value={Math.max(0, Math.min(qualifyingMinutes, threshold))} max={threshold} aria-label="Qualifying minutes"/>}
               <p><strong>{duration(qualifyingMinutes)}</strong> of {duration(threshold)}</p>
             </>}
         <small>Only manager-entered qualifying ledger adjustments count here. Participant-reported activity is shown separately and is not automatically qualifying time.</small>
       </section>}
+      <VolunteerCertificates session={session}/>
       <Contributions session={session}/>
     </div>
   </div>
@@ -210,6 +221,8 @@ function Contributions({ session }: { session: Session }) {
     await api(session, '/api/activities', 'POST', {
       title: field(fields, 'title'),
       description: field(fields, 'description'),
+      certificate_description: field(fields, 'certificate_description') || null,
+      certificate_beneficiary: field(fields, 'certificate_beneficiary') || null,
       category: field(fields, 'category'),
       started_at: new Date(start).toISOString(),
       ended_at: new Date(end).toISOString(),
@@ -232,6 +245,9 @@ function Contributions({ session }: { session: Session }) {
       <form onSubmit={create.submit} className="workspace-form">
         <label>ACTIVITY<input name="title" required maxLength={160}/></label>
         <label>DESCRIPTION<textarea name="description" required maxLength={5000}/></label>
+        <label>FOR WHOM / ORGANIZATION (optional)<input name="certificate_beneficiary" maxLength={160} placeholder="Organization name or general beneficiary group"/></label>
+        <label>BRIEF DESCRIPTION FOR CERTIFICATE (optional)<textarea name="certificate_description" maxLength={280} placeholder="Briefly describe the work you performed"/></label>
+        <small>Use shareable descriptions and organization/group names only. Do not include private individuals’ names, contact details, addresses, links or sensitive information. Certificates may use a shortened activity description if no separate summary is supplied.</small>
         <label>CATEGORY<select name="category" defaultValue="community_action">
           {categories.map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
         </select></label>
@@ -254,6 +270,8 @@ function Contributions({ session }: { session: Session }) {
           <summary>Review draft</summary>
           <p>{activity.category.replaceAll('_', ' ')}{activity.location_label && ' · ' + activity.location_label}</p>
           <p>{activity.description}</p>
+          {activity.certificate_beneficiary&&<p>For: {activity.certificate_beneficiary}</p>}
+          {activity.certificate_description&&<p>Certificate summary: {activity.certificate_description}</p>}
           {Date.parse(activity.ended_at) > Date.now()
             ? <p>Return after the activity ends to attest.</p>
             : <form onSubmit={attest.submit}>

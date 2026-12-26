@@ -46,10 +46,8 @@ digraph CommonWealth {
   {rank=same; publicapi; privateapi;}
 
   cognito [label=<<B>COGNITO</B><BR/><FONT POINT-SIZE="11">Test pool · TOTP MFA · access JWT</FONT>>, fillcolor="#143b37",color="#59e1c0"];
-  cred [label=<<B>CREDFLARE</B><BR/><FONT POINT-SIZE="11">Hosted ID proofing · pending</FONT>>, fillcolor="#483722",color="#f1b762"];
   db [shape=cylinder, label=<<B>AURORA POSTGRESQL</B><BR/><FONT POINT-SIZE="11">Two AZs · IAM · RLS<BR/>database/aurora/</FONT>>, fillcolor="#143b37",color="#59e1c0"];
-  {rank=same; cred; db; cognito;}
-  publicapi -> cred [style=dashed,label="consent + case"];
+  {rank=same; db; cognito;}
   publicapi -> db [label="IAM + TLS"];
   privateapi -> db [label="IAM + TLS"];
   publicapi -> cognito [style=dashed,label="JWT configured"];

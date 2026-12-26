@@ -83,8 +83,13 @@ export function signIn(pool: CognitoUserPool, email: string, password: string) {
           user.signOut()
           throw new Error('Invalid session')
         }
+        // The Cognito profile name is self-reported, not verified identity.
+        // Use it only as a local profile form suggestion; never send the ID token.
+        const identity = result.getIdToken().payload
+        const rawName = identity.sub === sub && typeof identity.name === 'string' ? identity.name.trim() : ''
+        const reportedName = rawName && rawName.length <= 120 && !/[\p{Cc}\p{Cf}]/u.test(rawName) && rawName.toLowerCase() !== 'new member' ? rawName : undefined
         return {
-          session: { email, sub, accessToken: access.getJwtToken() },
+          session: { email, sub, accessToken: access.getJwtToken(), ...(reportedName ? { reportedName } : {}) },
           expiresAt,
           // Passing a callback asks Cognito to revoke the refresh token as well.
           signOut: () => user.signOut(() => {}),

@@ -16,15 +16,17 @@ archive="$out/$tag.zip"
 tmp="$(mktemp "$out/.preview-XXXXXX.zip")"
 trap 'rm -f "$tmp"' EXIT
 git archive --format=zip --output="$tmp" "$commit" -- \
-  .dockerignore Dockerfile.web index.html package.json package-lock.json \
+  .dockerignore Dockerfile.web README.md index.html package.json package-lock.json \
   tsconfig.json vite.config.ts src test playwright.config.ts e2e \
+  docs/proposed-founding-bylaws.md docs/website-terms-and-privacy.md docs/governance-legal-review.md \
+  docs/insurance-risk-management-policy.md docs/risk-forms \
   apps/api/.dockerignore apps/api/Dockerfile apps/api/package.json \
   apps/api/package-lock.json apps/api/tsconfig.json apps/api/src apps/api/test scripts/verify-certificate.mjs \
   database/aurora infra/nginx/container.conf infra/aws/application-test/buildspec.yml
 python3 - "$tmp" <<'PY'
 import pathlib, stat, sys, zipfile
 required = {
- "package.json", "package-lock.json", "Dockerfile.web", "apps/api/Dockerfile",
+ "README.md", "docs/proposed-founding-bylaws.md", "docs/website-terms-and-privacy.md", "docs/insurance-risk-management-policy.md", "docs/risk-forms/README.md", "package.json", "package-lock.json", "Dockerfile.web", "apps/api/Dockerfile",
  "apps/api/package-lock.json", "database/aurora/000_roles.sql",
  "database/aurora/tests/workspace.sql", "database/aurora/tests/governance.sql",
  "infra/nginx/container.conf", "infra/aws/application-test/buildspec.yml",

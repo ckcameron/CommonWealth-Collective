@@ -24,10 +24,10 @@ const srp = {
 }
 const totp = { ChallengeName: 'SOFTWARE_TOKEN_MFA', Session: 'mfa' }
 
-function success(ttl = 3600) {
+function success(ttl = 3600, name) {
   const iat = Math.floor(Date.now() / 1000)
   const token = token_use => {
-    const payload = { sub: 'user', token_use, iat, exp: iat + ttl, origin_jti: 'test' }
+    const payload = { sub: 'user', token_use, iat, exp: iat + ttl, origin_jti: 'test', ...(token_use === 'id' && name ? {name} : {}) }
     return 'header.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.signature'
   }
   return { AuthenticationResult: { AccessToken: token('access'), IdToken: token('id'), RefreshToken: 'refresh' } }
@@ -92,4 +92,14 @@ test('expired tokens cannot unlock the workspace', async t => {
   mockCognito(t, srp, totp, success(-1))
   const challenge = await signIn(pool, email, 'example')
   await assert.rejects(challenge.verify('123456'), /Invalid session/)
+})
+
+
+test('self-reported Cognito name is a local profile suggestion only', async t => {
+  const result=success(3600,' Fictional Person ')
+  mockCognito(t,srp,totp,result)
+  const login=await (await signIn(pool,email,'example')).verify('123456')
+  assert.equal(login.session.reportedName,'Fictional Person')
+  assert.equal(login.session.accessToken,result.AuthenticationResult.AccessToken)
+  assert.equal(Object.values(login.session).includes(result.AuthenticationResult.IdToken),false)
 })

@@ -1,4 +1,7 @@
+import { riskDocumentsMarkup,bindRiskDocuments } from './riskDocuments'
 import { operationsMarkup, bindOperations } from './operations'
+import { financialMarkup,bindFinancial } from './finance'
+import { meetingArchiveMarkup, bindMeetingArchive } from './meetingArchive'
 import { AuthenticationDetails, CognitoUser, CognitoUserPool } from 'amazon-cognito-identity-js'
 import { escapeHtml, formatHours, isAdminWriter } from './security'
 import './style.css'
@@ -20,7 +23,7 @@ const memoryStorage = {
 }
 let roles: string[] = []
 
-function shell(content: string) { root.innerHTML = `<div class="topbar"><div class="brand">CW<span>✳</span> / ADMIN</div><div class="topnote">PRIVATE OPERATIONS CONSOLE</div></div><main class="container">${content}</main><footer>COMMONWEALTH COLLECTIVE · BE EXCELLENT TO EACH OTHER · PRIVATE SYSTEM</footer>` }
+function shell(content: string) { root.innerHTML = `<div class="topbar"><div class="brand">CW<span>✳</span> / ADMIN</div><div class="topnote">PRIVATE OPERATIONS CONSOLE</div></div><main class="container">${content}</main><footer>COMMONWEALTH COLLECTIVE · BE EXCELLENT TO EACH OTHER · PRIVATE SYSTEM · <a href="https://commonwealthcollective.website/terms-and-privacy#terms" target="_blank" rel="noopener noreferrer">Terms of Use</a> · <a href="https://commonwealthcollective.website/terms-and-privacy#privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> · <a href="https://commonwealthcollective.website/terms-and-privacy#agreement" target="_blank" rel="noopener noreferrer">Site Login / User Agreement</a></footer>` }
 function loginView(error = '') {
   shell(`<section class="login"><p class="eyebrow">AUTHORIZED PERSONNEL ONLY</p><h1>ADMIN<br><em>ACCESS.</em></h1><p class="muted">Sign in with your organization account. Authenticator MFA is required.</p>${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}<form id="login"><label>Email<input name="username" type="email" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label><button class="primary">AUTHENTICATE ↗</button></form><p class="tiny">Access is logged. Directors have read-only permissions.</p></section>`)
   root.querySelector<HTMLFormElement>('#login')!.addEventListener('submit', e => { e.preventDefault(); const form = new FormData(e.currentTarget as HTMLFormElement); authenticate(String(form.get('username')),String(form.get('password'))) })
@@ -68,10 +71,16 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
   <section class="columns"><article class="panel"><p class="eyebrow">MONTHLY LEADERS</p><table><thead><tr><th>VOLUNTEER</th><th>TIME</th></tr></thead><tbody>${table(data.monthlyLeaders??[])}</tbody></table></article><article class="panel"><p class="eyebrow">ALL-TIME LEADERS</p><table><thead><tr><th>VOLUNTEER</th><th>TIME</th></tr></thead><tbody>${table(data.allTimeLeaders??[])}</tbody></table></article></section>
   <section class="panel"><p class="eyebrow">MEMBERSHIP / ELIGIBLE TO APPLY</p><p class="muted">Eligibility is based on the currently approved policy threshold (${data.membershipThresholdMinutes===null?'not configured':formatHours(data.membershipThresholdMinutes)}). Eligibility does not confer membership.</p><table><thead><tr><th>MEMBER</th><th>QUALIFYING TIME</th></tr></thead><tbody>${(data.membershipEligibleToApply??[]).map((r:any)=>`<tr><td>${escapeHtml(r.display_name)}</td><td>${formatHours(r.qualifying_minutes)}</td></tr>`).join('')||'<tr><td colspan="2">No eligible applicants</td></tr>'}</tbody></table></section>
   <section class="panel"><div class="panel-head"><div><p class="eyebrow">SITE WORK QUEUE</p><h2>BUGS &amp; TODOS</h2></div><button id="refresh" class="quiet">REFRESH</button></div>${writable?`<form id="new-ticket" class="ticket-form"><label>TYPE<select name="category"><option value="bug">BUG</option><option value="task">TODO / TASK</option><option value="security">SECURITY</option><option value="accessibility">ACCESSIBILITY</option><option value="content">CONTENT</option></select></label><label>PRIORITY<select name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></label><label>TITLE<input name="title" maxlength="160" minlength="5" required></label><label>DESCRIPTION<textarea name="description" maxlength="5000" minlength="10" required></textarea></label><button class="primary">CREATE TICKET ↗</button></form>`:''}<div class="ticket-list">${tickets.map((t:any)=>`<article class="ticket"><div><b>${escapeHtml(t.ticket_key)} · ${escapeHtml(t.title)}</b><p>${escapeHtml(t.category)} / ${escapeHtml(t.priority)} / ${escapeHtml(t.status)}</p><small>${escapeHtml(t.description)}</small></div>${writable?`<label class="status">STATUS<select data-ticket="${escapeHtml(t.id)}"><option ${t.status==='open'?'selected':''}>open</option><option ${t.status==='triaged'?'selected':''}>triaged</option><option ${t.status==='in_progress'?'selected':''}>in_progress</option><option ${t.status==='blocked'?'selected':''}>blocked</option><option ${t.status==='resolved'?'selected':''}>resolved</option><option ${t.status==='closed'?'selected':''}>closed</option></select></label>`:''}</article>`).join('')||'<p class="muted">No tickets have been filed.</p>'}</div><p class="tiny">${writable?'Managers and administrators can triage tickets.':'Director access is read-only.'}</p></section>
-  ${writable ? '<section class="panel"><h2>Monthly service certificate</h2><form id="certificate"><label>Volunteer record ID<input name="id" required pattern="[a-fA-F0-9\\-]{36}"></label><label>Reporting month<input name="month" type="month" required></label><label>Confirmed volunteer name<input name="name" maxlength="120" required></label><button type="submit">Review and issue</button><button type="button" id="reprint">Download existing</button><p role="status"></p></form></section>' : ''}
+  ${writable ? '<section class="panel"><h2>Monthly service certificate</h2><form id="certificate"><label>Volunteer record ID<input name="id" required pattern="[a-fA-F0-9\\-]{36}"></label><label>Reporting month<input name="month" type="month" required></label><label>Self-reported volunteer profile name<input name="name" maxlength="120" required></label><button type="submit">Review and issue</button><button type="button" id="reprint">Download existing</button><p role="status"></p></form></section>' : ''}
   ${operationsMarkup(writable)}
+  ${meetingArchiveMarkup(writable)}
+  ${financialMarkup(writable)}
+  ${riskDocumentsMarkup()}
   <section class="contact"><b>SITE ADMINISTRATOR</b><a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a></section>`)
   bindOperations(root,api,writable)
+  bindMeetingArchive(root,api,writable)
+  bindFinancial(root,api,writable)
+  bindRiskDocuments(root)
   const form=root.querySelector<HTMLFormElement>('#certificate')
   if(form){
     const status=form.querySelector('p')!
@@ -84,7 +93,7 @@ function renderDashboard(profile:any,data:any,tickets:any[]) {
       const path='/api/admin/certifications/'+month+'/'+id
       try{
         if(create){
-          if(!name||!confirm('Confirm the verified name '+name+' for '+id+' and issue an immutable certificate for '+month+'?'))return
+          if(!name||!confirm('Confirm the volunteer’s self-reported profile name '+name+' for '+id+' and issue an immutable certificate for '+month+'?'))return
         }
         const result=await api(path,create?{method:'POST',body:JSON.stringify({confirmedName:name})}:{})
         const link=document.createElement('a')

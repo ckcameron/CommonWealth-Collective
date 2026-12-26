@@ -47,4 +47,4 @@ A certificate should identify its issuer, reporting period, itemized activities,
 
 ## Current implementation state
 
-The [identity guide](identity.md) describes local testing and remaining deployment checks. Credflare proofing remains disabled.
+The [identity guide](identity.md) describes local testing and remaining deployment checks. Volunteer names are self-reported; no external proofing integration is used. Legacy identity-proofing metadata remains inaccessible to application roles.

@@ -65,7 +65,7 @@ jobs:
           echo "${RUNNER_TEMP}/cfn-guard-v3-x86_64-linux-latest" >> "$GITHUB_PATH"
       - name: Validate CloudFormation templates and policy
         run: |
-          for stage in foundation runtime; do
+          for stage in foundation runtime meeting-archive; do
             cfn-lint --regions us-west-2 --template "infra/aws/application-test/${stage}.json"
             cfn-guard validate --rules "infra/aws/application-test/${stage}.guard" --data "infra/aws/application-test/${stage}.json" --show-summary all
           done

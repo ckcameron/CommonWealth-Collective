@@ -9,8 +9,9 @@ declare module 'fastify' {
   }
 }
 
+export const agreementVersion = '2026-12-25-v4'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations'])
+const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations','/api/public/finance','/api/public/meeting-archive','/api/public/meeting-archive/:id','/api/public/meeting-archive/:id/recording'])
 
 export function registerCommunity(
   app: FastifyInstance,
@@ -32,6 +33,32 @@ export function registerCommunity(
     } catch {
       return reply.code(401).send({ error: 'unauthorized' })
     }
+    // Direct Cognito signUp is not controlled by this service. Require durable
+    // acknowledgment for authenticated public application mutations instead.
+    if (!privateSurface && !['GET','HEAD','OPTIONS'].includes(request.method) && route !== '/api/agreements') {
+      const u=request.user!
+      const accepted=await withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+        const r=await c.query('SELECT 1 FROM public.user_agreements WHERE user_id=$1 AND agreement_version=$2',[id,agreementVersion])
+        return Boolean(r.rows.length)
+      })
+      if(!accepted)return reply.code(428).send({error:'Accept the current Terms of Use, Privacy Policy and User Agreement before continuing.'})
+    }
+  })
+
+  app.get('/api/agreements',async(request)=>{
+    const u=request.user!
+    return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+      const r=await c.query('SELECT accepted_at FROM public.user_agreements WHERE user_id=$1 AND agreement_version=$2',[id,agreementVersion])
+      return {version:agreementVersion,accepted:Boolean(r.rows.length)}
+    })
+  })
+  app.post('/api/agreements',async(request,reply)=>{
+    const u=request.user!, b=request.body as {version?:unknown;accepted?:unknown;eligibilityAttested?:unknown;riskAcknowledged?:unknown}|undefined
+    if (b?.version!==agreementVersion || b?.accepted!==true || b?.eligibilityAttested!==true || b?.riskAcknowledged!==true) return reply.code(400).send({error:'Explicit acceptance, affirmation of age and residency eligibility, and acknowledgment of the volunteer safety and task-boundary rules are required.'})
+    return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+      await c.query('INSERT INTO public.user_agreements(user_id,agreement_version) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,agreementVersion])
+      return {version:agreementVersion,accepted:true}
+    })
   })
 
   app.get('/api/public/certificate-keys', async () => {
@@ -268,7 +295,9 @@ export function registerCommunity(
         SELECT minimum_collective_minutes FROM public.membership_policy_versions
         WHERE approved_at IS NOT NULL AND effective_from<=current_date
         ORDER BY effective_from DESC,version DESC LIMIT 1`)
+      const account = await client.query<{display_name:string}>('SELECT display_name FROM public.app_users WHERE id=$1',[id])
       return {
+        displayName: account.rows[0]?.display_name ?? null,
         profile: profile.rows[0] ?? null, contact: await openContact(id,contact.rows[0],env),
         qualifyingMinutes: ledger.rows[0].qualifying_minutes,
         membershipThresholdMinutes: policy.rows[0]?.minimum_collective_minutes ?? null,
@@ -278,8 +307,9 @@ export function registerCommunity(
 
   app.put('/api/profile',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
-   const b=request.body as {biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
+   const b=request.body as {display_name?:string;biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
    if(!b || typeof b !== 'object' || Array.isArray(b) ||
+     (b.display_name!==undefined && (typeof b.display_name!=='string' || !b.display_name.trim() || b.display_name.length>120 || b.display_name.trim().toLowerCase()==='new member' || /[\p{Cc}\p{Cf}]/u.test(b.display_name))) ||
      [b.biography,b.contact_email,b.contact_phone,b.contact_website].some(v=>v!=null && typeof v!=='string') ||
      (b.biography??'').length>3000||!['private','members','public'].includes(b.profile_visibility??'private')||
      !Array.isArray(b.interests??[])||(b.interests??[]).length>40||!Array.isArray(b.skills_offered??[])||(b.skills_offered??[]).length>40||
@@ -287,6 +317,7 @@ export function registerCommunity(
      (b.contact_email??'').length>254||(b.contact_phone??'').length>40||(b.contact_website??'').length>2048)
     return reply.code(400).send({error:'invalid profile fields'})
    await withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
+    if (b.display_name!==undefined) await c.query('UPDATE public.app_users SET display_name=$2,updated_at=now() WHERE id=$1',[id,b.display_name.trim()])
     await c.query(`INSERT INTO public.volunteer_profiles(user_id,biography,interests,skills_offered,profile_visibility,updated_at)
      VALUES($1,$2,$3,$4,$5,now()) ON CONFLICT(user_id) DO UPDATE SET biography=EXCLUDED.biography,interests=EXCLUDED.interests,
      skills_offered=EXCLUDED.skills_offered,profile_visibility=EXCLUDED.profile_visibility,updated_at=now()`,
@@ -301,18 +332,20 @@ export function registerCommunity(
   app.get('/api/activities',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
    return withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-    const r=await c.query(`SELECT id,organization_id,category,title,description,location_label,started_at,ended_at,duration_minutes,
+    const r=await c.query(`SELECT id,organization_id,category,title,description,certificate_description,certificate_beneficiary,location_label,started_at,ended_at,duration_minutes,
      visibility,participant_attested_at,record_status,created_at,updated_at FROM public.activities
      WHERE participant_id=$1 ORDER BY started_at DESC LIMIT 100`,[id]);return {activities:r.rows}
    })
   })
   app.post('/api/activities',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
-   const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
+   const b=request.body as {organization_id?:string|null;category?:string;title?:string;description?:string;certificate_description?:string|null;certificate_beneficiary?:string|null;location_label?:string|null;started_at?:string;ended_at?:string;visibility?:string}
    if(!b || typeof b.title !== 'string' || typeof b.description !== 'string' ||
       typeof b.started_at !== 'string' || typeof b.ended_at !== 'string' ||
       (b.organization_id!=null && !uuid.test(b.organization_id)) ||
-      (b.location_label!=null && typeof b.location_label!=='string'))
+      (b.location_label!=null && typeof b.location_label!=='string') ||
+      (b.certificate_beneficiary!=null && (typeof b.certificate_beneficiary!=='string' || b.certificate_beneficiary.length>160)) ||
+      (b.certificate_description!=null && (typeof b.certificate_description!=='string' || b.certificate_description.length>280)))
      return reply.code(400).send({error:'invalid activity fields'})
    const cats=['mutual_aid','education','storytelling_culture','external_volunteering','community_action','collective_building','other']
    const s=Date.parse(b.started_at??''),e=Date.parse(b.ended_at??''),title=b.title?.trim()??'',description=b.description?.trim()??''
@@ -320,9 +353,9 @@ export function registerCommunity(
      !Number.isFinite(s)||!Number.isFinite(e)||e-s<60000||e-s>86400000||!['private','members','public'].includes(b.visibility??'private'))
     return reply.code(400).send({error:'invalid activity fields'})
    const activity = await withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
-    const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,record_status)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,record_status`,
-     [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private'])
+    const r=await c.query(`INSERT INTO public.activities(participant_id,organization_id,category,title,description,location_label,started_at,ended_at,visibility,certificate_description,certificate_beneficiary,record_status)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'draft') RETURNING id,title,category,started_at,ended_at,duration_minutes,certificate_description,certificate_beneficiary,record_status`,
+     [id,b.organization_id??null,b.category,title,description,b.location_label??null,new Date(s).toISOString(),new Date(e).toISOString(),b.visibility??'private',b.certificate_description?.trim()||null,b.certificate_beneficiary?.trim()||null])
     return r.rows[0]
    })
    return reply.code(201).send({activity})

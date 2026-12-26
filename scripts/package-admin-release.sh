@@ -9,18 +9,30 @@ OUT_DIR="${1:-${ROOT}/dist/releases}"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/admin-src" "$WORK/api-src" "$WORK/release/admin" "$WORK/release/api" "$OUT_DIR"
+mkdir -p "$WORK/docs/risk-forms" "$WORK/apps/admin" "$WORK/api-src" "$WORK/release/admin" "$WORK/release/api" "$OUT_DIR"
 
-cp -a "$ROOT/apps/admin/index.html" "$ROOT/apps/admin/src" "$ROOT/apps/admin/package.json" "$ROOT/apps/admin/package-lock.json" "$ROOT/apps/admin/tsconfig.json" "$ROOT/apps/admin/vite.config.ts" "$WORK/admin-src/"
+cp -a "$ROOT/apps/admin/index.html" "$ROOT/apps/admin/src" "$ROOT/apps/admin/package.json" "$ROOT/apps/admin/package-lock.json" "$ROOT/apps/admin/tsconfig.json" "$ROOT/apps/admin/vite.config.ts" "$WORK/apps/admin/"
+# Stage precisely the ten canonical blank draft materials needed by raw imports.
+# Do not copy a whole docs tree or private operational records.
+risk_policy="$ROOT/docs/insurance-risk-management-policy.md"
+test -f "$risk_policy"
+test ! -L "$risk_policy"
+cp -- "$risk_policy" "$WORK/docs/"
+for name in 01-volunteer-participation 02-media-consent 03-driver-verification 04-task-boundaries 05-partner-host-mou 06-event-participant 07-incident-report 08-equipment-inventory 09-broker-quote-checklist; do
+  source="$ROOT/docs/risk-forms/$name.md"
+  test -f "$source"
+  test ! -L "$source"
+  cp -- "$source" "$WORK/docs/risk-forms/"
+done
 cp -a "$ROOT/apps/api/src" "$ROOT/apps/api/package.json" "$ROOT/apps/api/package-lock.json" "$ROOT/apps/api/tsconfig.json" "$WORK/api-src/"
 
-npm --prefix "$WORK/admin-src" ci --no-audit --no-fund
-npm --prefix "$WORK/admin-src" run build
+npm --prefix "$WORK/apps/admin" ci --no-audit --no-fund
+npm --prefix "$WORK/apps/admin" run build
 npm --prefix "$WORK/api-src" ci --no-audit --no-fund
 npm --prefix "$WORK/api-src" run build
 npm --prefix "$WORK/api-src" ci --omit=dev --no-audit --no-fund
 
-cp -a "$WORK/admin-src/dist/." "$WORK/release/admin/"
+cp -a "$WORK/apps/admin/dist/." "$WORK/release/admin/"
 cp -a "$WORK/api-src/dist" "$WORK/release/api/"
 cp -a "$WORK/api-src/node_modules" "$WORK/release/api/"
 cp -a "$WORK/api-src/package.json" "$WORK/release/api/"

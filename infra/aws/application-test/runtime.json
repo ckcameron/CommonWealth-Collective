@@ -110,6 +110,16 @@
         "true",
         "false"
       ]
+    },
+    "MeetingArchiveBucket": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    },
+    "MeetingArchiveKmsKeyArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]{36}$"
     }
   },
   "Resources": {
@@ -1061,6 +1071,24 @@
                 "Value": {
                   "Ref": "AWS::Region"
                 }
+              },
+              {
+                "Name": "MEETING_ARCHIVE_BUCKET",
+                "Value": {
+                  "Ref": "MeetingArchiveBucket"
+                }
+              },
+              {
+                "Name": "MEETING_ARCHIVE_KMS_KEY_ARN",
+                "Value": {
+                  "Ref": "MeetingArchiveKmsKeyArn"
+                }
+              },
+              {
+                "Name": "MEETING_ARCHIVE_REGION",
+                "Value": {
+                  "Ref": "AWS::Region"
+                }
               }
             ]
           },
@@ -1472,6 +1500,65 @@
             ]
           },
           "AssertDescription": "Choose two distinct availability zones."
+        }
+      ]
+    },
+    "MeetingArchiveConfiguration": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "MeetingArchiveBucket"
+                      },
+                      ""
+                    ]
+                  },
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "MeetingArchiveKmsKeyArn"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "MeetingArchiveBucket"
+                          },
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "MeetingArchiveKmsKeyArn"
+                          },
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Configure both meeting archive bucket and KMS key, or neither."
         }
       ]
     }

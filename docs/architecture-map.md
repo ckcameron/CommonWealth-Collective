@@ -103,17 +103,13 @@ flowchart TB
         auth["auth.ts + security.ts<br/>JWT validation · authorization"]:::code
         community["community.ts<br/>Profiles · activity · discussion · organization"]:::code
         db["db.ts + db-config.ts<br/>IAM token · role context · writer discovery"]:::code
-        cred["credflare.ts<br/>Hosted-ID adapter · not yet routed"]:::target
         server --> auth
         auth --> community
         community --> db
-        auth -.-> cred
     end
     nginx --> server
     cognito["Cognito · SRP + MFA<br/>No DB credentials in browser"]:::live
     auth -->|Verify access JWT| cognito
-    provider["Credflare hosted verification<br/>Consent + sanitized result pending"]:::target
-    cred -.-> provider
     schema[("database/aurora/<br/>Schema · migrations · RLS<br/>Audit · qualifying-hour ledger")]:::code
     db -->|IAM-authenticated PostgreSQL| schema
     tests["test/ · apps/*/test/<br/>database/aurora/tests/<br/>authorization & regression tests"]:::code
@@ -174,7 +170,7 @@ flowchart TD
 ## Operational boundaries
 
 - Public web requests can reach only the public API. The private admin client and administrative routes must never be published through the public distribution.
-- Cognito handles login and authenticator-app MFA; Credflare is limited to consent-based identity proofing, not authentication, membership authorization or role assignment.
+- Cognito handles login and authenticator-app MFA. Volunteers are known by self-reported names; no independent legal identity proofing is performed. Membership and role assignment remain separate.
 - Qualifying hours and monthly certifications require a verified, audited record. The real authorized founder signature, consent and operational issuance workflow remain launch gates.
 - The production topology requires TLS on every hop, approved WAF rules, autoscaling, multi-region failover, independent backup restoration and post-quantum crypto-agility validation. No claim of end-to-end post-quantum protection is made.
 - These diagrams intentionally omit account-specific resource identifiers, IP addresses, credentials, volunteer data and private endpoints.

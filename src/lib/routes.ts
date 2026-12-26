@@ -6,6 +6,8 @@ export const pagePaths = {
   people: '/people',
   volunteer: '/volunteers',
   membership: '/membership',
+  bylaws: '/bylaws',
+  riskPolicies: '/policies-and-forms',
   calendar: '/calendar',
   account: '/account',
   signup: '/signup',
@@ -13,6 +15,9 @@ export const pagePaths = {
   forum: '/forum',
   terms: '/terms-and-privacy',
   confirmation: '/volunteer-confirmation',
+  fundraising: '/fundraising',
+  meetingArchive: '/meeting-archive',
+  finance: '/financial-accountability',
 } as const
 export type Page = keyof typeof pagePaths
 
@@ -23,6 +28,7 @@ byPath.set('/volunteer', 'volunteer')
 byPath.set('/events', 'calendar')
 byPath.set('/terms', 'terms')
 byPath.set('/confirmation', 'confirmation')
+byPath.set('/donate', 'fundraising')
 
 export function pageForPath(pathname: string): Page | null {
   if (!pathname.startsWith('/') || pathname.startsWith('//')) return null
@@ -32,7 +38,7 @@ export function pageForPath(pathname: string): Page | null {
 
 export const pageTitles: Record<Page, string> = {
   home: 'Home', about: 'About', people: 'People', volunteer: 'Volunteer',
-  membership: 'Membership', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
+  membership: 'Membership', bylaws: 'Proposed founding bylaws', riskPolicies: 'Safety policies and forms', calendar: 'Calendar and events', account: 'Account', signup: 'Volunteer sign-up',
   profile: 'My profile', forum: 'Community forum', terms: 'Terms and privacy',
-  confirmation: 'Volunteer confirmation',
+  confirmation: 'Volunteer confirmation', fundraising: 'Fundraising', meetingArchive: 'Meeting archive', finance: 'Financial accountability',
 }

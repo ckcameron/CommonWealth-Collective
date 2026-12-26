@@ -23,6 +23,7 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
   await db.exec(`
     INSERT INTO app_users(cognito_sub,display_name) VALUES ('member','Volunteer');
     INSERT INTO member_roles(user_id,role) SELECT id,'member' FROM app_users;
+    INSERT INTO user_agreements(user_id,agreement_version) SELECT id,'2026-12-25-v2' FROM app_users WHERE cognito_sub='member';
     INSERT INTO organizations(name) VALUES ('Garden');
     INSERT INTO events(title,description,starts_at,ends_at,visibility,status)
       SELECT audience||status,'description',now(),now()+interval '1 hour',audience,status FROM
@@ -87,15 +88,39 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     assert.equal(publicEvents.body.includes('meet.google.com'),false)
   })
 
-  await t.test('profile changes stay with the verified identity', async () => {
+  await t.test('agreement acceptance is explicit, versioned, and account scoped', async()=>{
+    const get=async(headers:typeof member)=>app.inject({url:'/api/agreements',headers})
+    const accept=(headers:typeof member,payload:object)=>app.inject({method:'POST',url:'/api/agreements',headers,payload})
+    const status=await get(member)
+    assert.equal(status.json().accepted,false)
+    const version=status.json().version
+    assert.equal(version,'2026-12-25-v4')
+    assert.equal((await app.inject({method:'PUT',url:'/api/profile',headers:member,payload:{biography:'No agreement'}})).statusCode,428)
+    assert.equal((await accept(member,{version,accepted:false,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:false,riskAcknowledged:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:false})).statusCode,400)
+    assert.equal((await accept(member,{version:'2026-12-25-v3',accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
+    assert.equal((await accept(member,{version:'2026-12-25-v2',accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
+    assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,200)
+    assert.equal((await get(member)).json().accepted,true)
+    assert.equal((await get(volunteer)).json().accepted,false)
+    assert.equal((await accept(volunteer,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,200)
+    assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,200)
+  })
+
+  await t.test('self-reported name and profile changes stay with the authenticated account', async () => {
     const url = '/api/profile'
-    const payload = { biography: 'Example', contact_email: 'member@example.org', profile_visibility: 'private' }
+    const payload = { display_name:'Example volunteer',biography: 'Example', contact_email: 'member@example.org', profile_visibility: 'private' }
     const save = await app.inject({ method: 'PUT', url, headers: member, payload })
     assert.equal(save.statusCode, 204, save.body)
     const own = await app.inject({ url, headers: member })
+    assert.equal(own.json().displayName,payload.display_name)
     assert.equal(own.json().contact.contact_email, payload.contact_email, own.body)
     assert.equal(own.headers['cache-control'], 'no-store')
     const other = await app.inject({ url, headers: volunteer })
+    assert.notEqual(other.json().displayName,payload.display_name)
     assert.equal(other.json().contact, null, other.body)
     assert.equal(other.json().profile, null)
   })
