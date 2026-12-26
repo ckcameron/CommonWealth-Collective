@@ -16,9 +16,12 @@ jobs:
     steps:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -55,9 +58,12 @@ jobs:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
         working-directory: ${{ runner.temp }}
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -75,9 +81,12 @@ jobs:
     steps:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -97,9 +106,12 @@ jobs:
     steps:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Create ephemeral test certificate
         run: |
           mkdir -p /tmp/nginx-tls /tmp/nginx-admin/conf.d /tmp/nginx-public/conf.d
@@ -137,9 +149,12 @@ jobs:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
         working-directory: ${{ runner.temp }}
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -152,9 +167,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: git config --global init.defaultObjectFormat sha256
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Check non-root task TLS and reject cleartext
         run: |
           set -euo pipefail

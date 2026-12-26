@@ -33,9 +33,12 @@ jobs:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
         working-directory: ${{ runner.temp }}
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.11.4"
@@ -51,9 +54,12 @@ jobs:
     steps:
       - name: Configure Git object format for this repository
         run: git config --global init.defaultObjectFormat sha256
+      # Checkout uses the immutable triggering event commit, including the PR merge commit.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          persist-credentials: false
+      - name: Verify exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
