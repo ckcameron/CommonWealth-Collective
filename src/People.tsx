@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import { foundingBoardCandidates } from './lib/founding-board'
 
 const founderLinks = [
   { label: 'GITHUB', href: 'https://github.com/ckcameron' },
@@ -22,7 +23,11 @@ export function People() {
 
     <section className="people-board">
       <div className="people-section-heading"><span>02 / GOVERNANCE</span><h2>BOARD OF DIRECTORS</h2></div>
-      <p className="people-pending">The board roster and director biographies will be listed here after the initial directors have formally accepted their appointments and approved publication of their profiles.</p>
+      <p className="people-pending">The proposed founding board is taking shape. Invitations are distinguished from confirmed appointments; biographies and photographs are published only with the person's permission.</p>
+      {foundingBoardCandidates.map(candidate=><article key={candidate.name} className="board-roster-card" aria-label={candidate.name}>
+        <div className="board-roster-avatar" aria-hidden="true">✳</div>
+        <div><span className="board-roster-kicker">FOUNDING BOARD · INVITATION PENDING</span><h3>{candidate.name}</h3><p className="board-roster-role">{candidate.role}</p><p>{candidate.status}. Biography and headshot will be added when supplied and approved for publication.</p></div>
+      </article>)}
     </section>
 
     <section className="people-leadership">
@@ -42,6 +47,7 @@ export function People() {
           </div>
         </div>
       </article>
+      <p className="founding-board-crosslink">Co-founder Hannah Bussmann is listed in the proposed founding board section above.</p>
     </section>
   </section>
 }

@@ -138,3 +138,14 @@
 .founder-about{margin-top:40px;max-width:760px;border-top:1px solid #c8c2b6;padding-top:28px}.founder-about h3{font:800 clamp(30px,4vw,48px)/1 Barlow Condensed,sans-serif;margin:18px 0 12px}.founder-about p{color:#5d584f;font-size:15px;line-height:1.7}.founder-about .text-link{margin-top:4px;color:var(--ink)}
 
 .wordmark-icon{width:42px;height:42px;flex:0 0 auto;object-fit:contain}
+
+/* An invitation is not a confirmed appointment; avoid fabricated headshots. */
+.board-roster-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:20px;align-items:start;max-width:780px;padding:24px 0;border-bottom:1px solid #c8c2b6}
+.board-roster-avatar{width:100%;aspect-ratio:1;display:grid;place-items:center;border:1px solid #9a9288;background:#24221e;color:var(--yellow);font-size:2rem}
+.board-roster-kicker{font:700 .7rem 'DM Mono',monospace;color:#8a271e}
+.board-roster-card h3,.board-about h3{font:800 clamp(30px,4vw,48px)/1 'Barlow Condensed',sans-serif;margin:10px 0}
+.board-roster-card p,.board-about p{font-size:14px;line-height:1.6;margin:8px 0}
+.board-roster-role{font:700 .85rem 'DM Mono',monospace;color:#81251b}
+.board-about{max-width:760px;border-top:1px solid #c8c2b6;padding-top:24px;margin-top:32px}
+.founding-board-crosslink{margin:25px 0 0;color:#c7c1b6;font-size:.95rem}
+@media(max-width:600px){.board-roster-card{grid-template-columns:65px minmax(0,1fr);gap:16px}}
