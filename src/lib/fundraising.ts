@@ -22,10 +22,11 @@ export const tiers = [
     { label: 'Basic bookkeeping setup and first-year support', amount: 600 },
     { label: 'Initial promotional materials and local distribution', amount: 360 },
   ] },
-  { title: 'GROW COMMUNITY REACH', description: 'Give the launch a modest operating and outreach cushion.', items: [
-    { label: 'Additional printing and distribution', amount: 600 },
-    { label: 'Bookkeeping and reporting reserve', amount: 250 },
-    { label: 'Infrastructure and renewals contingency', amount: 150 },
+  { title: 'PROTECT AND GROW THE COLLECTIVE', description: 'Set aside an initial insurance allowance and retain a modest operating and outreach cushion.', items: [
+    { label: 'Organizational insurance (initial first-year allowance)', amount: 600 },
+    { label: 'Additional printing and distribution', amount: 200 },
+    { label: 'Bookkeeping and reporting reserve', amount: 100 },
+    { label: 'Infrastructure and renewals contingency', amount: 100 },
   ] },
 ] as const
 
