@@ -91,7 +91,7 @@ distribution before the certificate is deployed. The conditional A and AAAA
 aliases track the distribution; CloudFront requires TLS 1.3 for this custom
 hostname. The default initial preview uses CloudFront's default certificate.
 The preview remains synthetic-data-only and no-index, including when registration is open.
-Keep the apex and `www` records reserved for production.
+The apex and `www` presently point to the explicitly labeled test environment by design. Do not assume a particular distribution or routing remains current: confirm the actual aliases and deployed revision before making changes. A production cutover is a distinct, authorized and reviewed release.
 
 After CloudFront reports the VPC origin deployed, use the exact
 `CloudFront-VPCOrigins-Service-SG` ID from the runtime VPC as the
@@ -120,3 +120,7 @@ The public site must be built with `TEST_SIGNUP_ENABLED=true` in CodeBuild
 only when the authorized signup mode is enabled; this flag exposes the signup link
 but does not authorize registration. New subjects remain ordinary volunteers
 without membership/admin roles. Use fictional names and activities only.
+
+## Private volunteer profile media (optional test stack)
+
+After reviewing and applying migration 016, provision `profile-media.json` with the exact approved HTTPS preview origins (comma-separated in `PreviewOrigins`) and the existing public API task role name. Its dedicated S3 bucket blocks public access, enforces TLS and its own KMS key, enables versioning, and scopes storage grants to the test prefix only. The runtime requires both `ProfileMediaBucket` and `ProfileMediaKmsKeyArn`; blank parameters disable uploads. Do not reuse meeting-archive storage or grant admins broad storage permissions. Migration 017 enables the structured exchange. Check both migrations on a disposable database, check CloudFormation lint/guard and change sets, and test with fictional media only. See [profile media](../../../docs/profile-media.md) and [skill exchange](../../../docs/skill-exchange.md).

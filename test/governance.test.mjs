@@ -12,7 +12,7 @@ test('public draft bylaws remain unadopted, bookmarkable, linked, and included i
   assert.match(read('docs/proposed-founding-bylaws.md'),/NOT ADOPTED/)
   assert.match(read('src/Bylaws.tsx'),/proposed-founding-bylaws\.md\?raw/)
   const app=read('src/App.tsx')
-  assert.match(app,/page === 'bylaws'/)
+  assert.match(app,/case 'bylaws':(?:(?!case ).)*<Bylaws\s*\/>/s)
   assert.ok((app.match(/href=\{pagePaths\.bylaws\}/g)??[]).length>=3)
   assert.match(read('Dockerfile.web'),/COPY docs\/proposed-founding-bylaws\.md/)
   assert.match(read('.dockerignore'),/!docs\/proposed-founding-bylaws\.md/)

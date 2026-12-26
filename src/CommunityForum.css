@@ -1,0 +1,166 @@
+.exchange {
+  max-width: 1100px;
+  margin: auto;
+}
+.exchange-filters,
+.exchange-compose {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.exchange label {
+  display: grid;
+  gap: 5px;
+}
+.exchange input,
+.exchange select,
+.exchange textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: #eee;
+  background: #181818;
+  border: 1px solid #666;
+  font: inherit;
+}
+.exchange textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.exchange .exchange-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.exchange-check input {
+  width: auto;
+}
+.exchange-compose label:last-of-type,
+.exchange-compose p {
+  grid-column: 1/-1;
+}
+.exchange-thread {
+  margin: 15px 0;
+}
+.exchange-thread h3 {
+  font-size: 1.5rem;
+}
+.exchange-badge {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+.exchange-body,
+.exchange-replies p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.exchange-actions,
+.exchange-pagination,
+.exchange-replies nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 12px 0;
+}
+.exchange button {
+  cursor: pointer;
+  padding: 9px 12px;
+  max-width: 100%;
+  white-space: normal;
+}
+.exchange button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.exchange-replies article {
+  padding: 12px 0;
+  border-bottom: 1px solid currentColor;
+}
+@media (max-width: 650px) {
+  .exchange-filters,
+  .exchange-compose {
+    grid-template-columns: 1fr;
+  }
+  .exchange-actions button {
+    flex: 1 1 auto;
+  }
+}
+.exchange h1 {
+  font-family: var(--display, 'Barlow Condensed', sans-serif);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1.1;
+  margin: 0 0 0.5rem;
+}
+.exchange-filters {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+.exchange-advanced {
+  grid-column: 1/-1;
+  border: 1px solid currentColor;
+  padding: 0.45rem 0.65rem;
+}
+.exchange-advanced summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.exchange-advanced label {
+  margin-top: 0.6rem;
+}
+.exchange-feed {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-items: start;
+}
+.exchange-thread {
+  margin: 0.6rem 0;
+  padding: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-top: 3px solid var(--red, #f04432);
+}
+.exchange-thread h3 {
+  line-height: 1.1;
+  margin: 0.25rem 0;
+  font-size: 1.25rem;
+}
+.exchange-thread p {
+  margin: 0.3rem 0;
+}
+.exchange-thread:has(.exchange-actions > button[aria-expanded='true']) {
+  grid-column: 1/-1;
+}
+.exchange-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.9rem;
+}
+.exchange .exchange-actions button {
+  padding: 0.55rem 0.7rem;
+  font-size: 0.82rem;
+}
+@media (max-width: 650px) {
+  .exchange-feed {
+    grid-template-columns: 1fr;
+  }
+  .exchange-thread {
+    margin: 0.25rem 0;
+  }
+  .exchange-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .exchange-filters > label {
+    font-size: 0.85rem;
+  }
+  .exchange-excerpt {
+    -webkit-line-clamp: 1;
+  }
+}

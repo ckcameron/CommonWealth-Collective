@@ -1,0 +1,156 @@
+.profile-media,
+.profile-overhaul {
+  min-width: 0;
+}
+.profile-overhaul {
+  display: grid;
+  gap: 1rem;
+  max-width: 1200px;
+  margin: auto;
+}
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid currentColor;
+  padding: 1rem;
+  background: var(--paper, #f4ead6);
+  overflow-wrap: anywhere;
+}
+.profile-summary strong {
+  display: block;
+  font-size: 1.2rem;
+}
+.profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.profile-tabs button,
+.media-actions button {
+  border: 1px solid currentColor;
+  background: transparent;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  cursor: pointer;
+}
+.profile-tabs button[aria-pressed='true'] {
+  background: #a11b1b;
+  color: white;
+  border-color: #a11b1b;
+}
+.profile-overhaul .workspace-card {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.profile-overhaul .workspace-form {
+  display: grid;
+  gap: 0.8rem;
+}
+.profile-overhaul .workspace-form input:not([type='checkbox']),
+.profile-overhaul textarea,
+.profile-overhaul select {
+  width: 100%;
+  min-width: 0;
+}
+.profile-overhaul .profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 0.7rem;
+}
+.media-consent {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.7rem;
+  line-height: 1.5;
+}
+.media-consent input {
+  width: auto !important;
+  margin-top: 0.25em;
+  flex: none;
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.media-card {
+  border: 1px solid #777;
+  padding: 0.7rem;
+  min-width: 0;
+}
+.media-card img,
+.media-card video,
+.media-placeholder {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: contain;
+  background: #272724;
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.media-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.media-actions button {
+  font-size: 0.8rem;
+}
+.media-card p {
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+.profile-overhaul details {
+  border-top: 1px solid #777;
+  padding: 0.6rem 0;
+}
+.profile-overhaul summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.profile-summary {
+  background: var(--ink, #11110f);
+  color: var(--paper, #eeeae0);
+  border-left: 5px solid var(--red, #f04432);
+}
+.profile-overview {
+  display: grid;
+  gap: 0.6rem;
+}
+.profile-bio {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.profile-tags span {
+  background: var(--yellow, #e8ef65);
+  color: #11110f;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.profile-edit summary {
+  padding: 0.6rem 0;
+  color: var(--red, #f04432);
+}
+.profile-media .media-actions {
+  align-items: center;
+}
+.profile-overhaul button {
+  color: inherit;
+}
+.profile-overhaul .profile-tabs button[aria-pressed='true'] {
+  color: white;
+}

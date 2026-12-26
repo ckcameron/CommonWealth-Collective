@@ -1,0 +1,22 @@
+# Test-only private storage; no public objects or unencrypted requests.
+rule private_versioned_profile_media {
+    Resources.ArchiveBucket.Properties.PublicAccessBlockConfiguration {
+        BlockPublicAcls == true
+        IgnorePublicAcls == true
+        BlockPublicPolicy == true
+        RestrictPublicBuckets == true
+    }
+    Resources.ArchiveBucket.Properties.OwnershipControls.Rules[*].ObjectOwnership == 'BucketOwnerEnforced'
+    Resources.ArchiveBucket.Properties.VersioningConfiguration.Status == 'Enabled'
+    Resources.ArchiveBucket.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*] {
+        BucketKeyEnabled == false
+        ServerSideEncryptionByDefault.SSEAlgorithm == 'aws:kms'
+    }
+    Resources.ArchiveBucket.Properties.CorsConfiguration.CorsRules[*].AllowedOrigins.Ref == 'PreviewOrigins'
+    Resources.ArchiveBucket.DeletionPolicy == 'Retain'
+    Resources.ArchiveBucket.UpdateReplacePolicy == 'Retain'
+    Resources.ArchiveKey.Properties.EnableKeyRotation == true
+    Resources.ArchiveKey.DeletionPolicy == 'Retain'
+    Resources.ArchiveKey.UpdateReplacePolicy == 'Retain'
+    Resources.ArchiveBucketPolicy.Properties.PolicyDocument.Statement[*].Effect == 'Deny'
+}

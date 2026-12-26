@@ -10,7 +10,7 @@ Copy `.env.example` to `.env.local` and set the two public identifiers from the 
 2. Sign in and enter the private setup key into a time-based authenticator. Confirm a six-digit code. Later logins request just the current authenticator code after the password.
 3. The app holds the session in memory. A reload or token expiry requires another sign-in. Explicit sign-out also requests refresh-token revocation. A previously issued access token can remain valid until expiry.
 4. Authenticated requests use the Cognito access token in a bearer header to the same-origin API. The API maps the verified subject to an internal UUID. It sets transaction-local identity and roles on one connection. New accounts have no membership role.
-5. Only public announcements, public events, and active organizations are anonymous data feeds. The default API surface rejects administrative routes with 404; only the private host enables those routes. See the [API contract](api-feature-contract.md) and [database bootstrap](../database/aurora/README.md).
+5. Only explicitly allowlisted public read routes are anonymous, including announcements, events, directory, published financial and meeting records, limited certificate verification/status, and health checks. The default API surface rejects administrative routes with 404; only the private host enables those routes. See the [API contract](api-feature-contract.md) and [database bootstrap](../database/aurora/README.md).
 
 ## Verification before launch
 

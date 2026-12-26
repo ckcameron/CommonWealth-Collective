@@ -1,3 +1,4 @@
+import { registerProfileMedia, createProfileMediaStorage, type ProfileMediaStorage } from './profile-media.js'
 import {openContact} from './privacy.js'
 import {monthlyCertificateLedger,sampleCertificateEvents} from './certificate-ledger.js'
 import { signProof } from './proof.js'
@@ -13,7 +14,7 @@ import { registerCommunity } from './community.js'
 import type { Pool } from 'pg'
 import { normalizeConferenceUrl, canManageAdmin, canReadAdminPortal, sanitizeLogUrl, validateMonth, validateTicketInput, certificationIssuanceEnabled, approvedCertificationSigner } from './security.js'
 
-export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof, recordingStorage:MeetingRecordingStorage|null=createMeetingRecordingStorage(env)) {
+export async function buildApp(pool: Pool, verifyAccessToken: (authorization?: string) => Promise<{ sub: string }>, env: NodeJS.ProcessEnv, issueProof=signProof, recordingStorage:MeetingRecordingStorage|null=createMeetingRecordingStorage(env), profileMediaStorage:ProfileMediaStorage|null=createProfileMediaStorage(env)) {
 const app = Fastify({
   logger: {
     level: env.LOG_LEVEL ?? 'info',
@@ -50,6 +51,7 @@ app.get('/health/ready', async (_request, reply) => {
 })
 
 const withUserContext = registerCommunity(app, pool, verifyAccessToken, env.API_SURFACE === 'private',env)
+registerProfileMedia(app,withUserContext,env,profileMediaStorage)
 
 app.get('/api/me', async (request, reply) => {
   const user = request.user
@@ -115,13 +117,19 @@ app.get('/api/admin/dashboard', async (request, reply) => {
       `, [policy.rows[0].minimum_collective_minutes])
       eligible = result.rows
     }
+    // Verification decisions are append-only. Count each attested activity once,
+    // using the latest attributed decision rather than every historical outcome.
     const verification = await client.query(`
-      SELECT count(DISTINCT a.id)::integer AS submitted,
-        count(DISTINCT a.id) FILTER (WHERE v.outcome='confirmed')::integer AS confirmed,
-        count(DISTINCT a.id) FILTER (WHERE v.outcome='partially_confirmed')::integer AS partial,
-        count(DISTINCT a.id) FILTER (WHERE v.outcome='disputed')::integer AS disputed
-      FROM public.activities a LEFT JOIN public.activity_verifications v ON v.activity_id=a.id
-      WHERE a.record_status='submitted'
+      WITH latest_verification AS (
+        SELECT DISTINCT ON (activity_id) activity_id,outcome
+        FROM public.activity_verifications ORDER BY activity_id,created_at DESC,id DESC
+      )
+      SELECT count(*)::integer AS submitted,
+        count(*) FILTER (WHERE v.outcome='confirmed')::integer AS confirmed,
+        count(*) FILTER (WHERE v.outcome='partially_confirmed')::integer AS partial,
+        count(*) FILTER (WHERE v.outcome='disputed')::integer AS disputed
+      FROM public.activities a LEFT JOIN latest_verification v ON v.activity_id=a.id
+      WHERE a.record_status='submitted' AND a.participant_attested_at IS NOT NULL
     `)
     const ticketCounts = await client.query(`
       SELECT status,count(*)::integer AS count FROM public.site_tickets GROUP BY status
@@ -457,8 +465,8 @@ app.get('/api/public/meeting-archive',async(request,reply)=>{
  const page=Number(q.page??'1')
  if(!Number.isSafeInteger(page)||page<1||page>10000)return reply.code(400).send({error:'invalid page'})
  const result=await pool.query(`SELECT id,meeting_date,title,agenda,(recording_url IS NOT NULL OR EXISTS(SELECT 1 FROM public.meeting_archive_recordings r WHERE r.archive_id=a.id AND r.version_id IS NOT NULL)) AS has_recording,is_test
- FROM public.meeting_archive a WHERE state='published' AND is_test=$1 ORDER BY meeting_date DESC,id DESC LIMIT 21 OFFSET $2`,[mode,(page-1)*20])
- return {meetings:result.rows.slice(0,20),hasMore:result.rows.length>20}
+ FROM public.meeting_archive a WHERE state='published' AND is_test=$1 ORDER BY meeting_date DESC,id DESC LIMIT 4 OFFSET $2`,[mode,(page-1)*3])
+ return {meetings:result.rows.slice(0,3),hasMore:result.rows.length>3}
 })
 app.get('/api/public/meeting-archive/:id',async(request,reply)=>{
  const mode=archiveMode(env),{id}=request.params as {id:string}
@@ -656,12 +664,12 @@ app.get('/api/public/finance',async(request,reply)=>{
  ), selected AS (SELECT COALESCE($2::text,max(month)) AS month FROM monthly),
  items AS (SELECT ${financeFields} FROM public.financial_entries,selected
  WHERE is_test=$1 AND state='published' AND transaction_date >= (selected.month||'-01')::date
- AND transaction_date < ((selected.month||'-01')::date+interval '1 month') ORDER BY transaction_date DESC,id DESC LIMIT 101 OFFSET $3)
+ AND transaction_date < ((selected.month||'-01')::date+interval '1 month') ORDER BY transaction_date DESC,id DESC LIMIT 5 OFFSET $3)
  SELECT (SELECT coalesce(jsonb_agg(monthly ORDER BY month DESC),'[]'::jsonb) FROM monthly) AS months,
  (SELECT month FROM selected) AS month,
- (SELECT coalesce(jsonb_agg(items ORDER BY transaction_date DESC,id DESC),'[]'::jsonb) FROM items) AS entries`,[mode,q.month??null,(page-1)*100])
+ (SELECT coalesce(jsonb_agg(items ORDER BY transaction_date DESC,id DESC),'[]'::jsonb) FROM items) AS entries`,[mode,q.month??null,(page-1)*4])
  const row=result.rows[0],rows=row.entries
- return {months:row.months,month:row.month,entries:rows.slice(0,100),hasMore:rows.length>100,is_test:mode,currency:'USD'}
+ return {months:row.months,month:row.month,entries:rows.slice(0,4),hasMore:rows.length>4,is_test:mode,currency:'USD'}
 })
 const financeAdminFields=financeFields+',state,updated_at::text,published_at::text'
 app.get('/api/admin/finance',async(request,reply)=>{

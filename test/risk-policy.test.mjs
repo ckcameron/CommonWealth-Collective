@@ -7,7 +7,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8')
 test('risk management document and blank policy forms are public, draft and in the exact build inputs',()=>{
   assert.equal(pageForPath('/policies-and-forms'),'riskPolicies')
   assert.equal(pagePaths.riskPolicies,'/policies-and-forms')
-  assert.match(read('src/App.tsx'),/page === 'riskPolicies'/)
+  assert.match(read('src/App.tsx'),/case 'riskPolicies':(?:(?!case ).)*<RiskPolicies\s*\/>/s)
   assert.match(read('src/App.tsx'),/page!=='riskPolicies'/)
   assert.match(read('src/Account.tsx'),/Safety policies and forms/)
   const docs=readdirSync(new URL('../docs/risk-forms/',import.meta.url)).filter(x=>x.endsWith('.md')&&x!=='README.md')

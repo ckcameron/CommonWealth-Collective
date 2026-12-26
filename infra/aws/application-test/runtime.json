@@ -120,6 +120,16 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]{36}$"
+    },
+    "ProfileMediaBucket": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+    },
+    "ProfileMediaKmsKeyArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws:kms:us-west-2:[0-9]{12}:key/[a-f0-9-]{36}$"
     }
   },
   "Resources": {
@@ -1089,6 +1099,24 @@
                 "Value": {
                   "Ref": "AWS::Region"
                 }
+              },
+              {
+                "Name": "PROFILE_MEDIA_BUCKET",
+                "Value": {
+                  "Ref": "ProfileMediaBucket"
+                }
+              },
+              {
+                "Name": "PROFILE_MEDIA_KMS_KEY_ARN",
+                "Value": {
+                  "Ref": "ProfileMediaKmsKeyArn"
+                }
+              },
+              {
+                "Name": "PROFILE_MEDIA_REGION",
+                "Value": {
+                  "Ref": "AWS::Region"
+                }
               }
             ]
           },
@@ -1559,6 +1587,65 @@
             ]
           },
           "AssertDescription": "Configure both meeting archive bucket and KMS key, or neither."
+        }
+      ]
+    },
+    "ProfileMediaConfiguration": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Or": [
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "ProfileMediaBucket"
+                      },
+                      ""
+                    ]
+                  },
+                  {
+                    "Fn::Equals": [
+                      {
+                        "Ref": "ProfileMediaKmsKeyArn"
+                      },
+                      ""
+                    ]
+                  }
+                ]
+              },
+              {
+                "Fn::And": [
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "ProfileMediaBucket"
+                          },
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Fn::Not": [
+                      {
+                        "Fn::Equals": [
+                          {
+                            "Ref": "ProfileMediaKmsKeyArn"
+                          },
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Configure both profile media bucket and KMS key, or neither."
         }
       ]
     }

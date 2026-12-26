@@ -2,7 +2,7 @@
 
 ## Fresh database
 
-Apply all numbered scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review.
+Apply all numbered scripts in filename order to a new Aurora PostgreSQL database. Use the cluster bootstrap principal for `000_roles.sql` and a dedicated schema owner for all subsequent files. The owner needs permission to install `pgcrypto`. Stop on the first error. Existing databases need a separate migration review: never replay the complete bootstrap against an existing database. Inventory applied filenames and checksums, inspect actual ownership, grants, RLS and dependencies, test pending migrations in a synthetic disposable environment, obtain a reviewed backup/restore path, and apply only the missing files in order with stop-on-error. A migration file being present in Git is not proof it has run. Record the exact source revision, migration filenames, verified hashes, execution outcome and post-migration checks.
 
 1. `000_roles.sql` creates the `cw_api` login and grants the RDS IAM role.
 2. `001_schema.sql` creates application tables, helper functions, baseline row-level security (RLS), and grants.
@@ -23,6 +23,8 @@ Apply all numbered scripts in filename order to a new Aurora PostgreSQL database
 16. `013_activity_certificate_beneficiary.sql` adds optional participant-reported, public-safe beneficiary and summary labels for new certificate ledgers.
 17. `014_meeting_recording_uploads.sql` adds version-pinned private media associations and role-limited access without storing signed URLs. See [public meeting archive](../../docs/public-meeting-archive.md).
 18. `015_financial_accountability.sql` adds exact-cent funding and expenditure records with manager review, public publication, and audit history. See [financial accountability](../../docs/financial-accountability.md).
+19. `016_profile_media.sql` adds owner-only version-pinned private profile media, explicit consent receipts and revocation. See [profile media](../../docs/profile-media.md).
+20. `017_skill_exchange.sql` extends existing forum posts with structured opportunities and closes replies on closed exchanges while preserving category RLS. See [skill exchange](../../docs/skill-exchange.md).
 
 ## Request identity
 

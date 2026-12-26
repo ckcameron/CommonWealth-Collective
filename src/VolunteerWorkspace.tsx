@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { proposedMembershipHours, proposedMembershipMinutes } from './lib/governance'
-import { ArrowUpRight, CalendarDays, Clock3, MessageSquare, UserRound } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Clock3, UserRound } from 'lucide-react'
 import { api, type Session } from './lib/api'
 import { VolunteerCertificates } from './VolunteerCertificates'
+import {ProfileMedia} from './ProfileMedia'
 
 type ProfileData = {
   displayName: string | null
@@ -34,10 +35,7 @@ type Activity = {
   duration_minutes: number
   record_status: string
 }
-type ForumData = {
-  categories: { id: string; name: string }[]
-  posts: { id: string; title: string; body: string; created_at: string; category_id: string }[]
-}
+
 
 const categories = ['mutual_aid', 'education', 'storytelling_culture', 'external_volunteering', 'community_action', 'collective_building', 'other']
 // This is the exact text accepted by validateParticipantDeclaration in the API.
@@ -118,7 +116,8 @@ export function VolunteerProfile({ session }: { session: Session | null }) {
 }
 
 function ProfileWorkspace({ session }: { session: Session }) {
-  const { data, status } = useResource<ProfileData>(session, '/api/profile')
+  const { data, status, reload } = useResource<ProfileData>(session, '/api/profile')
+  const [tab,setTab]=useState('overview')
   const { profile, contact, qualifyingMinutes, membershipThresholdMinutes: threshold } = data ?? {}
   const save = useSubmission(async fields => {
     const interests = list(fields, 'interests')
@@ -134,15 +133,21 @@ function ProfileWorkspace({ session }: { session: Session }) {
       contact_phone: field(fields, 'contact_phone') || null,
       contact_website: field(fields, 'contact_website') || null,
     })
+    reload()
     return 'Profile saved.'
   })
-  return <div className="workspace-grid">
-    <section className="workspace-card profile-card">
-      <div className="avatar-placeholder"><UserRound size={48}/><span>PROFILE IMAGE</span></div>
-      <h2>{session.email}</h2>
-      <p className="muted">Your profile photo will appear here when private image storage and upload controls are enabled.</p>
+  return <div className="profile-overhaul">
+    <header className="profile-summary"><UserRound size={42}/><div><strong>{data?.displayName&&data.displayName.toLowerCase()!=='new member'?data.displayName:session.reportedName??'Volunteer'}</strong><span>{session.email}</span></div></header>
+    <nav className="profile-tabs" aria-label="Profile sections">{['overview','organizations','contributions','certificates','media'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}</nav>
+    {tab==='overview'&&<section className="workspace-card profile-card">
+      <h2>YOUR DETAILS</h2>
       {status}
-      {data && <form onSubmit={save.submit} className="workspace-form">
+      {data&&<div className="profile-overview">
+        <p className="profile-bio">{profile?.biography||'Tell the Collective a little about yourself, your interests, and the skills you offer.'}</p>
+        <div className="profile-tags" aria-label="Skills offered">{profile?.skills_offered.slice(0,8).map((skill,i)=><span key={i}>{skill}</span>)}</div>
+        <small>Profile preference: {profile?.profile_visibility??'private'}. Personal media always remains private until separately authorized and reviewed.</small>
+      </div>}
+      {data && <details className="profile-edit"><summary>EDIT PROFILE</summary><form onSubmit={save.submit} className="workspace-form">
         <label>YOUR NAME<input name="display_name" required maxLength={120} defaultValue={data.displayName && data.displayName.toLowerCase() !== 'new member' ? data.displayName : session.reportedName ?? ''}/></label>
         <small>We know you by the name you supply, and attest to your identity as you report it. We do not independently verify legal identity or require ID documents.</small>
         <label>BIOGRAPHY<textarea name="biography" maxLength={3000} defaultValue={profile?.biography ?? ''}/></label>
@@ -151,17 +156,15 @@ function ProfileWorkspace({ session }: { session: Session }) {
         <label>PROFILE VISIBILITY<select name="profile_visibility" defaultValue={profile?.profile_visibility ?? 'private'}>
           <option value="private">Private</option><option value="members">Members</option><option value="public">Public</option>
         </select></label>
-        <h3>OPTIONAL CONTACT INFORMATION</h3>
+        <details><summary>OPTIONAL CONTACT INFORMATION</summary><div className="profile-fields">
         <label>CONTACT EMAIL<input name="contact_email" type="email" maxLength={254} defaultValue={contact?.contact_email ?? ''}/></label>
         <label>PHONE<input name="contact_phone" type="tel" maxLength={40} defaultValue={contact?.contact_phone ?? ''}/></label>
         <label>WEBSITE<input name="contact_website" type="url" maxLength={2048} defaultValue={contact?.contact_website ?? ''}/></label>
-        <button className="account-submit" disabled={save.busy}>SAVE PROFILE <ArrowUpRight size={15}/></button>
-        {save.status}
-      </form>}
-      <Organizations session={session}/>
-    </section>
-    <div className="workspace-stack">
-      {qualifyingMinutes !== undefined && <section className="workspace-card">
+        </div></details><button className="account-submit" disabled={save.busy}>SAVE PROFILE <ArrowUpRight size={15}/></button>
+      </form></details>}{save.status}
+    </section>}
+      {tab==='organizations'&&<Organizations session={session}/>}
+      {tab==='overview'&&qualifyingMinutes !== undefined && <section className="workspace-card">
         <div className="workspace-heading"><Clock3/><h2>MEMBERSHIP QUALIFYING HOURS</h2></div>
         {threshold == null
           ? <><p>The proposed threshold is {proposedMembershipHours} hours, pending formal adoption. Your reviewed ledger balance is {duration(qualifyingMinutes)}.</p>
@@ -173,9 +176,9 @@ function ProfileWorkspace({ session }: { session: Session }) {
             </>}
         <small>Only manager-entered qualifying ledger adjustments count here. Participant-reported activity is shown separately and is not automatically qualifying time.</small>
       </section>}
-      <VolunteerCertificates session={session}/>
-      <Contributions session={session}/>
-    </div>
+      {tab==='certificates'&&<VolunteerCertificates session={session}/>}
+      {tab==='contributions'&&<Contributions session={session}/>}
+      {tab==='media'&&<ProfileMedia session={session}/>}
   </div>
 }
 
@@ -212,6 +215,7 @@ function duration(minutes: number) {
 }
 
 function Contributions({ session }: { session: Session }) {
+  const [visibleActivities,setVisibleActivities]=useState(10)
   const { data, status, reload } = useResource<{ activities: Activity[] }>(session, '/api/activities')
   const create = useSubmission(async (fields, form) => {
     const start = Date.parse(field(fields, 'started_at'))
@@ -263,7 +267,7 @@ function Contributions({ session }: { session: Session }) {
       {status}
       {attest.status}
       {data?.activities.length === 0 && <p>No activities recorded yet.</p>}
-      {data?.activities.map(activity => <div className="activity-summary" key={activity.id}>
+      {data?.activities.slice(0,visibleActivities).map(activity => <div className="activity-summary" key={activity.id}>
         <b>{activity.title}</b>
         <span>{new Date(activity.started_at).toLocaleString()} – {new Date(activity.ended_at).toLocaleString()} · {duration(activity.duration_minutes)} · {activity.record_status}</span>
         {activity.record_status === 'draft' && <details>
@@ -281,65 +285,7 @@ function Contributions({ session }: { session: Session }) {
               </form>}
         </details>}
       </div>)}
+      {data&&data.activities.length>visibleActivities&&<button className="account-switch" onClick={()=>setVisibleActivities(n=>n+10)}>Show more contributions</button>}
     </section>
   </>
-}
-
-export function CommunityForum({ session }: { session: Session | null }) {
-  return <WorkspaceShell title="THE COMMON ROOM">
-    <p className="workspace-intro">Volunteers can discuss events, help needed, and skills offered. Formal members also have access to collective governance and organizational development.</p>
-    {session
-      ? <Forum key={session.sub} session={session}/>
-      : <p>Sign in to participate in community discussions.</p>}
-  </WorkspaceShell>
-}
-
-function Forum({ session }: { session: Session }) {
-  const { data, status, reload } = useResource<ForumData>(session, '/api/forum')
-  const topics = data?.categories ?? []
-  const publish = useSubmission(async (fields, form) => {
-    await api(session, '/api/forum', 'POST', {
-      category_id: field(fields, 'category'),
-      title: field(fields, 'title'),
-      body: field(fields, 'body'),
-    })
-    form.reset()
-    reload()
-    return 'Discussion posted.'
-  })
-  return <>
-    {status}
-    {topics.length > 0 && <form className="workspace-card workspace-form" onSubmit={publish.submit}>
-      <h2>START A DISCUSSION</h2>
-      <label>TOPIC<select name="category" required>
-        {topics.map(topic => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
-      </select></label>
-      <label>TITLE<input name="title" required maxLength={180}/></label>
-      <label>MESSAGE<textarea name="body" required maxLength={12000}/></label>
-      <button className="account-submit" disabled={publish.busy}>POST <ArrowUpRight size={15}/></button>
-    </form>}
-    {publish.status}
-    {data && !topics.length && <p>No topics are open for posting.</p>}
-    {data?.posts.length === 0 && <p>No discussions have been posted yet.</p>}
-    <div className="forum-list">
-      {data?.posts.map(post => <article className="workspace-card" key={post.id}>
-        <div className="workspace-heading"><MessageSquare/><span>{data.categories.find(topic => topic.id === post.category_id)?.name ?? 'DISCUSSION'}</span></div>
-        <h2>{post.title}</h2><p>{post.body}</p>
-        <small>{new Date(post.created_at).toLocaleString()}</small><ForumReplies session={session} postId={post.id}/>
-      </article>)}
-    </div>
-  </>
-}
-
-function ForumReplies({session,postId}:{session:Session;postId:string}){
- const [open,setOpen]=useState(false)
- return <>{open?<ReplyThread session={session} postId={postId}/>:<button type="button" onClick={()=>setOpen(true)}>VIEW REPLIES</button>}</>
-}
-function ReplyThread({session,postId}:{session:Session;postId:string}){
- const path='/api/forum/'+encodeURIComponent(postId)+'/replies'
- const {data,status,reload}=useResource<{replies:{id:string;body:string;created_at:string}[]}>(session,path)
- const submit=useSubmission(async(fields,form)=>{
-  await api(session,path,'POST',{body:field(fields,'reply')});form.reset();reload();return 'Reply posted.'
- })
- return <div>{status}{data?.replies.map(r=><div key={r.id}><p>{r.body}</p><small>{new Date(r.created_at).toLocaleString()}</small></div>)}<form className="workspace-form" onSubmit={submit.submit}><label>REPLY<textarea name="reply" required maxLength={8000}/></label><button className="account-submit" disabled={submit.busy}>POST REPLY</button>{submit.status}</form></div>
 }

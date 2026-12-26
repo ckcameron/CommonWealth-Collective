@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import { CompactDisclosure } from './CompactDisclosure'
 import { foundingBoardCandidates } from './lib/founding-board'
 
 const founderLinks = [
@@ -16,21 +17,21 @@ export function People() {
       <p>CommonWealth Collective is built by the people who contribute to it. This page recognizes the people helping shape the organization and its work.</p>
     </header>
 
-    <section className="people-featured">
+    <CompactDisclosure title="Featured members"><section className="people-featured">
       <div className="people-section-heading"><span>01 / COMMUNITY</span><h2>FEATURED MEMBERS</h2></div>
       <p className="people-pending">Member features will be published as members opt in and approve their biographies and photographs. No member profile is published without their consent.</p>
-    </section>
+    </section></CompactDisclosure>
 
-    <section className="people-board">
+    <CompactDisclosure title="Board of directors"><section className="people-board">
       <div className="people-section-heading"><span>02 / GOVERNANCE</span><h2>BOARD OF DIRECTORS</h2></div>
       <p className="people-pending">The proposed founding board is taking shape. Invitations are distinguished from confirmed appointments; biographies and photographs are published only with the person's permission.</p>
       {foundingBoardCandidates.map(candidate=><article key={candidate.name} className="board-roster-card" aria-label={candidate.name}>
         <div className="board-roster-avatar" aria-hidden="true">✳</div>
         <div><span className="board-roster-kicker">FOUNDING BOARD · INVITATION PENDING</span><h3>{candidate.name}</h3><p className="board-roster-role">{candidate.role}</p><p>{candidate.status}. Biography and headshot will be added when supplied and approved for publication.</p></div>
       </article>)}
-    </section>
+    </section></CompactDisclosure>
 
-    <section className="people-leadership">
+    <CompactDisclosure title="Founding team"><section className="people-leadership">
       <div className="people-section-heading"><span>03 / FOUNDING LEADERSHIP</span><h2>FOUNDING TEAM</h2></div>
       <article className="founder-card">
         <img src="https://avatars.githubusercontent.com/u/25638002?v=4" alt="CK Cameron's GitHub profile photograph" loading="lazy" referrerPolicy="no-referrer" />
@@ -48,6 +49,6 @@ export function People() {
         </div>
       </article>
       <p className="founding-board-crosslink">Co-founder Hannah Bussmann is listed in the proposed founding board section above.</p>
-    </section>
+    </section></CompactDisclosure>
   </section>
 }

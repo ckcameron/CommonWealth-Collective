@@ -74,3 +74,11 @@ pool.on('connect',client=>{
   console.info(JSON.stringify({event:'database_tls',protocol:tls.getProtocol(),cipher:tls.getCipher()?.standardName,
     group:(tls.getEphemeralKeyInfo() as {name?:string}|null)?.name??'unknown'}))
 })
+
+// pg emits errors on the pool for disconnected idle clients, independently of
+// pending query promises. EventEmitter's unhandled "error" would terminate the
+// process during a transient network outage or failover. The pool removes its
+// failed client; report a sanitized event and let readiness reflect recovery.
+pool.on('error', () => {
+  console.error(JSON.stringify({event:'database_idle_client_error'}))
+})
