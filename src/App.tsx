@@ -13,7 +13,7 @@ import { FundraisingRoadmap } from './Fundraising'
 import { FinancialAccountability } from './FinancialAccountability'
 import { MeetingArchive } from './MeetingArchive'
 import { Bylaws } from './Bylaws'
-import { proposedMembershipHours } from './lib/governance'
+import { proposedMembershipHours, currentAgreementVersion } from './lib/governance'
 
 import { pageForPath, pagePaths, pageTitles, type Page } from './lib/routes'
 
@@ -137,7 +137,8 @@ function Volunteer({go}: {go: (p: Page) => void}) {
     <div className="activity-list"><div className="activity-head"><span>WAYS TO CONTRIBUTE</span><span>EVERY SKILL COUNTS</span></div>{[['01','MUTUAL AID','Help a neighbor, share resources, or organize practical support.'],['02','TEACH & LEARN','Lead a workshop, tutor, host a discussion, or share a skill.'],['03','STORY & CULTURE','Record community histories, tell stories, make art, or organize a performance.'],['04','VOLUNTEER','Contribute time to a community organization or local project.'],['05','BUILD THE COLLECTIVE','Help organize, maintain, promote, and strengthen CommonWealth Collective.']].map(([n,t,d])=><div className="activity-row" key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p><ArrowUpRight /></div>)}</div>
     <section className="recording"><div><Eyebrow>MAKE YOUR WORK VISIBLE</Eyebrow><h2>YOUR TIME<br />COUNTS.</h2><p>Our planned contribution log will let participants record activities, dates, duration, categories, descriptions, and locations. You will be able to choose whether media is private or shared. Monthly summaries will itemize recorded activity and include a participant attestation.</p><p>Work that directly builds the Collective will be separately identified for internal membership purposes and will also appear in the overall contribution total.</p></div><aside><Clock3 size={27}/><b>HONEST RECORDS.<br />CLEAR CATEGORIES.</b><p>Participants attest to the time they personally contributed. Organizational confirmation will be limited to activities the Collective can reasonably verify.</p><span>THE PROPOSED MEMBERSHIP THRESHOLD IS 20 QUALIFYING HOURS, PENDING ADOPTION.</span></aside></section>
     <div className="callout"><h2>HAVE A PROJECT<br />THAT NEEDS PEOPLE?</h2><p>We want to connect volunteers with organizations and neighbors who could use an extra set of hands. Browse active community organizations and contact them directly for current opportunities.</p></div>
-    {signupAvailable && <div className="callout"><h2>READY TO VOLUNTEER?</h2><p>Create an account to start logging your contributions.</p><a href={pagePaths.signup} className="text-link" onClick={event => follow(event, 'signup', go)}>SIGN UP AS A VOLUNTEER <ArrowUpRight size={17}/></a></div>}
+    {signupAvailable && <div className="callout"><h2>READY TO VOLUNTEER?</h2><p>To volunteer with the Collective, you must be at least 18 and reside in the greater Los Angeles area or elsewhere in Southern California. Create an account to start logging your contributions.</p><a href={pagePaths.signup} className="text-link" onClick={event => follow(event, 'signup', go)}>SIGN UP AS A VOLUNTEER <ArrowUpRight size={17}/></a></div>}
+    <section className="callout"><h2>LOCAL ROOTS. SHARED IDEAS.</h2><p>Formal volunteering is open to Southern California residents aged 18 and older. If you live elsewhere, you are welcome to learn from our public resources and attend appropriate public events as a guest. Use our model as inspiration to build similar projects in your community.</p><a href="/terms-and-privacy#agreement">Read the participation requirements</a>.</section>
     <section className="callout"><h2>YOUR SAFETY MATTERS.</h2><p>Volunteers take responsibility for their own actions and ordinary risks. We make every reasonable effort to maintain a safe environment and fulfill our legal duties. Decline or stop unsafe work; report concerns or incidents privately to <a href="mailto:admin@commonwealthcollective.website">admin@commonwealthcollective.website</a> or raise them at a member meeting. No provision waives liability for the Collective’s own negligence or non-waivable duties.</p><a href="/terms-and-privacy#terms">Read the participation and safety terms</a>.</section>
     <OrganizationDirectory />
     <p className="disclaimer">Activity records describe contributions reported by participants and, where applicable, confirmed by the organization. They are not a guarantee that any government agency, benefits program, employer, or third party will accept an activity or hour for a particular purpose.</p>
@@ -146,8 +147,8 @@ function Volunteer({go}: {go: (p: Page) => void}) {
 
 function Membership({session,go}:{session:Session|null;go:(p:Page)=>void}) {
   return <PageShell number="03" title={<>BELONG TO<br /><em>SOMETHING.</em></>} kicker="MEMBERSHIP">
-    <div className="prose-grid"><div><h2>MEMBERSHIP IS PARTICIPATION, NOT A PRICE TAG.</h2></div><div><p>CommonWealth Collective is being built by the people who take part in it. Membership is a way to share responsibility for the organization, help set its direction, and take part in its ongoing community.</p><p>The proposed founding membership consists of the board, manager/executive director and selected initial members. After initial formation and formal adoption, the proposed minimum is <strong>{proposedMembershipHours} membership-qualifying hours</strong> before applying. This is not automatic admission. Applications are considered by the voting membership at a duly convened member meeting.</p></div></div>
-    <div className="membership-steps">{[['01','SHOW UP','Take part in community activities, events, mutual aid, and shared learning.'],['02','CONTRIBUTE','Help strengthen the Collective through organizing, maintenance, outreach, and other internal work.'],['03','APPLY','After the policy is formally adopted, meet the 20-hour qualifying threshold and submit a membership application.'],['04','DECIDE TOGETHER','Membership applications are considered by voting members at a duly convened member meeting.']].map(([n,t,d])=><div key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
+    <div className="prose-grid"><div><h2>MEMBERSHIP IS PARTICIPATION, NOT A PRICE TAG.</h2></div><div><p>CommonWealth Collective is being built by the people who take part in it. Membership is a way to share responsibility for the organization, help set its direction, and take part in its ongoing community.</p><p>The proposed founding membership consists of the board, manager/executive director and selected initial members. All members, including founding members, must be at least 21 and reside in the greater Los Angeles area or elsewhere in Southern California. After initial formation and formal adoption, the additional proposed minimum is <strong>{proposedMembershipHours} membership-qualifying hours</strong> before applying. This is not automatic admission. Applications are considered by the voting membership at a duly convened member meeting.</p></div></div>
+    <div className="membership-steps">{[['01','SHOW UP','Take part in community activities, events, mutual aid, and shared learning.'],['02','CONTRIBUTE','Help strengthen the Collective through organizing, maintenance, outreach, and other internal work.'],['03','APPLY','After the policy is formally adopted, meet the age 21+, local residency and 20-hour qualifying requirements, and submit a membership application.'],['04','DECIDE TOGETHER','Membership applications are considered by voting members at a duly convened member meeting.']].map(([n,t,d])=><div key={n}><span>{n}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
     <section className="dues"><div><Eyebrow>NO ONE SHOULD BE PRICED OUT</Eyebrow><h2>PAY WHAT<br /><em>YOU CAN.</em></h2></div><div><p>Any dues structure will be voluntary and designed around a sliding scale, including a $0 option for people who cannot contribute financially. Financial contribution is not a substitute for participation, and inability to pay should not prevent someone from belonging.</p><p>The proposed 20-hour threshold and membership procedures remain subject to formal adoption.</p></div></section>
     <section className="meeting-card"><CalendarDays size={30}/><div><Eyebrow>MEMBER ASSEMBLY</Eyebrow><h2>ONE TABLE.<br />MANY VOICES.</h2><p>The proposed bylaws call for member meetings weekly, and never less than monthly. Member proposals and decisions take place at appropriately convened meetings.</p><span>CONFIRMED MEETINGS AND PUBLISHED NOTES APPEAR BELOW.</span></div></section>
     <div className="callout"><h2>GOVERNANCE BY THE MEMBERS.</h2><p>The proposed founding bylaws explain voting, consensus, board and manager responsibilities, and volunteer safety. They are open for discussion, not yet adopted.</p><a className="text-link" href={pagePaths.bylaws} onClick={event=>follow(event,'bylaws',go)}>READ THE PROPOSED FOUNDING BYLAWS <ArrowUpRight size={17}/></a></div>
@@ -205,12 +206,12 @@ function AgreementGate({login,onAccepted,onSignOut}:{login:Login;onAccepted:()=>
   const [version,setVersion]=useState('')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  useEffect(()=>{let active=true;api<{version:string;accepted:boolean}>(login.session,'/api/agreements').then(r=>{if(active){setVersion(r.version);if(r.accepted)onAccepted()}}).catch(()=>{if(active)setError('Could not load agreements. Sign out and try again.')}); return()=>{active=false}},[login])
+  useEffect(()=>{let active=true;api<{version:string;accepted:boolean}>(login.session,'/api/agreements').then(r=>{if(active){if(r.version!==currentAgreementVersion){setVersion('');setError('The policy is being updated. Please refresh and try again.');return}setVersion(r.version);if(r.accepted)onAccepted()}}).catch(()=>{if(active)setError('Could not load agreements. Sign out and try again.')}); return()=>{active=false}},[login])
   return <main className="account-panel"><h2>REVIEW YOUR AGREEMENTS.</h2><p>Welcome. Please confirm the current agreement before using your volunteer account.</p>
     <form className="account-form" onSubmit={async event=>{
-      event.preventDefault();if(busy||!version||new FormData(event.currentTarget).get('agree')!=='yes')return
+      event.preventDefault();if(busy||version!==currentAgreementVersion||new FormData(event.currentTarget).get('agree')!=='yes')return
       setBusy(true);setError('')
-      try {await api(login.session,'/api/agreements','POST',{version,accepted:true});onAccepted()}
+      try {await api(login.session,'/api/agreements','POST',{version,accepted:true,eligibilityAttested:true});onAccepted()}
       catch(e){setError(e instanceof Error?e.message:'Could not record acceptance.')}
       finally{setBusy(false)}
     }}><AgreementCheckbox disabled={busy}/><button className="account-submit" disabled={!version||busy}>ACCEPT AND CONTINUE</button></form>
@@ -225,8 +226,8 @@ export default function App() {
   useEffect(()=>{
     if (!login) { setAcceptedLogin(null); return }
     let active=true
-    api<{accepted:boolean}>(login.session,'/api/agreements').then(r=>{
-      if(active && r.accepted)setAcceptedLogin(login)
+    api<{version:string;accepted:boolean}>(login.session,'/api/agreements').then(r=>{
+      if(active && r.version===currentAgreementVersion && r.accepted)setAcceptedLogin(login)
     }).catch(()=>{})
     return ()=>{active=false}
   },[login])

@@ -55,7 +55,7 @@ test('first login through reviewed monthly certificate in a disposable database'
   assert.equal((await site.inject({method:'PUT',url:'/api/profile',headers:{authorization:'volunteer'},payload:{display_name:'Volunteer <test>'}})).statusCode,428)
   const currentAgreement=await call('volunteer','/api/agreements',200)
   assert.equal(currentAgreement.accepted,false)
-  await call('volunteer','/api/agreements',200,{version:currentAgreement.version,accepted:true})
+  await call('volunteer','/api/agreements',200,{version:currentAgreement.version,accepted:true,eligibilityAttested:true})
   await call('volunteer','/api/profile',204,{display_name:'Volunteer <test>',biography:'Synthetic volunteer',interests:['education']})
   const {activity}=await call('volunteer','/api/activities',201,{category:'education',title:'Class',description:'Synthetic lesson',certificate_beneficiary:'Community learners',certificate_description:'Taught a workshop',
     started_at:'2025-04-10T15:00:00Z',ended_at:'2025-04-10T17:00:00Z'})

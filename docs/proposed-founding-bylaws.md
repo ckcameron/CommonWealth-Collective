@@ -12,9 +12,11 @@ Patriarchy, racism, sexism, ableism, homophobia, transphobia and other oppressiv
 
 ## Article II — Founding and subsequent membership
 
+All voting members, including the initial members, must be at least 21 years of age and reside in the greater Los Angeles area or elsewhere in Southern California. Residency means that the person ordinarily lives in the region; a permanent street address is not required. Applicants shall accurately affirm age and residency eligibility. Members shall notify the manager if they cease to reside in the region. Any proposed suspension or termination for loss of eligibility must follow the fair procedures and legal safeguards below; membership rights shall not be automatically extinguished by the website.
+
 The initial voting membership shall consist of the founding board, the manager/executive director, and other initial members selected and recorded through the founding process. The initial members will consider these bylaws at the first member meetings and take the required formal adoption action. Each admitted person has one vote regardless of the number of roles they hold.
 
-After that initial formation, and once these bylaws and the contribution policy have been adopted, a person must accumulate at least 20 membership-qualifying hours (1,200 minutes) before applying for membership. Qualifying hours are contributions to building, maintaining and advancing the Collective, recorded in the manager-reviewed membership ledger; self-reported hours or outside volunteering do not automatically qualify. Applications are considered by the voting members at a duly convened member meeting, with reasons recorded and equitable access to the process. Meeting the threshold makes a person eligible to apply; it does not confer membership or voting rights by itself.
+After that initial formation, and once these bylaws and the contribution policy have been adopted, a person must meet the age and residency requirements above and accumulate at least 20 membership-qualifying hours (1,200 minutes) before applying for membership. Qualifying hours are contributions to building, maintaining and advancing the Collective, recorded in the manager-reviewed membership ledger; self-reported hours or outside volunteering do not automatically qualify. Applications are considered by the voting members at a duly convened member meeting, with reasons recorded and equitable access to the process. Meeting the threshold makes a person eligible to apply; it does not confer membership or voting rights by itself.
 
 Members may resign in writing. Suspension, expulsion or termination must be in good faith and fair, with at least 15 days' prior notice and reasons, and an opportunity to be heard orally or in writing at least five days before the proposed effective date before a body empowered to reverse that decision. No safety or access measure may be used to unlawfully extinguish statutory membership rights. No person shall be admitted or excluded on an unlawfully discriminatory basis.
 
@@ -46,7 +48,11 @@ Access to the Collective's infrastructure is entrusted to specifically authorize
 
 Access must be purpose-bound, least-privilege, individually attributable and reviewed. Use MFA, keep credentials private, document authorization and confirmation, revoke access promptly when it is no longer needed, and observe privacy and security obligations. No access policy overrides legally required corporate records inspection rights; those requests shall be handled through a lawful, controlled process.
 
-## Article VII — Volunteer safety and responsibility
+## Article VII — Volunteer eligibility, safety and responsibility
+
+Volunteers must be at least 18 years of age and reside in the greater Los Angeles area or elsewhere in Southern California. Volunteers shall accurately affirm their eligibility when accepting the user agreement and notify the manager if they no longer meet it. The Collective relies on self-reported eligibility and does not require government-issued identity documents or proof of a permanent address.
+
+The geographic limits on formal volunteering and membership reflect the Collective's local mission and administrative, tax and legal planning. People who live outside Southern California are welcome to learn from the Collective's public resources and attend gatherings open to the public as guests, where appropriate. They are encouraged to draw inspiration from the Collective and establish similar, independently organized projects in their own communities. Public participation does not confer volunteer, membership or voting status with the Collective. These eligibility rules are subject to applicable law.
 
 Participation is voluntary and involves personal responsibility for one's own actions and the ordinary risks of an activity, especially work undertaken independently or at third-party sites. Volunteers may decline or stop unsafe tasks and should respect laws, host-site rules, consent, boundaries and appropriate precautions.
 
