@@ -10,7 +10,7 @@ declare module 'fastify' {
   }
 }
 
-export const agreementVersion = '2026-12-25-v4'
+export const agreementVersion = '2026-12-26-v5'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const publicReads = new Set(['/api/public/certificates/:id','/api/public/certificate-keys','/health/live', '/health/ready', '/api/public/events', '/api/public/announcements', '/api/public/organizations','/api/public/finance','/api/public/meeting-archive','/api/public/meeting-archive/:id','/api/public/meeting-archive/:id/recording'])
 
@@ -187,6 +187,24 @@ export function registerCommunity(
     })
   })
 
+  // Only return the opted-in card of an author of a visible published
+  // post/reply. No arbitrary user lookup or app_users RLS change.
+  app.get<{Params:{postId:string}}>('/api/forum/:postId/author-profile',async(request,reply)=>{
+    const {postId}=request.params, user=request.user!
+    const query=request.query as {reply?:unknown}
+    if(!uuid.test(postId)||(query.reply!==undefined&&(typeof query.reply!=='string'||!uuid.test(query.reply))))return reply.code(404).send({error:'Profile unavailable.'})
+    return withUserContext(user.cognitoSub,user.displayName,async(c,_id,roles)=>{
+      const result=await c.query(`SELECT v.forum_display_name AS display_name,v.biography,v.interests,v.skills_offered
+       FROM public.forum_posts p JOIN public.forum_categories fc ON fc.id=p.category_id
+       LEFT JOIN public.forum_replies r ON r.post_id=p.id AND r.id=$2::uuid AND r.status='published'
+       JOIN public.volunteer_profiles v ON v.user_id=CASE WHEN $2::uuid IS NULL THEN p.author_id ELSE r.author_id END
+       WHERE p.id=$1 AND p.status='published' AND v.forum_consent_at IS NOT NULL
+       AND (v.profile_visibility='public' OR (v.profile_visibility='members' AND $3::boolean))`,
+       [postId,query.reply??null,roles.includes('member')])
+      return result.rows[0]?{profile:result.rows[0]}:reply.code(404).send({error:'No shared author profile is available.'})
+    })
+  })
+
   app.post('/api/forum',async(request,reply)=>{
     const input=exchangeInput(request.body),b=request.body as {category_id?:unknown}|undefined,user=request.user!
     if(!input||typeof b?.category_id!=='string'||!uuid.test(b.category_id))return reply.code(400).send({error:'Check the topic and exchange fields.'})
@@ -310,7 +328,7 @@ export function registerCommunity(
     const user = request.user!
     return withUserContext(user.cognitoSub, user.displayName, async (client, id) => {
       const profile = await client.query(`
-        SELECT biography,interests,skills_offered,profile_image_key,profile_visibility,updated_at
+        SELECT biography,interests,skills_offered,profile_image_key,profile_visibility,forum_consent_at,updated_at
         FROM public.volunteer_profiles WHERE user_id=$1`, [id])
       const contact = await client.query(`
         SELECT contact_email,contact_phone,contact_website FROM public.volunteer_contact_private WHERE user_id=$1`, [id])
@@ -333,10 +351,12 @@ export function registerCommunity(
 
   app.put('/api/profile',async(request,reply)=>{
    const u=request.user;if(!u)return reply.code(401).send({error:'unauthorized'})
-   const b=request.body as {display_name?:string;biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
+   const b=request.body as {display_name?:string;biography?:string|null;interests?:string[];skills_offered?:string[];profile_visibility?:string;forum_share?:boolean;contact_email?:string|null;contact_phone?:string|null;contact_website?:string|null}
    if(!b || typeof b !== 'object' || Array.isArray(b) ||
      (b.display_name!==undefined && (typeof b.display_name!=='string' || !b.display_name.trim() || b.display_name.length>120 || b.display_name.trim().toLowerCase()==='new member' || /[\p{Cc}\p{Cf}]/u.test(b.display_name))) ||
      [b.biography,b.contact_email,b.contact_phone,b.contact_website].some(v=>v!=null && typeof v!=='string') ||
+     (b.forum_share!==undefined&&typeof b.forum_share!=='boolean')||
+     (b.forum_share===true&&(!b.display_name||!['members','public'].includes(b.profile_visibility??'private')))||
      (b.biography??'').length>3000||!['private','members','public'].includes(b.profile_visibility??'private')||
      !Array.isArray(b.interests??[])||(b.interests??[]).length>40||!Array.isArray(b.skills_offered??[])||(b.skills_offered??[]).length>40||
      [...(b.interests??[]),...(b.skills_offered??[])].some(value=>typeof value!=='string')||
@@ -344,10 +364,15 @@ export function registerCommunity(
     return reply.code(400).send({error:'invalid profile fields'})
    await withUserContext(u.cognitoSub,u.displayName,async(c,id)=>{
     if (b.display_name!==undefined) await c.query('UPDATE public.app_users SET display_name=$2,updated_at=now() WHERE id=$1',[id,b.display_name.trim()])
-    await c.query(`INSERT INTO public.volunteer_profiles(user_id,biography,interests,skills_offered,profile_visibility,updated_at)
-     VALUES($1,$2,$3,$4,$5,now()) ON CONFLICT(user_id) DO UPDATE SET biography=EXCLUDED.biography,interests=EXCLUDED.interests,
-     skills_offered=EXCLUDED.skills_offered,profile_visibility=EXCLUDED.profile_visibility,updated_at=now()`,
-     [id,b.biography??null,b.interests??[],b.skills_offered??[],b.profile_visibility??'private'])
+    const shared=b.forum_share===true
+    const account=shared?await c.query<{display_name:string}>('SELECT display_name FROM public.app_users WHERE id=$1',[id]):null
+    const name=account?.rows[0]?.display_name
+    if(shared&&(!name||name.toLowerCase()==='new member'))throw Error('Missing self-reported profile name')
+    await c.query(`INSERT INTO public.volunteer_profiles(user_id,biography,interests,skills_offered,profile_visibility,forum_display_name,forum_consent_at,updated_at)
+     VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $6::text IS NOT NULL THEN now() END,now()) ON CONFLICT(user_id) DO UPDATE SET biography=EXCLUDED.biography,interests=EXCLUDED.interests,
+     skills_offered=EXCLUDED.skills_offered,profile_visibility=EXCLUDED.profile_visibility,forum_display_name=EXCLUDED.forum_display_name,
+     forum_consent_at=EXCLUDED.forum_consent_at,updated_at=now()`,
+     [id,b.biography??null,b.interests??[],b.skills_offered??[],b.profile_visibility??'private',shared?name:null])
     await c.query(`INSERT INTO public.volunteer_contact_private(user_id,contact_email,contact_phone,contact_website,updated_at)
      VALUES($1,$2,$3,$4,now()) ON CONFLICT(user_id) DO UPDATE SET contact_email=EXCLUDED.contact_email,
      contact_phone=EXCLUDED.contact_phone,contact_website=EXCLUDED.contact_website,updated_at=now()`,

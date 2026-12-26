@@ -22,7 +22,7 @@ for (const viewport of [{width:320,height:640},{width:390,height:844},{width:128
       await expect(menu).toHaveAttribute('aria-expanded','false')
       await menu.click()
       await expect(menu).toHaveAttribute('aria-expanded','true')
-      await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'ABOUT',exact:true})).toBeVisible()
+      await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'ABOUT',exact:true})).toBeVisible()
     }
     for(const path of ['/signup','/account','/','/about','/people','/volunteers','/membership','/calendar','/bylaws','/terms-and-privacy','/fundraising','/policies-and-forms','/meeting-archive','/financial-accountability','/volunteer-confirmation','/profile','/forum']){
       await page.goto('http://127.0.0.1:4173'+path)

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type Session } from './lib/api'
 import './CommunityForum.css'
+import {ForumAuthor} from './ForumProfileCard'
 type Category = { id: string; slug: string; name: string }
 type Post = {
   id: string
@@ -379,6 +380,7 @@ function Thread({
         </p>
       )}
       <small>{new Date(post.created_at).toLocaleString()}</small>
+      <ForumAuthor session={session} path={path+'/author-profile'}/>
       <div className="exchange-actions">
         <button aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
           {expanded ? 'Close discussion' : 'Open discussion and replies'}
@@ -479,6 +481,7 @@ function Replies({
         <article key={r.id}>
           <p>{r.body}</p>
           <small>{new Date(r.created_at).toLocaleString()}</small>
+          <ForumAuthor session={session} path={path.replace(/\/replies$/,'/author-profile')+'?reply='+encodeURIComponent(r.id)}/>
         </article>
       ))}
       {data && (

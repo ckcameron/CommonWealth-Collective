@@ -94,13 +94,14 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     const status=await get(member)
     assert.equal(status.json().accepted,false)
     const version=status.json().version
-    assert.equal(version,'2026-12-25-v4')
+    assert.equal(version,'2026-12-26-v5')
     assert.equal((await app.inject({method:'PUT',url:'/api/profile',headers:member,payload:{biography:'No agreement'}})).statusCode,428)
     assert.equal((await accept(member,{version,accepted:false,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
     assert.equal((await accept(member,{version,accepted:true})).statusCode,400)
     assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:false,riskAcknowledged:true})).statusCode,400)
     assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true})).statusCode,400)
     assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:false})).statusCode,400)
+    assert.equal((await accept(member,{version:'2026-12-25-v4',accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
     assert.equal((await accept(member,{version:'2026-12-25-v3',accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
     assert.equal((await accept(member,{version:'2026-12-25-v2',accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,400)
     assert.equal((await accept(member,{version,accepted:true,eligibilityAttested:true,riskAcknowledged:true})).statusCode,200)
@@ -156,6 +157,62 @@ test('community API with transaction-local identity on a reused PostgreSQL conne
     const reply=await app.inject({method:'POST',url:url+'/'+publicId+'/replies',headers:member,payload:{body:'A reply'}})
     assert.equal(reply.statusCode,201,reply.body)
     assert.equal((await app.inject({url:url+'/'+publicId+'/replies',headers:volunteer})).json().replies[0].body,'A reply')
+  })
+
+  await t.test('forum author cards require explicit consent, honor visibility and disappear on withdrawal', async()=>{
+    const url='/api/forum'
+    const feed=(await app.inject({url,headers:member})).json()
+    const general=feed.categories.find(c=>c.slug==='events').id
+    const governance=feed.categories.find(c=>c.slug==='structure-bylaws'||c.name==='Collective structure & bylaws').id
+    const create=async(category_id:string)=>(await app.inject({method:'POST',url,headers:member,payload:{category_id,title:'Card test',body:'Example'}})).json().post.id
+    const post=await create(general), secret=await create(governance)
+    const path=url+'/'+post+'/author-profile', privatePath=url+'/'+secret+'/author-profile'
+    const body={display_name:'Example author',biography:'A synthetic biography',interests:['Gardening'],skills_offered:['Teaching'],profile_visibility:'public',contact_email:'private@example.invalid'}
+    const save=(payload:object)=>app.inject({method:'PUT',url:'/api/profile',headers:member,payload})
+    const get=(p:string,headers=volunteer)=>app.inject({url:p,headers})
+    assert.equal((await save(body)).statusCode,204)
+    assert.equal((await get(path)).statusCode,404)
+    assert.equal((await save({...body,forum_share:true,profile_visibility:'members'})).statusCode,204)
+    assert.equal((await get(path)).statusCode,404)
+    assert.equal((await get(path,member)).statusCode,200)
+    assert.equal((await save({...body,forum_share:true})).statusCode,204)
+    const card=await get(path)
+    assert.equal(card.statusCode,200,card.body)
+    assert.deepEqual(card.json(),{profile:{display_name:'Example author',biography:'A synthetic biography',interests:['Gardening'],skills_offered:['Teaching']}})
+    // The privileged profile editor may change the owner's record but
+    // must not inherit their consent or grant consent on their behalf.
+    await db.exec(`RESET ROLE;
+      INSERT INTO app_users(cognito_sub,display_name) VALUES ('manager-test','Manager test');
+      INSERT INTO member_roles(user_id,role) SELECT id,'manager' FROM app_users WHERE cognito_sub='manager-test';
+      SET ROLE cw_api; BEGIN;
+      SELECT set_config('app.cognito_sub','manager-test',true);
+      SELECT set_config('app.user_id',(SELECT id::text FROM app_users WHERE cognito_sub='manager-test'),true);
+      UPDATE volunteer_profiles SET biography='Manager changed content',forum_consent_at=now()
+        WHERE user_id=(SELECT id FROM app_users WHERE cognito_sub='member');
+      COMMIT;`)
+    assert.equal((await get(path)).statusCode,404)
+    const own=(await app.inject({url:'/api/profile',headers:member})).json().profile
+    assert.equal(own.biography,'Manager changed content')
+    assert.equal(own.forum_consent_at,null)
+    await db.exec(`BEGIN;
+      SELECT set_config('app.cognito_sub','manager-test',true);
+      SELECT set_config('app.user_id',(SELECT id::text FROM app_users WHERE cognito_sub='manager-test'),true);
+      UPDATE volunteer_profiles SET forum_display_name='Manager approved?',forum_consent_at=now()
+        WHERE user_id=(SELECT id FROM app_users WHERE cognito_sub='member');
+      COMMIT;`)
+    assert.equal((await get(path)).statusCode,404)
+    assert.equal((await save({...body,forum_share:true})).statusCode,204)
+    assert.equal((await get(path)).statusCode,200)
+    assert.equal((await get(privatePath)).statusCode,404)
+    assert.equal((await app.inject({url:path})).statusCode,401)
+    const reply=await app.inject({method:'POST',url:url+'/'+post+'/replies',headers:member,payload:{body:'Synthetic reply'}})
+    assert.equal(reply.statusCode,201)
+    assert.equal((await get(path+'?reply='+reply.json().reply.id)).statusCode,200)
+    assert.equal((await get(privatePath+'?reply='+reply.json().reply.id,member)).statusCode,404)
+    assert.equal((await save({...body,forum_share:false})).statusCode,204)
+    assert.equal((await get(path)).statusCode,404)
+    assert.equal((await get(path+'?reply='+reply.json().reply.id)).statusCode,404)
+    assert.equal((await save({...body,forum_share:true,profile_visibility:'private'})).statusCode,400)
   })
 
   await t.test('structured skill exchange validates organization claims, filters, ownership and closure',async()=>{

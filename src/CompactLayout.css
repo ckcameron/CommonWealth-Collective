@@ -223,3 +223,21 @@
 .event-pagination span{font-size:.83rem}
 .event-archive summary{cursor:pointer}
 .public-meeting-archive nav{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+
+/* Four concise navigation groups; ordinary disclosure buttons and links, not an ARIA menu. */
+.grouped-nav{flex:1 1 auto;gap:clamp(.5rem,2vw,1.8rem)}
+.nav-group{position:relative}
+.nav-group-toggle{display:flex;align-items:center;gap:.45rem;min-height:44px;white-space:nowrap;font-size:.8rem}
+.nav-group-toggle[aria-expanded="true"]{color:var(--yellow)}
+.nav-submenu{position:absolute;top:100%;right:0;min-width:235px;max-width:calc(100vw - 2rem);padding:.45rem;margin:0;list-style:none;background:#181816;border:1px solid #68645a;box-shadow:0 10px 28px #0008;z-index:20}
+.nav-submenu[hidden]{display:none!important}
+.nav-submenu a{display:block;padding:.62rem .72rem;color:var(--paper);text-decoration:none;font-size:.85rem;line-height:1.35;min-height:36px}
+.nav-submenu a:hover,.nav-submenu a[aria-current="page"]{color:var(--yellow);background:#292824}
+.home-fundraising{display:flex;gap:.4rem;align-items:center;justify-content:space-between;padding:.65rem 7vw;background:#191917;border-bottom:1px solid var(--line)}
+.home-fundraising h2{font:800 clamp(1.25rem,2.7vw,2rem) 'Barlow Condensed',sans-serif;margin:.4rem 0}
+.home-fundraising p{max-width:68ch;line-height:1.45;color:var(--muted);margin:0}
+.home-fundraising a{color:var(--yellow);flex-shrink:0;padding:.35rem 0;margin:0}
+.financial-fundraising-link{padding:.8rem 7vw;border-bottom:1px solid var(--line)}
+.financial-fundraising-link a{color:var(--yellow);display:inline-flex;align-items:center;gap:.4rem}
+#past-events,#meeting-conference{scroll-margin-top:1rem}
+@media(max-width:900px){.nav.grouped-nav.nav-open{display:flex;gap:.2rem;flex:1 1 100%;flex-direction:column;align-items:stretch}.nav-group-toggle{width:100%;justify-content:space-between}.nav-submenu{position:static;max-width:none;min-width:0;box-shadow:none;border-width:0 0 0 1px;margin-bottom:.3rem}.nav-submenu a{min-height:44px}.home-fundraising{align-items:flex-start;flex-direction:column}.home-fundraising a{margin-top:0}}

@@ -1,6 +1,8 @@
 import { ArrowUpRight } from 'lucide-react'
 import { CompactDisclosure } from './CompactDisclosure'
 import { foundingBoardCandidates } from './lib/founding-board'
+import founderPortrait from './assets/ck-cameron-headshot.jpg'
+import './FounderPortrait.css'
 
 const founderLinks = [
   { label: 'GITHUB', href: 'https://github.com/ckcameron' },
@@ -8,6 +10,14 @@ const founderLinks = [
   { label: 'ORCID', href: 'https://orcid.org/0009-0001-5373-5129' },
   { label: 'REDDIT', href: 'https://www.reddit.com/user/Ckcameron/' },
 ]
+
+/** The approved GitHub portrait is bundled locally: visitors do not contact
+ * GitHub to render it. Keep the original asset unchanged and opt-in. */
+export function FounderPortrait() {
+  return <img className="founder-portrait" src={founderPortrait}
+    width={460} height={460} alt="CK Cameron's GitHub profile photograph"
+    loading="lazy" decoding="async" />
+}
 
 export function People() {
   return <section className="people-page">
@@ -34,7 +44,7 @@ export function People() {
     <CompactDisclosure title="Founding team"><section className="people-leadership">
       <div className="people-section-heading"><span>03 / FOUNDING LEADERSHIP</span><h2>FOUNDING TEAM</h2></div>
       <article className="founder-card">
-        <img src="https://avatars.githubusercontent.com/u/25638002?v=4" alt="CK Cameron's GitHub profile photograph" loading="lazy" referrerPolicy="no-referrer" />
+        <FounderPortrait />
         <div className="founder-details">
           <span className="founder-kicker">FOUNDER</span>
           <h3>CK CAMERON</h3>

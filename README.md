@@ -36,7 +36,8 @@ Published filing-fee references checked December 2026: [California nonprofit art
 - React 19, TypeScript, Vite, Lucide icons.
 - Public Home, About, People, Get Involved, Membership, Calendar, Fundraising, Financial Accountability, Meeting Archive, Account, Terms & Privacy, Volunteer Confirmation, Proposed Bylaws, and Safety Policies and Forms views; authenticated volunteer workspace and discussion forum.
 - The Volunteer Confirmation page explains participant time attestations, organizational verification, certificate issuance, and verification contacts. General site contact: +1 (213) 875-1186, admin@commonwealthcollective.website; abuse reports: abuse@commonwealth.la; certification verification: CK Cameron, Founder and Executive Director, ck@commonwealthcollective.website.
-- Punk/zine-inspired visual system.
+- Four accessible navigation groups: About, Get Involved, Events, and Account. The organization directory, forms, archives, financial records and fundraising roadmap remain directly bookmarkable; see the [site navigation guide](docs/site-navigation.md).
+- Punk/zine-inspired visual system with locally served fonts, photos and the approved founder portrait. The [privacy implementation review](docs/privacy-implementation-review.md) describes no-tracking safeguards, necessary operational processing, and outstanding production verification.
 - Node 24 is the tested CI and release baseline. See [local development and release verification](docs/development-and-release.md) for the public UI, API and private admin workflows.
 
 ## Volunteer workspace and community exchange
@@ -45,7 +46,7 @@ The responsive volunteer workspace uses compact, keyboard-accessible sections fo
 
 The [private media workflow](docs/profile-media.md) supports images and videos with per-file optional promotional consent, revocation, deletion and short-lived owner-only previews. The default is private, including for profiles with a public visibility preference; there is no automatic website publication. A separate isolated, encrypted test storage stack and migration must be deployed before uploads are available. Production requires a reviewed malware-screening and promotional publication process.
 
-The [community exchange](docs/skill-exchange.md) supports authenticated skill offers, requests for volunteers, organizational needs, discussion threads, search, filters and author closing/reopening. Affiliations are self-reported; no contact details are pulled from profiles. Governance topics remain membership-restricted. Existing disclosure, attestation and moderation controls remain in force.
+The [community exchange](docs/skill-exchange.md) supports authenticated skill offers, requests for volunteers, organizational needs, discussion threads, search, filters and author closing/reopening. Affiliations are self-reported; no contact details are pulled from profiles. [Forum author profiles](docs/forum-profiles.md) require a separate, explicit sharing choice; managers modifying shared fields withdraw the prior consent, not grant new consent. Governance topics remain membership-restricted. Existing disclosure, attestation and moderation controls remain in force.
 
 ## Public meeting archive
 
